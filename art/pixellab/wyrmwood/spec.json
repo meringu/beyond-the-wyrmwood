@@ -1,0 +1,68 @@
+{
+ "style": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with one shade step, 1px dark outline, dark eerie forbidden forest, greens turning purple, seen from the front and slightly above. No ground, no shadow.",
+ "foe_style": "Simple low-resolution pixel art monster for a cosy 16-bit RPG, side view facing left, few pixels, flat colour areas with one shade step, 1px dark outline, eerie but a little silly. No ground, no shadow.",
+ "items": {
+  "twisted_tree": [
+   32,
+   48,
+   "a gnarled twisted dead tree with no leaves, black-purple bark, thin branches like claws, short trunk"
+  ],
+  "wyrm_tree": [
+   48,
+   48,
+   "a dark twisted tree with a sparse drooping canopy of dark green leaves turning purple, short crooked trunk",
+   {
+    "seed": 21
+   }
+  ],
+  "roots": [
+   32,
+   32,
+   "a low tangle of thick twisted dark roots lying flat"
+  ],
+  "eyes_bush": [
+   16,
+   16,
+   "a dark purple-green shrub with two pairs of small glowing yellow eyes peering out"
+  ],
+  "standing_stone": [
+   16,
+   32,
+   "a tall grey standing stone menhir, rough rounded top, a small purple spiral carved on its face",
+   {
+    "seed": 32
+   }
+  ],
+  "thorns": [
+   16,
+   16,
+   "a small dark thorny bramble bush"
+  ],
+  "wisp": [
+   24,
+   24,
+   "a floating will-o-wisp: a pale violet flame with two hollow eyes and a wispy tail",
+   {
+    "style": "foe_style"
+   }
+  ],
+  "rot_wolf": [
+   32,
+   32,
+   "a thin grey wolf with patches of purple rot and fungus on its back, glowing eyes, snarling",
+   {
+    "style": "foe_style"
+   }
+  ],
+  "thorn_beast": [
+   32,
+   32,
+   "a hunched four-legged creature made of dark thorny brambles with two glowing yellow eyes, standing on short legs",
+   {
+    "style": "foe_style",
+    "seed": 22,
+    "shadow": 7
+   }
+  ]
+ }
+}

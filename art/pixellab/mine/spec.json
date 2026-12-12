@@ -1,0 +1,62 @@
+{
+ "style": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with one shade step, 1px dark outline, dark old mine lit by warm lanterns, seen from the front and slightly above. No ground, no shadow.",
+ "building_style": "Straight-on front view like a classic 16-bit top-down RPG, NOT isometric. Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, flat colour areas with one shade step, 1px dark outline. Leave a small empty margin around it. No ground, no floor, no grass, no shadow.",
+ "foe_style": "Simple low-resolution pixel art monster for a cosy 16-bit RPG, side view facing left, few pixels, flat colour areas with one shade step, 1px dark outline, a little silly. No ground, no shadow.",
+ "items": {
+  "mine_entrance": [
+   64,
+   48,
+   "the entrance of a mine in a grey rock cliff, seen straight-on: a pitch-black tunnel opening filled with darkness, framed by heavy wooden beams, a small wooden sign above, the rock cliff around it has a rounded top outline",
+   {
+    "view": "side",
+    "style": "building_style",
+    "seed": 21
+   }
+  ],
+  "mine_cart": [
+   32,
+   32,
+   "a small rusty iron mine cart on four little wheels, full of grey rocks and orange ore, seen from the side"
+  ],
+  "ore_rock": [
+   32,
+   32,
+   "a grey boulder with bright veins of orange-gold ore"
+  ],
+  "rubble": [
+   16,
+   16,
+   "a small pile of grey rubble stones"
+  ],
+  "scrap": [
+   16,
+   16,
+   "a half-buried piece of smooth grey metal with one small glowing teal light, out of place in a mine"
+  ],
+  "bat": [
+   24,
+   24,
+   "a small dark purple cave bat with wings spread and big ears, red eyes",
+   {
+    "style": "foe_style"
+   }
+  ],
+  "slime": [
+   24,
+   24,
+   "a small round green cave slime blob with two dot eyes",
+   {
+    "style": "foe_style"
+   }
+  ],
+  "rust_golem": [
+   48,
+   48,
+   "a big broken maintenance robot covered in rust and moss so it looks like a rock golem, one glowing teal eye, thick arms, cables hanging out",
+   {
+    "style": "foe_style",
+    "seed": 5
+   }
+  ]
+ }
+}

@@ -9,7 +9,7 @@ Run: python3 tools/art/build.py
 """
 import base64, io, json, os, shutil
 from PIL import Image
-from palette import NAMED
+from palette import NAMED, RAMPS
 from recolour import recolour, ramp_snap
 from sheets import ROOT
 
@@ -118,7 +118,25 @@ TILESETS = {
     "grass_crops": ({"leaf": "leaf", "wood": "oak"}, 0.12, {"lower": ("crops", 4)}),
     "forest_path": ({"leaf": "moss", "wood": "straw"}, 0.12, {"upper": ("forest", 5)}),
     "sand_water": ({"sky": "sky", "wood": "sand"}, 0.07, {"lower": ("sand", 6)}),
+    # A list instead of ramp bases: snap each colour to the nearest of only these (keeps muted purples purple).
+    "mine_wall": (["ink", "shadow", "slate", "stone", "ash", "bark", "oak"], 0, {"upper": ("mine_floor", 7), "lower": ("rock", 8)}),
+    "wyrm_trail": (["pine", "shadow", "slate", "bruise", "wyrm", "oak"], 0, {"upper": ("wyrm_floor", 9), "lower": ("trail", 10)}),
+    "wyrm_bog": (["pine", "moss", "ink", "shadow", "night", "bruise"], 0, {"upper": ("bog", 11)}),  # labels the other way round here
+    "grass_hill": ({"leaf": "leaf", "ink": "stone", "force": {"wood": "ink", "sky": "ink"}}, 0.07, {"lower": ("hill", 13)}),
+    "wyrm_rot": (["pine", "moss", "shadow", "bruise", "wyrm", "orchid"], 0, {"lower": ("rot", 12)}),
 }
+
+def subset_snap(im, names):
+    from recolour import oklab
+    pal = [(oklab(NAMED[n]), NAMED[n]) for n in names]
+    cache, out = {}, im.copy()
+    def near(c):
+        if c not in cache:
+            l = oklab(c)
+            cache[c] = min(pal, key=lambda p: sum((a - b) ** 2 for a, b in zip(p[0], l)))[1]
+        return cache[c]
+    out.putdata([near(p[:3]) + (255,) if p[3] >= 128 else (0, 0, 0, 0) for p in im.getdata()])
+    return out
 
 def tilesets():
     """Each tileset becomes a 4x4 sheet plus a JSON of each tile's position and corners.
@@ -129,7 +147,11 @@ def tilesets():
     for name, (bases, step, plain) in TILESETS.items():
         data = json.load(open(os.path.join(ART, "pixellab", "tilesets", name + ".json")))["tileset"]["tiles"]
         tiles = [Image.open(io.BytesIO(base64.b64decode(t["image"]["base64"]))) for t in data]
-        snapped = ramp_snap(_strip(tiles), bases, step)
+        if isinstance(bases, list):
+            snapped = subset_snap(_strip(tiles), bases)
+        else:
+            bases = dict(bases)
+            snapped = ramp_snap(_strip(tiles), bases, step, force=bases.pop("force", None))
         sheet, meta = Image.new("RGBA", (64, 64)), []
         for i, t in enumerate(data):
             r, c = divmod(i, 4)
@@ -190,9 +212,29 @@ def variants(tile, n=6, seed=1):
         out.append(im)
     return out
 
+def pebbles(tile, seed, n=5):
+    """Scatter n pebbles (a light pixel over a dark one, a few doubled) on a flat tile, 1 px clear of the edges."""
+    import random
+    from collections import Counter
+    base = Counter(tile.getdata()).most_common(1)[0][0][:3]
+    ramp = next(r for r in RAMPS.values() if base in [NAMED[k] for k, _ in r])
+    names = [k for k, _ in ramp]
+    i = [NAMED[k] for k in names].index(base)
+    light, dark = NAMED[names[min(i + 1, len(names) - 1)]] + (255,), NAMED[names[max(i - 1, 0)]] + (255,)
+    rng, out = random.Random(seed), tile.copy()
+    for _ in range(n):
+        x, y = rng.randint(1, 13), rng.randint(1, 13)
+        w = rng.choice((1, 1, 2))
+        for dx in range(w):
+            out.putpixel((x + dx, y), light)
+            out.putpixel((x + dx, y + 1), dark)
+    return out
+
 def save_variants(sheet, meta, corner, dst, seed):
     m = next(m for m in meta if set(m["corners"].values()) == {corner})
     tile = sheet.crop((m["x"], m["y"], m["x"] + 16, m["y"] + 16))
+    if dst.endswith("hill_variants.png"):  # flat after snapping: give it a little texture
+        tile = pebbles(tile, seed)
     vs = variants(tile, seed=seed)
     strip = Image.new("RGBA", (16 * len(vs), 16))
     for i, v in enumerate(vs):
@@ -277,6 +319,13 @@ def area(name):
         opts = args[3] if len(args) > 3 else {}
         if "keep" in opts:  # [[x0, y0, x1, y1], ...] in raw pixels, ends exclusive: the rest is drawn-in ground
             im = keep(im, opts["keep"])
+        if "shadow" in opts:  # rows from the drawing's bottom: drop the grey drop shadow drawn there
+            greys = {NAMED[n] for n in ("shadow", "slate", "stone")}
+            bottom = im.getchannel("A").getbbox()[3]
+            for y in range(bottom - opts["shadow"], bottom):
+                for x in range(im.width):
+                    if im.getpixel((x, y))[:3] in greys:
+                        im.putpixel((x, y), (0, 0, 0, 0))
         if "erase" in opts:
             for x0, y0, x1, y1 in opts["erase"]:
                 im.paste((0, 0, 0, 0), (x0, y0, x1, y1))
@@ -324,6 +373,106 @@ def fences():
         sheet.alpha_composite(t, (i % 4 * 16, i // 4 * 16))
     save(sheet, "fields/fence.png")
 
+def outlined(im, x0, y0, x1, y1, fill="timber", hi="straw", ol="bark"):
+    """An outlined bar, inclusive bounds, lit from the top left."""
+    ol, fill, hi = (NAMED[n] + (255,) for n in (ol, fill, hi))
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            edge = x in (x0, x1) or y in (y0, y1)
+            im.putpixel((x, y), ol if edge else hi if (y == y0 + 1 or x == x0 + 1) else fill)
+
+def support():
+    """A mine support frame, 32x32: two posts and a crossbeam, braced at the corners."""
+    im = Image.new("RGBA", (32, 32))
+    for x0 in (3, 24):
+        outlined(im, x0, 5, x0 + 4, 31)
+    outlined(im, 1, 2, 30, 7)
+    for i in range(4):  # braces
+        im.putpixel((8 + i, 8 + i), px("bark"))
+        im.putpixel((23 - i, 8 + i), px("bark"))
+    save(im, "mine/support.png")
+
+def lantern():
+    """A mine lantern, 16x32: a post with an arm, and an amber lantern hanging from it."""
+    im = Image.new("RGBA", (16, 32))
+    outlined(im, 2, 3, 5, 31)            # post
+    outlined(im, 2, 3, 12, 6)            # arm
+    im.putpixel((10, 7), px("ink"))      # hook
+    for y in range(8, 17):               # lantern: iron cap and base, glass glowing amber to gold
+        for x in range(7, 14):
+            edge = x in (7, 13) or y in (8, 16)
+            im.putpixel((x, y), px("ink") if edge else px("slate") if y in (9, 15) else
+                        px("gold") if (x == 10 and 11 <= y <= 13) else px("amber"))
+    save(im, "mine/lantern.png")
+
+def rails():
+    """A 4x4 auto-join rail sheet, top-down, index = N*1 + E*2 + S*4 + W*8 for neighbours that are rail too.
+    Straights and T-joins run each half from the centre; a corner curves; a dead end gets a buffer stop, so a
+    line of rails never just stops."""
+    import math
+    steel, sleeper = px("stone"), px("timber")
+    sheet = Image.new("RGBA", (64, 64))
+    dirs = {1: (0, -1), 2: (1, 0), 4: (0, 1), 8: (-1, 0)}
+    for i in range(16):
+        t = Image.new("RGBA", (16, 16))
+        ds = [d for d in dirs if i & d]
+        corner = len(ds) == 2 and ds not in ([1, 4], [2, 8])
+        if corner:  # quarter circles round the tile corner between the two exits, sleepers along radii
+            (ax, ay), (bx, by) = dirs[ds[0]], dirs[ds[1]]
+            cx, cy = 8 + 8 * (ax + bx), 8 + 8 * (ay + by)
+            sx, sy = (1 if cx == 0 else -1), (1 if cy == 0 else -1)
+            def plot(r, a, c):
+                x, y = math.floor(cx + sx * r * math.cos(a)), math.floor(cy + sy * r * math.sin(a))
+                if 0 <= x < 16 and 0 <= y < 16:
+                    t.putpixel((x, y), c)
+            for deg in (15, 45, 75):
+                for k in range(22):
+                    plot(2.5 + k * 0.5, math.radians(deg), sleeper)
+            for r in (4.5, 11.5):
+                for k in range(181):
+                    plot(r, math.radians(k / 2), steel)
+        else:
+            for layer in (0, 1):
+              for d in ds or [1, 4]:
+                dx, dy = dirs[d]
+                for s in range(0, 9):  # from the centre out to the edge
+                    for off in range(2, 14) if layer == 0 else ():  # sleepers every 4 px
+                        if (8 + s * (dy or dx)) % 4 == 2:
+                            x, y = (off, 8 + s * dy) if dx == 0 else (8 + s * dx, off)
+                            if 0 <= x < 16 and 0 <= y < 16:
+                                t.putpixel((x, y), sleeper)
+                    for off, c in ((4, steel), (11, steel)) if layer == 1 else ():
+                        x, y = (off, 8 + s * dy) if dx == 0 else (8 + s * dx, off)
+                        if 0 <= x < 16 and 0 <= y < 16:
+                            t.putpixel((x, y), c)
+            if len(ds) == 1:  # buffer stop on the open side
+                dx, dy = dirs[ds[0]]
+                if dx == 0:
+                    y0 = 5 if dy > 0 else 8
+                    outlined(t, 2, y0, 13, y0 + 3, fill="brick", hi="flame", ol="wine")
+                else:
+                    x0 = 5 if dx > 0 else 8
+                    outlined(t, x0, 2, x0 + 3, 13, fill="brick", hi="flame", ol="wine")
+        sheet.alpha_composite(t, (i % 4 * 16, i // 4 * 16))
+    save(sheet, "mine/rails.png")
+
+def _arc(cx, cy, r, a):
+    """Point on a quarter circle round (cx, cy) that bends into the tile, at angle a (0..pi/2)."""
+    import math
+    sx, sy = (1 if cx == 0 else -1), (1 if cy == 0 else -1)
+    return round(cx + sx * r * math.cos(a) - (0.5 if sx < 0 else 0)), round(cy + sy * r * math.sin(a) - (0.5 if sy < 0 else 0))
+
+def derived():
+    """Sprites made from others: violet mushrooms for the Wyrmwood."""
+    shroom = swap(Image.open(os.path.join(OUT, "woods", "mushrooms.png")).convert("RGBA"),
+                  {"wine": "bruise", "brick": "wyrm", "flame": "orchid", "amber": "orchid",
+                   "leaf": "pine", "grass": "moss", "spring": "leaf"})
+    save(shroom, "wyrmwood/glow_mushrooms.png")
+    for n, pairs in (("wisp", {"bone": "orchid", "ash": "wyrm", "stone": "bruise", "mist": "orchid", "ice": "wyrm"}),
+                     ("standing_stone", {"bone": "stone", "ash": "stone", "stone": "slate"})):
+        path = os.path.join(OUT, "wyrmwood", n + ".png")
+        swap(Image.open(path).convert("RGBA"), pairs).save(path)
+
 def run():
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
@@ -332,9 +481,13 @@ def run():
     pixellab_sprites()
     tilesets()
     save(recolour(Image.open(os.path.join(ART, "2022", "tiles", "tuft.png")), {"006b46": "moss"}), "tiles/tuft.png")
-    for name in ("hearthvale", "fields", "woods", "river"):
+    for name in ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood"):
         area(name)
     fences()
+    support()
+    lantern()
+    rails()
+    derived()
 
 if __name__ == "__main__":
     run()

@@ -18,5 +18,38 @@
   "upper_description": "packed light-brown dirt path with embedded pebbles, moderate texture variation and basic shading",
   "upper_base_tile_id": "c43f266d-146e-47ad-a282-707403e9b0cb",
   "transition_size": 0.0
+ },
+ "mine_wall": {
+  "lower_description": "dusty grey cave floor of flat packed stone with small pebbles, simple two-tone shading",
+  "upper_description": "solid black-brown rock mass, the top of a thick cave wall, very dark with a few faint cracks",
+  "transition_description": "a light grey rocky rim",
+  "transition_size": 0.25,
+  "seed": 9
+ },
+ "wyrm_trail": {
+  "lower_description": "dark forest floor of black-green moss with a few purple dead leaves, flat and calm, simple two-tone shading",
+  "upper_description": "a faint trodden trail of dull grey-brown dirt, flat, simple two-tone shading",
+  "transition_size": 0.0
+ },
+ "wyrm_bog": {
+  "lower_description": "dark forest floor of black-green moss with a few purple dead leaves, flat and calm, simple two-tone shading",
+  "lower_base_tile_id": "0b9a73ca-269d-4f9f-97dd-4ef9a1634d46",
+  "upper_description": "still murky dark violet-black bog water with faint pale ripples, simple two-tone shading",
+  "transition_description": "dark wet mud",
+  "transition_size": 0.25
+ },
+ "wyrm_rot": {
+  "lower_description": "dark forest floor of black-green moss with a few purple dead leaves, flat and calm, simple two-tone shading",
+  "lower_base_tile_id": "0b9a73ca-269d-4f9f-97dd-4ef9a1634d46",
+  "upper_description": "rotting purple ground covered in a soft violet fungus crust, flat, simple two-tone shading",
+  "transition_size": 0.0
+ },
+ "grass_hill": {
+  "lower_description": "short green meadow grass with moderate surface texture and simple two-tone light and shadow",
+  "lower_base_tile_id": "20e671d7-e222-4521-b8f6-244e466d23d1",
+  "upper_description": "dusty grey cave floor of flat packed stone with small pebbles, simple two-tone shading",
+  "upper_base_tile_id": "2d5e3def-9616-4852-ab30-936ccf6d59cf",
+  "transition_description": "a low rocky ledge",
+  "transition_size": 0.25
  }
 }

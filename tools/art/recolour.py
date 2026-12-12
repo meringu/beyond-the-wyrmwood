@@ -56,14 +56,15 @@ def ramp_of(c):
                 return ramp, i
     raise ValueError(c)
 
-def ramp_snap(im, bases=None, step=0.07, nudge=0.015):
+def ramp_snap(im, bases=None, step=0.07, nudge=0.015, force=None):
     """Snap to the palette keeping relative shades.
 
     Each colour joins the ramp nearest to it. Within a ramp, the most common source colour goes to
     bases[ramp] (a palette name), and every other colour moves along the ramp by its lightness
     difference from that colour: one step per `step` of OKLab lightness, and at least one step if it
     differs by more than `nudge`, so subtle highlights like ripples survive.
-    Ramps not in `bases` put their most common colour on its nearest palette colour.
+    Ramps not in `bases` put their most common colour on its nearest palette colour. `force` moves colours
+    from one ramp to another before snapping, e.g. {"wood": "ink"} for greenish greys that read as brown.
     """
     from collections import Counter
     from palette import RAMPS, NAMED, hex_rgb
@@ -71,7 +72,8 @@ def ramp_snap(im, bases=None, step=0.07, nudge=0.015):
     counts = Counter(p[:3] for p in im.getdata() if p[3] >= 128)
     groups = {}
     for c, n in counts.items():
-        groups.setdefault(ramp_of(c)[0], []).append((n, c))
+        r = ramp_of(c)[0]
+        groups.setdefault((force or {}).get(r, r), []).append((n, c))
     mapping = {}
     for ramp, members in groups.items():
         names = [name for name, _ in RAMPS[ramp]]

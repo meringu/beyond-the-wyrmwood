@@ -227,3 +227,59 @@ the elder's lodge door, and the street was rearranged so the quest board doesn't
 Fixes in this batch: the mill came with a ground slab, cut off in the build (`trim` in its spec); the barn's
 gambrel ridge and the boar chief's twig crown touch the top of their canvases by a pixel or two (kept, the
 redraws were worse); the hay bale was drawn twice too big and halved; fences are drawn in code.
+
+## 9. Ground under buildings, and where things meet the ground
+
+PixelLab often draws a patch of ground under a building even when told not to. Batch 3 started by
+cleaning that up in the earlier sets:
+
+- **Mill:** the grass slab, a bush and a bench are cut away (`keep` boxes in its spec: the walls and the
+  wheel). Its walls stand 5 px above the bottom of the sprite and the wheel hangs below them, so the
+  mock now puts the walls on the bank and the wheel in the river, with its bottom 3 rows under the water
+  and a foam line on top.
+- **Inn:** the grass slab and a bush are gone. **Elder's lodge:** the dirt patch under the door is gone.
+  **Well:** redrawn, since the old one stood in a ring of sand that couldn't be cut out cleanly.
+
+![Millrun River at ×2, the wheel in the water](../images/river-mock.png)
+
+How it's checked now:
+
+- `tools/art/qc.py` flags drawn-in ground: bottom rows that are mostly grass, dirt or sand colours, or
+  wider than the body above them. Run it on the raw batch and on `assets/textures/<area>`.
+- A sprite can say where it meets the ground (`BASES` in `tools/art/scenes.py`): which columns, how far
+  up and on what. The mill's walls must be on land and its wheel's waterline on drawn water. That check
+  reads the drawn ground pixels, not the tile grid, so a wheel over the bank's edge fails.
+- `keep`, `erase` and `shadow` in a spec cut drawn-in ground, clutter and drop shadows out in the build.
+
+## 10. Old Mine and the Wyrmwood (batch 3)
+
+About $0.30 of credit. Three mocks this time: the mine from outside, inside, and the Wyrmwood.
+
+![Outside the Old Mine at ×2](../images/mine-outside-mock.png)
+
+The north road from Hearthvale ends at the tunnel. The entrance sits at the foot of a rocky hill (a new
+grass/hill tileset, made from the same grass and the mine's rock so it matches), not alone in a field.
+
+![Inside the Old Mine at ×2](../images/mine-mock.png)
+
+- **Ground:** dirt floor and rock walls from one tileset; the wall tops stay dark.
+- **Light:** the mock steps every colour down its ramp away from the lanterns and the drone's scrap, so
+  the dark stays in the palette. The step-4 game can do the same with a palette-swap shader.
+- **Rails** are drawn in code from a 16-tile auto-join sheet, like the fences. A rail that runs off the
+  map joins the edge; every other dead end gets a buffer stop, so a line of track never just stops. Rails
+  on rock fail the check.
+- **Supports and lanterns** are drawn in code too: PixelLab's came out as a torii gate and a street lamp.
+
+![The Wyrmwood at ×2](../images/wyrmwood-mock.png)
+
+- **Ground:** dark moss floor with a faint slate trail, still violet bog (nothing stands in it but wisps)
+  and purple rot patches, each joined to the floor by its own tileset. These snap to a chosen set of
+  colours rather than by ramp, because the muted purples landed on grey.
+- The bog tileset's corner labels are the other way round from the others. Check each new set against
+  its plain tile; `build.py` notes the exceptions.
+- Wisps and standing stones are recoloured in the build (violet, darker stone); the violet mushrooms are
+  the woods mushrooms with new caps.
+
+![Old Mine and Wyrmwood props and foes at ×3](../images/mine-wyrmwood-props.png)
+
+Not yet: fog bands over the Wyrmwood, and walk cycles for any character.

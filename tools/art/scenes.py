@@ -18,14 +18,18 @@ from palette import NAMED
 COLS, ROWS = VW // 16, -(-VH // 16)  # tiles on screen; vertices run 0..COLS, 0..ROWS
 PAIRS = {  # tileset: (terrain at "upper" corners, terrain at "lower" corners)
     "grass_path": ("grass", "dirt"), "water_grass": ("grass", "water"), "grass_crops": ("grass", "crops"),
-    "forest_path": ("forest", "dirt"), "sand_water": ("water", "sand"),
+    "forest_path": ("forest", "dirt"), "sand_water": ("water", "sand"), "mine_wall": ("mine_floor", "rock"),
+    "grass_hill": ("grass", "hill"),
+    "wyrm_trail": ("wyrm_floor", "trail"), "wyrm_bog": ("bog", "wyrm_floor"), "wyrm_rot": ("wyrm_floor", "rot"),
 }
+BLOCKED = {"water", "rock", "bog"}  # nothing stands here but IN_WATER things
 # Entrances in sprite pixels from the sprite's left and bottom edge (bottom = 0, up is positive).
 ENTRANCES = {"barn": [(40, 0)], "gate": [(16, 0), (16, 16)], "bridge": [(6, 17), (90, 17)],
              "jetty": [(16, 26)], "mill": [(37, 5)], "cottage_blue": [(32, 0)], "cottage_red": [(34, 0)], "inn": [(40, 0)],
-             "mayors_hall": [(40, 0)], "smithy": [(32, 0)], "elders_lodge": [(32, 0)]}
-WALKABLE = {"bridge", "jetty", "gate"}            # may sit on paths and water
-IN_WATER = {"bridge", "jetty", "lily_pads", "rowboat", "eel"}
+             "mayors_hall": [(40, 0)], "smithy": [(32, 0)], "elders_lodge": [(32, 0)],
+             "mine_entrance": [(32, 0)]}
+WALKABLE = {"bridge", "jetty", "gate", "support"}            # may sit on paths and water
+IN_WATER = {"bridge", "jetty", "lily_pads", "rowboat", "eel", "wisp", "bat"}  # bats and wisps fly
 # Where a sprite meets the ground, if not along its whole bottom row: (x0, x1, rows up from the bottom, "land" or
 # "water"). The mill's walls stand 5 px up on the bank and its wheel's bottom rows hang in the river.
 BASES = {"mill": [(16, 57, 5, "land"), (58, 71, 0, "water")]}
@@ -43,8 +47,9 @@ def route_vertices(route, width):
     return pts
 
 class Scene:
-    def __init__(self, base):
-        self.base, self.areas, self.routes, self.objects, self.fence = base, [], [], [], set()
+    def __init__(self, base, path="dirt"):
+        self.base, self.path, self.areas, self.routes, self.objects, self.fence = base, path, [], [], [], set()
+        self.rails = set()  # tile cells; a rail joins its neighbours and the map edge, a dead end gets a buffer
 
     def terrain(self, x, y):
         for name, test in reversed(self.areas):
@@ -52,13 +57,14 @@ class Scene:
                 return name
         for r, w in self.routes:
             if (x, y) in route_vertices(r, w):
-                return "dirt"
+                return self.path
         return self.base
 
     def ground(self):
         sets = {n: (wang(n), *PAIRS[n]) for n in PAIRS}
         strip = lambda n: [T(f"tiles/{n}_variants.png").crop((i * 16, 0, i * 16 + 16, 16)) for i in range(6)]
-        plain = {n: strip(n) for n in ("grass", "dirt", "water", "crops", "forest", "sand")}
+        plain = {n: strip(n) for n in ("grass", "dirt", "water", "crops", "forest", "sand", "mine_floor", "rock",
+                                       "wyrm_floor", "trail", "bog", "rot", "hill")}
         im, problems = Image.new("RGBA", (COLS * 16, ROWS * 16)), []
         tv = {(x, y): self.terrain(x, y) for x in range(COLS + 1) for y in range(ROWS + 1)}
         for y in range(ROWS):
@@ -113,11 +119,11 @@ class Scene:
                             problems.append(f"{n}'s wet part is on the bank or {t} at ({px}, {gy})")
                             break
                         continue
-                    if t == "water" and n not in IN_WATER:
-                        problems.append(f"{n} stands in water at ({px}, {gy})")
+                    if t in BLOCKED and n not in IN_WATER:
+                        problems.append(f"{n} stands in {t} at ({px}, {gy})")
                         break
                     near_door = any(abs(px - dx) <= 20 and abs(gy - dy) <= 4 for dx, dy, dn in ents if dn == n)
-                    if t == "dirt" and n not in WALKABLE and not near_door and s.height > 24:
+                    if t == self.path and n not in WALKABLE and not near_door and s.height > 24:
                         problems.append(f"{n} blocks the path at ({px}, {gy})")
                         break
         boxes = [(n, x, b - min(s.height, 12), x + s.width, b) for n, s, x, b in self.objects
@@ -126,7 +132,21 @@ class Scene:
             for q in boxes[i + 1:]:
                 if p[1] < q[3] and q[1] < p[3] and p[2] < q[4] and q[2] < p[4]:
                     problems.append(f"{p[0]} at {p[1]} and {q[0]} at {q[1]} overlap at the base")
+        for cx, cy in sorted(self.rails):
+            corners = {self.terrain(cx + i, cy + j) for i in (0, 1) for j in (0, 1)}
+            if corners & BLOCKED:
+                problems.append(f"rail at tile ({cx}, {cy}) runs onto {'/'.join(sorted(corners & BLOCKED))}")
         return problems
+
+    def draw_rails(self, im):
+        sheet = T("mine/rails.png")
+        def joins(c):
+            return c in self.rails or not (0 <= c[0] < COLS and 0 <= c[1] < ROWS)  # runs on off the map
+        for cx, cy in self.rails:
+            i = sum(b for b, (dx, dy) in zip((1, 2, 4, 8), ((0, -1), (1, 0), (0, 1), (-1, 0)))
+                    if joins((cx + dx, cy + dy)))
+            im.alpha_composite(sheet.crop((i % 4 * 16, i // 4 * 16, i % 4 * 16 + 16, i // 4 * 16 + 16)),
+                               (cx * 16, cy * 16))
 
     @staticmethod
     def bases(n, s):
@@ -153,6 +173,7 @@ class Scene:
         for n, s, x, b in flat:
             im.alpha_composite(s, (x, b - s.height))
         self.fences(im, gates)
+        self.draw_rails(im)
         stand = [o for o in self.objects if o not in flat] + \
                 [(n, T(p), x - 16, y) for n, p, x, y in people]
         ground = im.copy()
@@ -236,6 +257,89 @@ def river():
     s.put("rock", "objects/rock.png", 330, 220)
     return s.render(people=[("hero", char("hero", "west"), 340, 150), ("pip", char("pip", "west"), 364, 150)])
 
+def darken(im, lights, radius=56, unlit=lambda x, y: False):
+    """Night in the palette: every pixel steps down its ramp, one step beyond `radius` of a light, two beyond
+    twice that (dithered over a few pixels at each edge), so a lit place stays in the palette. Pixels where
+    unlit(x, y) is true always take two steps (the tops of walls)."""
+    from palette import RAMPS
+    down = {}
+    for ramp in RAMPS.values():
+        cols = [NAMED[n] for n, _ in ramp]
+        for i, c in enumerate(cols):
+            down[c] = [cols[max(0, i - k)] for k in range(3)]
+    out = im.copy()
+    for y in range(im.height):
+        for x in range(im.width):
+            p = im.getpixel((x, y))
+            d = min(((x - lx) ** 2 + (y - ly) ** 2) ** 0.5 for lx, ly in lights) if lights else 1e9
+            d += 3 if (x + y) % 2 else -3  # dither the edges of the light
+            k = 2 if unlit(x, y) else 0 if d < radius else 1 if d < 2 * radius else 2
+            if k and p[:3] in down:
+                out.putpixel((x, y), down[p[:3]][k] + (255,))
+    return out
+
+def mine_outside():
+    s = Scene("grass")
+    s.routes = [([(15, 17), (15, 9)], 2)]            # the north road from Hearthvale, up to the tunnel
+    s.areas = [("hill", lambda x, y: y <= 6 or (11 <= x <= 20 and y <= 7) or (x <= 4 and y <= 9))]
+    s.put("mine_entrance", "mine/mine_entrance.png", 216, 144)
+    for x, b in ((196, 150), (284, 150)):
+        s.put("lantern", "mine/lantern.png", x, b)
+    s.put("mine_cart", "mine/mine_cart.png", 300, 200)
+    s.put("rubble", "mine/rubble.png", 180, 186)
+    s.put("ore_rock", "mine/ore_rock.png", 120, 150)
+    for x, b in ((150, 80), (330, 70), (200, 110), (90, 210), (380, 240), (60, 40)):
+        s.put("rock", "objects/rock.png", x, b)
+    for x, b in ((20, 70), (60, 100), (400, 80), (440, 120), (30, 250), (420, 200), (110, 50), (340, 40),
+                 (240, 40), (280, 90), (180, 70)):
+        s.put("pine_tree", "woods/pine_tree.png", x, b)
+    s.put("signpost", "hearthvale/signpost.png", 216, 230)
+    return s.render(people=[("hero", char("hero", "north"), 232, 220), ("pip", char("pip", "north"), 262, 236)])
+
+def mine():
+    s = Scene("rock")
+    floor = lambda x, y: (3 <= x <= 26 and 3 <= y <= 10) or (13 <= x <= 17 and y >= 10) or \
+        (x >= 26 and 5 <= y <= 8) or (5 <= x <= 8 and y <= 3)
+    s.areas = [("mine_floor", floor)]
+    s.rails = {(15, y) for y in range(6, ROWS)} | {(x, 6) for x in range(7, 15)}  # in from the south, west to a buffer
+    s.put("cart", "mine/mine_cart.png", 120, 112)
+    for x, b in ((80, 100), (60, 150)):
+        s.put("ore_rock", "mine/ore_rock.png", x, b)
+    s.put("support", "mine/support.png", 224, 232)
+    for x, b in ((212, 214), (264, 214), (100, 80), (380, 80), (300, 160)):
+        s.put("lantern", "mine/lantern.png", x, b)
+    for n, x, b in (("rubble", 330, 120), ("rubble", 180, 160), ("scrap", 350, 166), ("crate", 404, 110),
+                    ("barrel", 420, 110)):
+        s.put(n, f"mine/{n}.png" if n in ("rubble", "scrap") else f"hearthvale/{n}.png", x, b)
+    s.put("rust_golem", "mine/rust_golem.png", 376, 160)
+    s.put("slime", "mine/slime.png", 290, 120)
+    s.put("bat", "mine/bat.png", 180, 90)
+    s.put("bat", "mine/bat.png", 250, 76)
+    im, problems = s.render(people=[("hero", char("hero", "north"), 240, 200), ("pip", char("pip", "north"), 262, 214)])
+    lights = [(x + 10, b - 20) for n, sp, x, b in s.objects if n == "lantern"] + [(355, 158)]
+    return darken(im, lights, unlit=lambda x, y: s.terrain((x + 8) // 16, (y + 8) // 16) == "rock"), problems
+
+def wyrmwood():
+    s = Scene("wyrm_floor", path="trail")
+    s.routes = [([(0, 11), (9, 11), (9, 7), (21, 7), (21, 3), (30, 3)], 1)]   # in from Boarback Woods, on east
+    s.areas = [("bog", lambda x, y: x >= 21 and y >= 10), ("rot", lambda x, y: x <= 6 and y <= 7),
+               ("rot", lambda x, y: 11 <= x <= 13 and 14 <= y)]
+    for i, (x, b) in enumerate([(0, 60), (40, 40), (150, 50), (190, 70), (260, 40), (90, 240), (40, 270),
+                                (180, 274), (430, 110), (250, 90), (440, 36), (120, 100), (380, 36)]):
+        n = ("twisted_tree", "wyrm_tree")[i % 2]
+        s.put(n, f"wyrmwood/{n}.png", x, b)
+    for x, b in ((216, 182), (264, 182), (200, 214), (280, 214), (240, 236)):   # the stone circle
+        s.put("standing_stone", "wyrmwood/standing_stone.png", x, b)
+    for n, x, b in (("eyes_bush", 70, 210), ("eyes_bush", 410, 150), ("roots", 120, 160), ("thorns", 330, 150),
+                    ("thorns", 160, 220), ("glow_mushrooms", 300, 210), ("glow_mushrooms", 30, 170),
+                    ("glow_mushrooms", 236, 140)):
+        s.put(n, f"wyrmwood/{n}.png", x, b)
+    s.put("wisp", "wyrmwood/wisp.png", 380, 220)
+    s.put("wisp", "wyrmwood/wisp.png", 430, 250)
+    s.put("rot_wolf", "wyrmwood/rot_wolf.png", 360, 150)
+    s.put("thorn_beast", "wyrmwood/thorn_beast.png", 50, 120)
+    return s.render(people=[("hero", char("hero", "east"), 100, 186), ("pip", char("pip", "east"), 76, 186)])
+
 def hearthvale():
     s = Scene("grass")
     s.routes = [([(0, 9), (30, 9)], 2),          # the main street, west to Millrun, east to the fields
@@ -261,9 +365,9 @@ def hearthvale():
 
 if __name__ == "__main__":
     bad = 0
-    for name in sys.argv[1:] or ("hearthvale", "fields", "woods", "river"):
+    for name in sys.argv[1:] or ("hearthvale", "fields", "woods", "river", "mine_outside", "mine", "wyrmwood"):
         im, problems = globals()[name]()
-        scale(im, 2).save(os.path.join(OUT, f"{name}-mock.png"))
+        scale(im, 2).save(os.path.join(OUT, f"{name.replace('_', '-')}-mock.png"))
         for p in problems:
             print(f"{name}: {p}")
         bad += len(problems)
