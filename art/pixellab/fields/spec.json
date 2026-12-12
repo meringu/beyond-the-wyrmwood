@@ -1,0 +1,64 @@
+{
+ "style": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with one shade step, 1px dark outline, warm cosy fantasy village, seen from the front and slightly above. No ground, no shadow.",
+ "building_style": "Straight-on front view like a classic 16-bit top-down RPG town: the front wall faces the viewer and the roof is seen from slightly above, NOT isometric, no side wall visible. Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, flat colour areas with one shade step, 1px dark outline. The front door is as tall as a person (about 24 pixels), so the building is big next to a 26 px character. Leave a small empty margin around the whole building. No ground, no shadow.",
+ "cottage_style": "Straight-on front view like a classic 16-bit top-down RPG town: the long front wall faces the viewer, the roof ridge runs left to right and is seen slightly from above, NOT isometric, no side wall visible. Simple pixel art, flat colours with one shade step, 1px dark outline. The door is about 20 px tall. Small empty margin around it. No ground, no grass, no shadow.",
+ "foe_style": "Simple low-resolution pixel art monster for a cosy 16-bit RPG, side view facing left, few pixels, flat colour areas with one shade step, 1px dark outline, a little silly. No ground, no shadow.",
+ "items": {
+  "barn": [
+   80,
+   64,
+   "a big red wooden barn with a wide double door in the middle of the front wall, a hay loft opening above it, white trim",
+   {
+    "view": "side",
+    "seed": 7,
+    "style": "building_style"
+   }
+  ],
+  "scarecrow": [
+   32,
+   32,
+   "a scarecrow on a wooden pole with a straw hat, a patched blue shirt and its arms held out"
+  ],
+  "hay_bale": [
+   32,
+   32,
+   "a big round golden hay bale seen from the front, rolled straw showing a spiral",
+   {
+    "seed": 5
+   }
+  ],
+  "gate": [
+   32,
+   32,
+   "a closed wooden farm gate: five horizontal bars with one diagonal brace, between two square posts, straight-on front view, NOT isometric",
+   {
+    "view": "side",
+    "seed": 3
+   }
+  ],
+  "wheat": [
+   32,
+   32,
+   "a small clump of five tall golden wheat stalks with ears of grain, thin and simple",
+   {
+    "seed": 3
+   }
+  ],
+  "crow": [
+   24,
+   24,
+   "a scruffy black crow with a big beak and beady yellow eyes, wings half open",
+   {
+    "style": "foe_style"
+   }
+  ],
+  "field_rat": [
+   24,
+   24,
+   "a fat brown field rat with big front teeth and a long pink tail",
+   {
+    "style": "foe_style"
+   }
+  ]
+ }
+}

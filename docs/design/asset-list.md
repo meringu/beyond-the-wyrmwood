@@ -24,7 +24,7 @@ Counts are rough. "Shared" assets are drawn once and reused or palette-swapped.
 |---|---|---|---|---|
 | 1 | Hearthvale | grass/path, grass/water, cobblestone square | houses (4 kinds), teepees, inn, mayor's hall, smithy, quest board, well, fences, market stalls, barrels, crates, flowers, signposts | training dummy |
 | 2 | Hearthvale Fields | grass/crops, grass/path | barn, four-eyed cows, scarecrow, hay bales, fences, gate | crows, field rats |
-| 3 | Boarback Woods | grass/forest floor, forest/path | oak and pine trees, stumps, logs, bushes, mushrooms | boars, a boar chief |
+| 3 | Boarback Woods | forest floor/path | oak and pine trees, stumps, logs, bushes, mushrooms | boars, a boar chief |
 | 4 | Millrun River | grass/water, sand/water | mill with wheel, bridge, reeds, rocks, jetty | river crabs, eels |
 | 5 | Old Mine | rock floor/wall, rails | mine entrance, supports, carts, lanterns, ore | bats, slimes; boss: rust golem (drone) |
 | 6 | The Wyrmwood | dark floor/rot, fog water | twisted trees, roots, glowing eyes, standing stones | wisps, rot wolves, thorn beasts |

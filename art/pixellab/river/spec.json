@@ -1,0 +1,77 @@
+{
+ "style": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with one shade step, 1px dark outline, warm cosy fantasy village, seen from the front and slightly above. No ground, no shadow.",
+ "building_style": "Straight-on front view like a classic 16-bit top-down RPG town: the front wall faces the viewer and the roof is seen from slightly above, NOT isometric, no side wall visible. Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, flat colour areas with one shade step, 1px dark outline. The front door is as tall as a person (about 24 pixels), so the building is big next to a 26 px character. Leave a small empty margin around the whole building. No ground, no shadow.",
+ "cottage_style": "Straight-on front view like a classic 16-bit top-down RPG town: the long front wall faces the viewer, the roof ridge runs left to right and is seen slightly from above, NOT isometric, no side wall visible. Simple pixel art, flat colours with one shade step, 1px dark outline. The door is about 20 px tall. Small empty margin around it. No ground, no grass, no shadow.",
+ "foe_style": "Simple low-resolution pixel art monster for a cosy 16-bit RPG, side view facing left, few pixels, flat colour areas with one shade step, 1px dark outline, a little silly. No ground, no shadow.",
+ "items": {
+  "mill": [
+   80,
+   80,
+   "a stone and timber watermill with a big wooden water wheel on its right side and a wooden door in the middle of the front wall",
+   {
+    "view": "side",
+    "seed": 7,
+    "style": "building_style",
+    "trim": [
+     0,
+     6,
+     28
+    ]
+   }
+  ],
+  "bridge": [
+   96,
+   48,
+   "only a wooden plank footbridge seen from directly above, running from the left side to the right side, planks laid across, a low wooden rail along the top and bottom edges; no water, no river banks, no ground, transparent around it",
+   {
+    "view": "high top-down",
+    "seed": 3
+   }
+  ],
+  "jetty": [
+   32,
+   32,
+   "a short wooden jetty of planks seen from above, with two posts at its far end",
+   {
+    "view": "high top-down"
+   }
+  ],
+  "reeds": [
+   16,
+   16,
+   "a clump of tall green river reeds with brown cattail tops"
+  ],
+  "lily_pads": [
+   16,
+   16,
+   "three round green lily pads with one pink flower, seen from above",
+   {
+    "view": "high top-down"
+   }
+  ],
+  "rowboat": [
+   32,
+   32,
+   "a small wooden rowboat seen from above, pointing left to right, two oars inside",
+   {
+    "view": "high top-down"
+   }
+  ],
+  "river_crab": [
+   24,
+   24,
+   "a red river crab with one huge claw and eyes on stalks",
+   {
+    "style": "foe_style"
+   }
+  ],
+  "eel": [
+   32,
+   32,
+   "a long green-grey river eel curled in an S shape, mouth open with small teeth",
+   {
+    "style": "foe_style"
+   }
+  ]
+ }
+}

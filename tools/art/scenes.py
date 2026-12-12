@@ -1,0 +1,245 @@
+"""Mock area screens (480x270, saved at 2x) from the built sprites, with checks that fail the run.
+
+python3 tools/art/scenes.py [area ...]      -> docs/images/<area>-mock.png
+
+The ground is painted on a vertex grid (Wang corners): terrain(x, y) names the terrain at vertex (x, y) and tile
+(x, y) reads its four corners. Two terrains may only meet where a tileset joins them; anything else is reported.
+
+Paths are routes, not painted areas: each route is a list of vertices joined by straight runs, 1 or 2 vertices wide.
+Every route end must be on the map edge, at an entrance (a door, a gate, a bridge or jetty end) or on another route,
+so a path never stops in the grass or runs into the side of a building.
+"""
+import os, random, sys
+from PIL import Image
+from scale_sheet import T, wang, VW, VH
+from sheets import OUT, scale
+
+COLS, ROWS = VW // 16, -(-VH // 16)  # tiles on screen; vertices run 0..COLS, 0..ROWS
+PAIRS = {  # tileset: (terrain at "upper" corners, terrain at "lower" corners)
+    "grass_path": ("grass", "dirt"), "water_grass": ("grass", "water"), "grass_crops": ("grass", "crops"),
+    "forest_path": ("forest", "dirt"), "sand_water": ("water", "sand"),
+}
+# Entrances in sprite pixels from the sprite's left and bottom edge (bottom = 0, up is positive).
+ENTRANCES = {"barn": [(40, 0)], "mill": [(34, 0)], "gate": [(16, 0), (16, 16)], "bridge": [(6, 17), (90, 17)],
+             "jetty": [(16, 26)], "cottage_blue": [(32, 0)], "cottage_red": [(34, 0)], "inn": [(40, 0)],
+             "mayors_hall": [(40, 0)], "smithy": [(32, 0)], "elders_lodge": [(32, 0)]}
+WALKABLE = {"bridge", "jetty", "gate"}            # may sit on paths and water
+IN_WATER = {"bridge", "jetty", "lily_pads", "rowboat", "eel", "mill"}  # the mill wheel dips in
+
+def route_vertices(route, width):
+    pts = set()
+    for (x0, y0), (x1, y1) in zip(route, route[1:]):
+        for x in range(min(x0, x1), max(x0, x1) + 1):
+            for y in range(min(y0, y1), max(y0, y1) + 1):
+                for k in range(width):
+                    pts.add((x, y + k) if y0 == y1 else (x + k, y))
+    if len(route) == 1:
+        pts.add(route[0])
+    return pts
+
+class Scene:
+    def __init__(self, base):
+        self.base, self.areas, self.routes, self.objects, self.fence = base, [], [], [], set()
+
+    def terrain(self, x, y):
+        for name, test in reversed(self.areas):
+            if test(x, y):
+                return name
+        for r, w in self.routes:
+            if (x, y) in route_vertices(r, w):
+                return "dirt"
+        return self.base
+
+    def ground(self):
+        sets = {n: (wang(n), *PAIRS[n]) for n in PAIRS}
+        strip = lambda n: [T(f"tiles/{n}_variants.png").crop((i * 16, 0, i * 16 + 16, 16)) for i in range(6)]
+        plain = {n: strip(n) for n in ("grass", "dirt", "water", "crops", "forest", "sand")}
+        im, problems = Image.new("RGBA", (COLS * 16, ROWS * 16)), []
+        tv = {(x, y): self.terrain(x, y) for x in range(COLS + 1) for y in range(ROWS + 1)}
+        for y in range(ROWS):
+            for x in range(COLS):
+                cs = [tv[(x, y)], tv[(x + 1, y)], tv[(x, y + 1)], tv[(x + 1, y + 1)]]
+                kinds = set(cs)
+                if len(kinds) == 1:
+                    tile = random.Random(x * 7919 + y * 104729).choice(plain[cs[0]])
+                else:
+                    match = [(tiles, up) for tiles, up, low in sets.values() if kinds == {up, low}]
+                    if not match:
+                        problems.append(f"no transition for {'/'.join(sorted(kinds))} at tile ({x}, {y})")
+                        tile = plain[cs[0]][0]
+                    else:
+                        tiles, up = match[0]
+                        tile = tiles[tuple(c == up for c in cs)]
+                im.alpha_composite(tile, (x * 16, y * 16))
+        return im.crop((0, 0, VW, VH)), problems
+
+    def put(self, name, sprite, x, bottom):
+        self.objects.append((name, T(sprite) if isinstance(sprite, str) else sprite, x, bottom))
+
+    def entrances(self):
+        return [(x + ex, b - ey, n) for n, s, x, b in self.objects for ex, ey in ENTRANCES.get(n, [])]
+
+    def check(self):
+        problems = []
+        ents = self.entrances()
+        pixel_terrain = lambda px, py: self.terrain((px + 8) // 16, (py + 8) // 16)
+        for r, w in self.routes:
+            others = set().union(*[route_vertices(o, ow) for o, ow in self.routes if o is not r])
+            for end, seg in ((r[0], r[:2]), (r[-1], r[-2:])):
+                ex, ey = end
+                if len(seg) == 2 and seg[0][1] == seg[1][1]:  # ends on a left-right run
+                    cx, cy = ex * 16, (ey + (w - 1) / 2) * 16
+                else:
+                    cx, cy = (ex + (w - 1) / 2) * 16, ey * 16
+                at_edge = ex <= 0 or ey <= 0 or ex >= COLS or ey >= ROWS - 1
+                on_route = end in others
+                at_door = any(abs(cx - dx) <= 12 and abs(cy - dy) <= 12 for dx, dy, _ in ents)
+                if not (at_edge or on_route or at_door):
+                    problems.append(f"path ends at vertex {end} with nowhere to go (no edge, door or other path)")
+        for n, s, x, b in self.objects:
+            a = s.getchannel("A")
+            cols = [i for i in range(s.width) if any(a.getpixel((i, s.height - 1 - k)) for k in range(2))]
+            if not cols:
+                continue
+            for px in range(x + cols[0], x + cols[-1] + 1, 3):
+                t = pixel_terrain(px, b - 7)  # a base may sit up to 6 px onto a road edge
+                if t == "water" and n not in IN_WATER:
+                    problems.append(f"{n} stands in water at ({px}, {b})")
+                    break
+                near_door = any(abs(px - dx) <= 20 and abs(b - dy) <= 4 for dx, dy, dn in ents if dn == n)
+                if t == "dirt" and n not in WALKABLE and not near_door and s.height > 24:
+                    problems.append(f"{n} blocks the path at ({px}, {b})")
+                    break
+        boxes = [(n, x, b - min(s.height, 12), x + s.width, b) for n, s, x, b in self.objects
+                 if n not in IN_WATER | WALKABLE]
+        for i, p in enumerate(boxes):
+            for q in boxes[i + 1:]:
+                if p[1] < q[3] and q[1] < p[3] and p[2] < q[4] and q[2] < p[4]:
+                    problems.append(f"{p[0]} at {p[1]} and {q[0]} at {q[1]} overlap at the base")
+        return problems
+
+    def fences(self, im, gates=()):
+        """Fence cells (tile coords) drawn from the auto-join sheet; gate cells join but aren't drawn."""
+        sheet = T("fields/fence.png")
+        joins = self.fence | set(gates)
+        for cx, cy in sorted(self.fence, key=lambda c: c[1]):
+            i = sum(b for b, (dx, dy) in zip((1, 2, 4, 8), ((0, -1), (1, 0), (0, 1), (-1, 0)))
+                    if (cx + dx, cy + dy) in joins)
+            im.alpha_composite(sheet.crop((i % 4 * 16, i // 4 * 16, i % 4 * 16 + 16, i // 4 * 16 + 16)),
+                               (cx * 16, cy * 16))
+
+    def render(self, people=(), gates=()):
+        im, problems = self.ground()
+        problems += self.check()
+        flat = [o for o in self.objects if o[0] in WALKABLE - {"gate"} or o[0] == "lily_pads"]
+        for n, s, x, b in flat:
+            im.alpha_composite(s, (x, b - s.height))
+        self.fences(im, gates)
+        stand = [o for o in self.objects if o not in flat] + \
+                [(n, T(p), x - 16, y) for n, p, x, y in people]
+        for n, s, x, b in sorted(stand, key=lambda o: o[3]):
+            im.alpha_composite(s, (x, b - s.height))
+        return im, problems
+
+def char(n, d="south"):
+    return f"hearthvale/characters/{n}_{d}.png"
+
+def fields():
+    s = Scene("grass")
+    s.routes = [([(0, 8), (30, 8)], 2),             # the road from Hearthvale, east to the woods
+                ([(14, 8), (14, 6)], 2),            # up to the barn door
+                ([(23, 9), (23, 12)], 1)]           # down to the pasture gate
+    s.areas = [("crops", lambda x, y: 2 <= x <= 11 and 11 <= y <= 17)]
+    s.put("barn", "fields/barn.png", 192, 96)
+    s.put("hay_bale", "fields/hay_bale.png", 280, 96)
+    s.put("hay_bale", "fields/hay_bale.png", 160, 92)
+    s.put("pine_tree", "woods/pine_tree.png", 40, 80)
+    s.put("oak_tree", "oak_tree.png", 400, 90)
+    s.put("scarecrow", "fields/scarecrow.png", 96, 232)
+    for x, y in ((40, 210), (150, 262)):
+        s.put("wheat", "fields/wheat.png", x, y)
+    s.put("gate", "fields/gate.png", 352, 192)
+    s.fence = {(x, 11) for x in range(19, 29) if x not in (22, 23)} | {(19, y) for y in range(12, 17)} | \
+              {(28, y) for y in range(12, 17)}
+    s.put("cow", "hearthvale/cow.png", 320, 240)
+    s.put("cow", "hearthvale/cow.png", 400, 226)
+    s.put("crow", "fields/crow.png", 150, 210)
+    s.put("field_rat", "fields/field_rat.png", 60, 236)
+    s.put("signpost", "hearthvale/signpost.png", 300, 120)
+    return s.render(people=[("hero", char("hero", "east"), 120, 150), ("pip", char("pip", "east"), 96, 150),
+                            ("farmer", char("farmer"), 372, 230)], gates={(22, 11), (23, 11)})
+
+def woods():
+    s = Scene("forest")
+    s.routes = [([(0, 9), (11, 9), (11, 4), (30, 4)], 2),   # west from the fields, north-east to the river
+                ([(20, 5), (20, 17)], 2)]                    # south to the boar chief's hollow (off screen)
+    trees = [(0, 64), (34, 70), (64, 56), (100, 60), (130, 40), (226, 40), (270, 48), (320, 36), (380, 44),
+             (440, 50), (0, 220), (20, 270), (70, 250), (110, 274), (380, 200), (430, 230), (400, 274),
+             (450, 160), (250, 120), (124, 124), (230, 274), (60, 130)]
+    for i, (x, b) in enumerate(trees):
+        s.put("pine_tree" if i % 3 else "oak_tree", "woods/pine_tree.png" if i % 3 else "oak_tree.png", x, b)
+    for n, x, b in (("stump", 186, 214), ("log", 270, 210), ("mushrooms", 150, 220), ("fern", 300, 160),
+                    ("fern", 200, 180), ("mushrooms", 350, 120), ("bush", 120, 200), ("rock", 360, 250)):
+        s.put(n, f"woods/{n}.png" if n in ("stump", "log", "mushrooms", "fern") else
+              "objects/rock.png" if n == "rock" else f"hearthvale/{n}.png", x, b)
+    s.put("boar", "woods/boar.png", 220, 140)
+    s.put("boar", "woods/boar.png", 136, 238)
+    s.put("boar_chief", "woods/boar_chief.png", 350, 272)
+    return s.render(people=[("hero", char("hero", "east"), 60, 160), ("pip", char("pip", "east"), 36, 160)])
+
+def river():
+    s = Scene("grass")
+    s.routes = [([(0, 8), (12, 8)], 2), ([(18, 8), (30, 8)], 2),   # the road, either side of the bridge
+                ([(11, 6), (11, 8)], 1),                           # mill door to the road
+                ([(5, 9), (5, 12)], 1)]                            # road to the jetty
+    river = lambda x, y: 14 <= x <= 16 or (y >= 14 and x <= 16)
+    s.areas = [("water", river), ("sand", lambda x, y: 6 <= x <= 9 and 16 <= y <= 17)]
+    s.put("mill", "river/mill.png", 152, 96)
+    s.put("bridge", "river/bridge.png", 192, 153)
+    s.put("jetty", "river/jetty.png", 64, 230)
+    s.put("rowboat", "river/rowboat.png", 30, 248)
+    for x, b in ((280, 232), (306, 196), (290, 128), (194, 120)):
+        s.put("reeds", "river/reeds.png", x, b)
+    for x, b in ((232, 210), (250, 90), (40, 270)):
+        s.put("lily_pads", "river/lily_pads.png", x, b)
+    s.put("river_crab", "river/river_crab.png", 112, 270)
+    s.put("eel", "river/eel.png", 222, 262)
+    s.put("oak_tree", "oak_tree.png", 360, 120)
+    s.put("pine_tree", "woods/pine_tree.png", 420, 110)
+    s.put("pine_tree", "woods/pine_tree.png", 30, 80)
+    s.put("rock", "objects/rock.png", 330, 220)
+    return s.render(people=[("hero", char("hero", "west"), 340, 150), ("pip", char("pip", "west"), 364, 150)])
+
+def hearthvale():
+    s = Scene("grass")
+    s.routes = [([(0, 9), (30, 9)], 2),          # the main street, west to Millrun, east to the fields
+                ([(18, 0), (18, 9)], 2),         # north to the old mine
+                ([(5, 10), (5, 12)], 1),         # down to the pond's jetty
+                ([(26, 10), (26, 16)], 1)]       # to the elder's lodge door
+    s.areas = [("water", lambda x, y: y >= 14 and x <= 10)]
+    for n, x, b in [("cottage_blue", 0, 142), ("barrel", 66, 142), ("inn", 86, 142), ("lamp_post", 168, 142),
+                    ("mayors_hall", 186, 142), ("lamp_post", 268, 142), ("quest_board", 312, 140),
+                    ("cottage_red", 348, 142), ("smithy", 414, 142), ("well", 232, 214), ("market_stall", 136, 214),
+                    ("crate", 114, 214), ("signpost", 104, 192), ("flowers", 40, 200), ("bush", 184, 236),
+                    ("teepee_red", 336, 262), ("teepee_blue", 250, 236), ("fire_pit", 340, 222),
+                    ("drying_rack", 300, 262), ("training_dummy", 176, 262), ("cow", 196, 258)]:
+        s.put(n, f"hearthvale/{n}.png", x, b)
+    s.put("elders_lodge", "hearthvale/elders_lodge.png", 384, 262)
+    s.put("jetty", "river/jetty.png", 64, 230)
+    s.put("oak_tree", "oak_tree.png", 456, 200)
+    people = [("hero", char("hero"), 300, 168), ("pip", char("pip", "west"), 322, 168), ("bram", char("bram"), 140, 172),
+              ("hilde", char("hilde", "east"), 100, 168), ("wenna", char("wenna"), 380, 214),
+              ("gorrin", char("gorrin"), 226, 168), ("guard", char("guard"), 200, 172),
+              ("farmer", char("farmer", "east"), 40, 172)]
+    return s.render(people=people)
+
+if __name__ == "__main__":
+    bad = 0
+    for name in sys.argv[1:] or ("hearthvale", "fields", "woods", "river"):
+        im, problems = globals()[name]()
+        scale(im, 2).save(os.path.join(OUT, f"{name}-mock.png"))
+        for p in problems:
+            print(f"{name}: {p}")
+        bad += len(problems)
+        print(f"{name}: {'ok' if not problems else f'{len(problems)} problems'}")
+    sys.exit(1 if bad else 0)

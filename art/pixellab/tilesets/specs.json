@@ -1,0 +1,22 @@
+{
+ "grass_crops": {
+  "lower_description": "short green meadow grass with moderate surface texture and simple two-tone light and shadow",
+  "lower_base_tile_id": "20e671d7-e222-4521-b8f6-244e466d23d1",
+  "upper_description": "ploughed dark brown farm soil in straight horizontal furrows with small rows of green wheat sprouts, simple two-tone shading",
+  "transition_size": 0.0
+ },
+ "sand_water": {
+  "lower_description": "calm blue river water with gentle surface ripples and basic two-tone wave highlights",
+  "lower_base_tile_id": "aca0ebea-b940-4568-ba64-719d9949bdb0",
+  "upper_description": "pale yellow river sand, smooth, with a few tiny pebbles, simple two-tone shading",
+  "transition_description": "wet darker sand at the water's edge",
+  "transition_size": 0.25
+ },
+ "forest_path": {
+  "lower_description": "shaded forest floor of dark green moss and a few scattered brown fallen leaves, flat and calm, simple two-tone shading",
+  "lower_base_tile_id": "42929ee4-86bf-41bc-8ca1-8c48fb3f1740",
+  "upper_description": "packed light-brown dirt path with embedded pebbles, moderate texture variation and basic shading",
+  "upper_base_tile_id": "c43f266d-146e-47ad-a282-707403e9b0cb",
+  "transition_size": 0.0
+ }
+}

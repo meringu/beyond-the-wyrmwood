@@ -175,8 +175,8 @@ Checks, run on every batch:
   fill their canvas, and busy ones (more than 24 colours after snapping). Cropped ones are regenerated with
   another seed.
 - The build trims every sprite to its drawing and stands it on a canvas whose sides are multiples of 16.
-- The mock screen refuses objects standing in water or with overlapping bases
-  (`tools/art/hearthvale_scene.py`).
+- The mock screens refuse objects standing in water, blocking a path or with overlapping bases, paths that
+  stop with nowhere to go, and terrains that meet without a transition (`tools/art/scenes.py`; see §7).
 - Plain grass, dirt and water cells use 6 variants each (details scattered, some sparse), so the ground
   doesn't repeat.
 
@@ -184,4 +184,46 @@ Perspective: pixen draws small houses from a corner whatever the prompt says. Wi
 "long front wall faces the viewer" prompt give straight-on cottages; bigger buildings use the side view.
 Every building in the set is now straight-on.
 
-Not yet: fences (they need joining tiles), a cobblestone square, and walk animations.
+Not yet: a cobblestone square and walk animations. (Fences came with batch 2.)
+
+## 7. Paths and transitions
+
+A path always leads somewhere, and two kinds of ground never meet edge to edge. These rules hold for the mock
+screens now and for the game's map code in step 4:
+
+- **Every path end** is on the map edge, at an entrance (a door, a gate, either end of a bridge, the land end
+  of a jetty) or on another path. No stubs that stop in the grass, and no path running into the side of a
+  building. A side path is 1 tile wide, a road 2.
+- **Paths are routes**, not painted areas: a list of points joined by straight runs. The map is painted from
+  the routes, so an end can be checked against the entrances.
+- **Terrains meet only through a tileset that joins them** (grass/dirt, grass/water, grass/crops, forest/dirt,
+  water/sand). Where there is none (dirt into water, crops into dirt), leave at least one vertex of the shared
+  terrain between them, or put an object there that makes the join: a bridge over water, a jetty into it.
+- **Fences auto-join** from a 16-tile sheet (`assets/textures/fields/fence.png`, index = N·1 + E·2 + S·4 +
+  W·8 for neighbours that are fence or gate), so every run ends on a post and corners and gates connect.
+- A building's base may sit up to 6 px onto a road edge (a doorstep); anything else on a path must be
+  walkable (bridge, jetty, gate).
+
+`python3 tools/art/scenes.py` builds every mock and exits non-zero on any break of these rules.
+
+## 8. Areas 2–4 (batch 2)
+
+Fields, Boarback Woods and Millrun River, same method as Hearthvale (about $0.25 of credit). New ground:
+grass/crops, forest floor/dirt and water/sand tilesets, made with the grass, dirt and water of the first
+sets so they match (`art/pixellab/tilesets/specs.json`, `tools/art/tileset.py`). The woods use forest floor
+throughout: a grass/forest-floor set came out as one green twice, and each area is its own map anyway.
+
+![Hearthvale Fields at ×2](../images/fields-mock.png)
+
+![Boarback Woods at ×2](../images/woods-mock.png)
+
+![Millrun River at ×2](../images/river-mock.png)
+
+Hearthvale's mock follows the path rule now too: the west branch ends at a jetty on the pond, the east one at
+the elder's lodge door, and the street was rearranged so the quest board doesn't stand in the north road.
+
+![Hearthvale at ×2, paths fixed](../images/hearthvale-mock.png)
+
+Fixes in this batch: the mill came with a ground slab, cut off in the build (`trim` in its spec); the barn's
+gambrel ridge and the boar chief's twig crown touch the top of their canvases by a pixel or two (kept, the
+redraws were worse); the hay bale was drawn twice too big and halved; fences are drawn in code.

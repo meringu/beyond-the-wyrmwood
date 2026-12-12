@@ -1,0 +1,50 @@
+{
+ "style": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with one shade step, 1px dark outline, warm cosy fantasy village, seen from the front and slightly above. No ground, no shadow.",
+ "building_style": "Straight-on front view like a classic 16-bit top-down RPG town: the front wall faces the viewer and the roof is seen from slightly above, NOT isometric, no side wall visible. Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, flat colour areas with one shade step, 1px dark outline. The front door is as tall as a person (about 24 pixels), so the building is big next to a 26 px character. Leave a small empty margin around the whole building. No ground, no shadow.",
+ "cottage_style": "Straight-on front view like a classic 16-bit top-down RPG town: the long front wall faces the viewer, the roof ridge runs left to right and is seen slightly from above, NOT isometric, no side wall visible. Simple pixel art, flat colours with one shade step, 1px dark outline. The door is about 20 px tall. Small empty margin around it. No ground, no grass, no shadow.",
+ "foe_style": "Simple low-resolution pixel art monster for a cosy 16-bit RPG, side view facing left, few pixels, flat colour areas with one shade step, 1px dark outline, a little silly. No ground, no shadow.",
+ "items": {
+  "pine_tree": [
+   32,
+   48,
+   "a tall dark green pine tree with a short brown trunk"
+  ],
+  "stump": [
+   16,
+   16,
+   "a cut tree stump with rings on top"
+  ],
+  "log": [
+   32,
+   32,
+   "a fallen mossy log lying left to right"
+  ],
+  "mushrooms": [
+   16,
+   16,
+   "a cluster of three red-capped mushrooms with white spots"
+  ],
+  "fern": [
+   16,
+   16,
+   "a small green fern"
+  ],
+  "boar": [
+   32,
+   32,
+   "a stocky brown wild boar with white tusks and a bristly back, angry",
+   {
+    "style": "foe_style"
+   }
+  ],
+  "boar_chief": [
+   48,
+   48,
+   "a huge grey-brown boar chief with big curled tusks, scars and a crown of twigs, angry",
+   {
+    "style": "foe_style",
+    "seed": 5
+   }
+  ]
+ }
+}

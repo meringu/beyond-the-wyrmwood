@@ -110,18 +110,23 @@ def pixellab_sprites():
     for src, dst in {"Bow.png": "items/bow.png", "Coins_Gold.png": "items/coins.png"}.items():
         save(recolour(Image.open(os.path.join(ART, "2012", src))), dst)
 
-TILESETS = {  # name: (ramp bases, shade step)
-    "grass_path": ({"leaf": "leaf", "wood": "straw"}, 0.12),
-    "water_grass": ({"leaf": "leaf", "sky": "sky", "wood": "timber"}, 0.07),
+# name: (ramp bases, shade step, {corner: (plain-tile variants strip, seed)}).
+# PixelLab's corner labels come out swapped: "upper" corners are the terrain of lower_description.
+TILESETS = {
+    "grass_path": ({"leaf": "leaf", "wood": "straw"}, 0.12, {"upper": ("grass", 1), "lower": ("dirt", 2)}),
+    "water_grass": ({"leaf": "leaf", "sky": "sky", "wood": "timber"}, 0.07, {"lower": ("water", 3)}),
+    "grass_crops": ({"leaf": "leaf", "wood": "oak"}, 0.12, {"lower": ("crops", 4)}),
+    "forest_path": ({"leaf": "moss", "wood": "straw"}, 0.12, {"upper": ("forest", 5)}),
+    "sand_water": ({"sky": "sky", "wood": "sand"}, 0.07, {"lower": ("sand", 6)}),
 }
 
 def tilesets():
     """Each tileset becomes a 4x4 sheet plus a JSON of each tile's position and corners.
 
-    Terrains: in grass_path, "upper" is grass and "lower" is dirt; in water_grass, "upper" is grass and
-    "lower" is water.
+    Terrains ("upper" / "lower" corners): grass_path grass/dirt, water_grass grass/water, grass_crops
+    grass/crops, forest_path forest floor/dirt, sand_water water/sand.
     """
-    for name, (bases, step) in TILESETS.items():
+    for name, (bases, step, plain) in TILESETS.items():
         data = json.load(open(os.path.join(ART, "pixellab", "tilesets", name + ".json")))["tileset"]["tiles"]
         tiles = [Image.open(io.BytesIO(base64.b64decode(t["image"]["base64"]))) for t in data]
         snapped = ramp_snap(_strip(tiles), bases, step)
@@ -132,11 +137,8 @@ def tilesets():
             meta.append({"x": c * 16, "y": r * 16, "corners": t["corners"]})
         save(sheet, f"tiles/{name}.png")
         json.dump(meta, open(os.path.join(OUT, "tiles", name + ".json"), "w"), indent=1)
-        if name == "grass_path":
-            save_variants(sheet, meta, "upper", "tiles/grass_variants.png", 1)
-            save_variants(sheet, meta, "lower", "tiles/dirt_variants.png", 2)
-        else:
-            save_variants(sheet, meta, "lower", "tiles/water_variants.png", 3)
+        for corner, (kind, seed) in plain.items():
+            save_variants(sheet, meta, corner, f"tiles/{kind}_variants.png", seed)
         if name == "grass_path":  # plain grass for today's map: the all-grass tile, 2x2
             # PixelLab made grass the "upper" terrain of this set (dirt is "lower").
             lower = next(m for m in meta if set(m["corners"].values()) == {"upper"})
@@ -237,14 +239,49 @@ def area(name):
             continue
         im = recolour(Image.open(path))
         im = im.crop(im.getchannel("A").getbbox())
-        if len(args) > 3 and args[3].get("style", "").endswith("_style"):
+        opts = args[3] if len(args) > 3 else {}
+        if opts.get("style", "").endswith("_style"):
             im = strip_edge_greens(im, bottom=8, side=0)
+        if "trim" in opts:  # [left, bottom, green rows]: drawn-in ground and clutter to cut away
+            left, bottom, greens = opts["trim"]
+            im = strip_edge_greens(im, bottom=greens, side=0)
+            im = im.crop((0, 0, im.width, im.height - bottom))
+            for y in range(im.height):
+                for x in range(left):
+                    im.putpixel((x, y), (0, 0, 0, 0))
+            im = im.crop(im.getchannel("A").getbbox())
         im = fit(im)
         save(im, f"{name}/{item}.png")
     chars = os.path.join(folder, "characters")
     if os.path.isdir(chars):
         for f in sorted(os.listdir(chars)):
             save(recolour(Image.open(os.path.join(chars, f))), f"{name}/characters/{f}")
+
+def fences():
+    """A 4x4 auto-join fence sheet, front view, in the gate's colours. Tile index = N*1 + E*2 + S*4 + W*8 for
+    the neighbours that are fence too, so a run always ends on a post and corners and T-joins connect."""
+    ol, fill, hi = (NAMED[n] + (255,) for n in ("bark", "timber", "straw"))
+    sheet = Image.new("RGBA", (64, 64))
+    def box(im, x0, y0, x1, y1):  # outlined bar, inclusive bounds
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                edge = x in (x0, x1) or y in (y0, y1)
+                im.putpixel((x, y), ol if edge else hi if (y == y0 + 1 or x == x0 + 1) else fill)
+    for i in range(16):
+        n, e, s, w = (bool(i & b) for b in (1, 2, 4, 8))
+        t = Image.new("RGBA", (16, 16))
+        for y0 in (5, 10):  # two rails
+            if w:
+                box(t, 0, y0, 8, y0 + 3)
+            if e:
+                box(t, 7, y0, 15, y0 + 3)
+        if n:
+            box(t, 6, 0, 9, 8)
+        if s:
+            box(t, 6, 7, 9, 15)
+        box(t, 6, 3 if not n else 0, 9, 15)  # post
+        sheet.alpha_composite(t, (i % 4 * 16, i // 4 * 16))
+    save(sheet, "fields/fence.png")
 
 def run():
     if os.path.isdir(OUT):
@@ -254,7 +291,9 @@ def run():
     pixellab_sprites()
     tilesets()
     save(recolour(Image.open(os.path.join(ART, "2022", "tiles", "tuft.png")), {"006b46": "moss"}), "tiles/tuft.png")
-    area("hearthvale")
+    for name in ("hearthvale", "fields", "woods", "river"):
+        area(name)
+    fences()
 
 if __name__ == "__main__":
     run()
