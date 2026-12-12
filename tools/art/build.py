@@ -218,6 +218,42 @@ def strip_edge_greens(im, bottom=5, side=3):
                 out.putpixel((x, y), (0, 0, 0, 0))
     return out
 
+def keep(im, boxes):
+    """Erase everything outside the boxes, then any leaf-ramp pixels left in their bottom 6 rows (grass
+    tufts at the foot of a wall)."""
+    out = Image.new("RGBA", im.size)
+    for b in boxes:
+        out.paste(im.crop(b), b[:2])
+    greens = {NAMED[n] for n in ("pine", "moss", "leaf", "grass", "spring")}
+    for x0, y0, x1, y1 in boxes:
+        for y in range(max(y0, y1 - 6), y1):
+            for x in range(x0, x1):
+                if out.getpixel((x, y))[:3] in greens:
+                    out.putpixel((x, y), (0, 0, 0, 0))
+    return drop_specks(out)
+
+def drop_specks(im, size=12):
+    """Erase opaque islands smaller than `size` pixels (bits of a ground outline left after a cut)."""
+    a, seen, out = im.getchannel("A"), set(), im.copy()
+    w, h = im.size
+    for y in range(h):
+        for x in range(w):
+            if (x, y) in seen or not a.getpixel((x, y)):
+                continue
+            stack, pts = [(x, y)], []
+            seen.add((x, y))
+            while stack:
+                p = stack.pop()
+                pts.append(p)
+                for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)):
+                    if 0 <= q[0] < w and 0 <= q[1] < h and q not in seen and a.getpixel(q):
+                        seen.add(q)
+                        stack.append(q)
+            if len(pts) < size:
+                for p in pts:
+                    out.putpixel(p, (0, 0, 0, 0))
+    return out
+
 def fit(im):
     """Trim to the drawing, then pad onto the smallest canvas whose sides are multiples of 16, with at least
     1 px clear on the left and right, standing on the bottom edge (centred)."""
@@ -238,8 +274,13 @@ def area(name):
         if not os.path.exists(path):
             continue
         im = recolour(Image.open(path))
-        im = im.crop(im.getchannel("A").getbbox())
         opts = args[3] if len(args) > 3 else {}
+        if "keep" in opts:  # [[x0, y0, x1, y1], ...] in raw pixels, ends exclusive: the rest is drawn-in ground
+            im = keep(im, opts["keep"])
+        if "erase" in opts:
+            for x0, y0, x1, y1 in opts["erase"]:
+                im.paste((0, 0, 0, 0), (x0, y0, x1, y1))
+        im = im.crop(im.getchannel("A").getbbox())
         if opts.get("style", "").endswith("_style"):
             im = strip_edge_greens(im, bottom=8, side=0)
         if "trim" in opts:  # [left, bottom, green rows]: drawn-in ground and clutter to cut away

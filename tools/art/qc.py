@@ -4,6 +4,8 @@ python3 tools/art/qc.py art/pixellab/hearthvale   (run on the raw PixelLab image
 - cropped: opaque pixels on the top, left or right edge of the canvas (the bottom edge is the ground line)
 - small: on canvases of 32 px and up, the drawing fills less than 85% of the canvas height
 - colours: more than 24 distinct colours (busy)
+- ground: a drawn-in ground patch: the bottom rows of a big sprite are mostly grass, dirt or sand colours, or
+  spread wider than the body above them (a slab). Run it on the built textures too (assets/textures/<area>).
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -26,10 +28,28 @@ def check(path):
     bw, bh = box[2] - box[0], box[3] - box[1]
     if min(w, h) >= 32 and bh < 0.85 * h:
         problems.append(f"small {bw}x{bh} in {w}x{h}")
+    if min(w, h) >= 32:
+        problems += ground(im, box)
     n = len({p[:3] for p in im.getdata() if p[3]})
     if n > 24:
         problems.append(f"colours {n}")
     return problems
+
+def ground(im, box):
+    from palette import NAMED
+    soil = {NAMED[n] for n in ("pine", "moss", "leaf", "grass", "spring", "straw", "sand", "oak")}
+    a = im.getchannel("A")
+    rows = {y: [x for x in range(box[0], box[2]) if a.getpixel((x, y))] for y in range(box[1], box[3])}
+    bottom = [y for y in rows if y >= box[3] - 4]
+    pts = [(x, y) for y in bottom for x in rows[y]]
+    out = []
+    if pts and sum(im.getpixel(p)[:3] in soil for p in pts) > 0.4 * len(pts):
+        out.append("ground: bottom rows are mostly grass/dirt colours")
+    width = lambda y: (rows[y][-1] - rows[y][0] + 1) if rows[y] else 0
+    body = sorted(width(y) for y in rows if box[1] + (box[3] - box[1]) // 2 <= y < box[3] - 6)
+    if body and max(width(y) for y in bottom) > 1.12 * body[len(body) // 2] + 2:
+        out.append("ground: bottom rows wider than the body (a slab?)")
+    return out
 
 if __name__ == "__main__":
     bad = 0

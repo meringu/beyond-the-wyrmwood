@@ -13,6 +13,7 @@ import os, random, sys
 from PIL import Image
 from scale_sheet import T, wang, VW, VH
 from sheets import OUT, scale
+from palette import NAMED
 
 COLS, ROWS = VW // 16, -(-VH // 16)  # tiles on screen; vertices run 0..COLS, 0..ROWS
 PAIRS = {  # tileset: (terrain at "upper" corners, terrain at "lower" corners)
@@ -20,11 +21,15 @@ PAIRS = {  # tileset: (terrain at "upper" corners, terrain at "lower" corners)
     "forest_path": ("forest", "dirt"), "sand_water": ("water", "sand"),
 }
 # Entrances in sprite pixels from the sprite's left and bottom edge (bottom = 0, up is positive).
-ENTRANCES = {"barn": [(40, 0)], "mill": [(34, 0)], "gate": [(16, 0), (16, 16)], "bridge": [(6, 17), (90, 17)],
-             "jetty": [(16, 26)], "cottage_blue": [(32, 0)], "cottage_red": [(34, 0)], "inn": [(40, 0)],
+ENTRANCES = {"barn": [(40, 0)], "gate": [(16, 0), (16, 16)], "bridge": [(6, 17), (90, 17)],
+             "jetty": [(16, 26)], "mill": [(37, 5)], "cottage_blue": [(32, 0)], "cottage_red": [(34, 0)], "inn": [(40, 0)],
              "mayors_hall": [(40, 0)], "smithy": [(32, 0)], "elders_lodge": [(32, 0)]}
 WALKABLE = {"bridge", "jetty", "gate"}            # may sit on paths and water
-IN_WATER = {"bridge", "jetty", "lily_pads", "rowboat", "eel", "mill"}  # the mill wheel dips in
+IN_WATER = {"bridge", "jetty", "lily_pads", "rowboat", "eel"}
+# Where a sprite meets the ground, if not along its whole bottom row: (x0, x1, rows up from the bottom, "land" or
+# "water"). The mill's walls stand 5 px up on the bank and its wheel's bottom rows hang in the river.
+BASES = {"mill": [(16, 57, 5, "land"), (58, 71, 0, "water")]}
+WATERLINE = 3  # rows of a wet base hidden under the water, with a foam line on top
 
 def route_vertices(route, width):
     pts = set()
@@ -79,8 +84,10 @@ class Scene:
     def entrances(self):
         return [(x + ex, b - ey, n) for n, s, x, b in self.objects for ex, ey in ENTRANCES.get(n, [])]
 
-    def check(self):
+    def check(self, ground):
         problems = []
+        wet_colours = {NAMED[n] for n in ("night", "dusk", "sky", "ice", "mist", "bone")}
+        is_wet = lambda px, py: 0 <= px < VW and 0 <= py < VH and ground.getpixel((px, py))[:3] in wet_colours
         ents = self.entrances()
         pixel_terrain = lambda px, py: self.terrain((px + 8) // 16, (py + 8) // 16)
         for r, w in self.routes:
@@ -97,19 +104,22 @@ class Scene:
                 if not (at_edge or on_route or at_door):
                     problems.append(f"path ends at vertex {end} with nowhere to go (no edge, door or other path)")
         for n, s, x, b in self.objects:
-            a = s.getchannel("A")
-            cols = [i for i in range(s.width) if any(a.getpixel((i, s.height - 1 - k)) for k in range(2))]
-            if not cols:
-                continue
-            for px in range(x + cols[0], x + cols[-1] + 1, 3):
-                t = pixel_terrain(px, b - 7)  # a base may sit up to 6 px onto a road edge
-                if t == "water" and n not in IN_WATER:
-                    problems.append(f"{n} stands in water at ({px}, {b})")
-                    break
-                near_door = any(abs(px - dx) <= 20 and abs(b - dy) <= 4 for dx, dy, dn in ents if dn == n)
-                if t == "dirt" and n not in WALKABLE and not near_door and s.height > 24:
-                    problems.append(f"{n} blocks the path at ({px}, {b})")
-                    break
+            for x0, x1, up, need in self.bases(n, s):
+                gy = b - up
+                for px in range(x + x0, x + x1 + 1, 3):
+                    t = pixel_terrain(px, gy - 7)  # a base may sit up to 6 px onto a road edge
+                    if need == "water":  # every column of the waterline row is on drawn water, not the bank
+                        if not all(is_wet(q, gy - WATERLINE) for q in range(px, min(px + 3, x + x1 + 1))):
+                            problems.append(f"{n}'s wet part is on the bank or {t} at ({px}, {gy})")
+                            break
+                        continue
+                    if t == "water" and n not in IN_WATER:
+                        problems.append(f"{n} stands in water at ({px}, {gy})")
+                        break
+                    near_door = any(abs(px - dx) <= 20 and abs(gy - dy) <= 4 for dx, dy, dn in ents if dn == n)
+                    if t == "dirt" and n not in WALKABLE and not near_door and s.height > 24:
+                        problems.append(f"{n} blocks the path at ({px}, {gy})")
+                        break
         boxes = [(n, x, b - min(s.height, 12), x + s.width, b) for n, s, x, b in self.objects
                  if n not in IN_WATER | WALKABLE]
         for i, p in enumerate(boxes):
@@ -117,6 +127,14 @@ class Scene:
                 if p[1] < q[3] and q[1] < p[3] and p[2] < q[4] and q[2] < p[4]:
                     problems.append(f"{p[0]} at {p[1]} and {q[0]} at {q[1]} overlap at the base")
         return problems
+
+    @staticmethod
+    def bases(n, s):
+        if n in BASES:
+            return BASES[n]
+        a = s.getchannel("A")
+        cols = [i for i in range(s.width) if any(a.getpixel((i, s.height - 1 - k)) for k in range(2))]
+        return [(cols[0], cols[-1], 0, "land")] if cols else []
 
     def fences(self, im, gates=()):
         """Fence cells (tile coords) drawn from the auto-join sheet; gate cells join but aren't drawn."""
@@ -130,15 +148,23 @@ class Scene:
 
     def render(self, people=(), gates=()):
         im, problems = self.ground()
-        problems += self.check()
+        problems += self.check(im)
         flat = [o for o in self.objects if o[0] in WALKABLE - {"gate"} or o[0] == "lily_pads"]
         for n, s, x, b in flat:
             im.alpha_composite(s, (x, b - s.height))
         self.fences(im, gates)
         stand = [o for o in self.objects if o not in flat] + \
                 [(n, T(p), x - 16, y) for n, p, x, y in people]
+        ground = im.copy()
         for n, s, x, b in sorted(stand, key=lambda o: o[3]):
             im.alpha_composite(s, (x, b - s.height))
+            for x0, x1, up, need in self.bases(n, s) if n in BASES else []:
+                if need == "water":  # the bottom rows go under: the water shows through, foam on top
+                    y0 = b - up - WATERLINE
+                    im.paste(ground.crop((x + x0, y0, x + x1 + 1, b - up)), (x + x0, y0))
+                    foam = [NAMED["bone"] + (255,), NAMED["ice"] + (255,)]
+                    for px in range(x + x0 - 1, x + x1 + 2):
+                        im.putpixel((px, y0), foam[px % 2])
         return im, problems
 
 def char(n, d="south"):
@@ -189,13 +215,13 @@ def woods():
 
 def river():
     s = Scene("grass")
-    s.routes = [([(0, 8), (12, 8)], 2), ([(18, 8), (30, 8)], 2),   # the road, either side of the bridge
-                ([(11, 6), (11, 8)], 1),                           # mill door to the road
+    s.routes = [([(0, 8), (13, 8)], 2), ([(19, 8), (30, 8)], 2),   # the road, either side of the bridge
+                ([(13, 6), (13, 8)], 1),                           # mill door to the road
                 ([(5, 9), (5, 12)], 1)]                            # road to the jetty
-    river = lambda x, y: 14 <= x <= 16 or (y >= 14 and x <= 16)
+    river = lambda x, y: 15 <= x <= 17 or (y >= 14 and x <= 17)
     s.areas = [("water", river), ("sand", lambda x, y: 6 <= x <= 9 and 16 <= y <= 17)]
-    s.put("mill", "river/mill.png", 152, 96)
-    s.put("bridge", "river/bridge.png", 192, 153)
+    s.put("mill", "river/mill.png", 176, 101)       # walls on the bank, wheel in the river
+    s.put("bridge", "river/bridge.png", 208, 153)
     s.put("jetty", "river/jetty.png", 64, 230)
     s.put("rowboat", "river/rowboat.png", 30, 248)
     for x, b in ((280, 232), (306, 196), (290, 128), (194, 120)):
