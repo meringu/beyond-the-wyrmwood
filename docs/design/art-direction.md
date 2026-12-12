@@ -283,3 +283,30 @@ grass/hill tileset, made from the same grass and the mine's rock so it matches),
 ![Old Mine and Wyrmwood props and foes at ×3](../images/mine-wyrmwood-props.png)
 
 Not yet: fog bands over the Wyrmwood, and walk cycles for any character.
+
+## 11. The Iron Door and Hearthvale Burning (batch 4)
+
+About $0.12 of credit. Most of area 8 is area 1 recoloured, so it costs almost nothing and stays in step with
+any change to Hearthvale.
+
+![The Iron Door at night, ×2](../images/irondoor-mock.png)
+
+- **Ground:** the grass and hill tilesets from outside the mine, darkened for night with the same
+  ramp-step lighting as the mine. Only the door's teal lights and the guards' rods light anything.
+- **The door** sits in the rock cliff like the mine entrance, with the trail from the Wyrmwood running up
+  to it. You and Pip crouch behind the bush; only your heads show.
+- **Curators:** a robed one (blue skin, red eyes, white robe) and an armoured guard with a glowing rod,
+  8 directions each, plus the guard as a side-view enemy for the straggler fight.
+
+![Hearthvale Burning, ×2](../images/burning-mock.png)
+
+- **Same layout as area 1**, so the player knows the street at once. Every sprite and tile goes through one
+  colour map (`BURN` in `tools/art/build.py`): greens and woods go to the ink ramp, water to ink with
+  wine glints, ember stays, so the lit windows read as fire inside. Teepee and stall cloth is charred too.
+- **New:** a ruined cottage (in place of both cottages), flames large and small, smoke, charred beams and
+  the Curator purge drone. Smoke and drones fly, so they may sit over paths.
+- The mayor's hall gets no flames in the mock. That's a clue on purpose, since Gorrin is a Curator.
+
+![Iron Door and Burning props at ×3](../images/irondoor-burning-props.png)
+
+Not yet: Bram lying wounded (needs a pose, with the walk cycles), animated flames and smoke.

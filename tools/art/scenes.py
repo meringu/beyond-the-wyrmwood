@@ -19,17 +19,17 @@ COLS, ROWS = VW // 16, -(-VH // 16)  # tiles on screen; vertices run 0..COLS, 0.
 PAIRS = {  # tileset: (terrain at "upper" corners, terrain at "lower" corners)
     "grass_path": ("grass", "dirt"), "water_grass": ("grass", "water"), "grass_crops": ("grass", "crops"),
     "forest_path": ("forest", "dirt"), "sand_water": ("water", "sand"), "mine_wall": ("mine_floor", "rock"),
-    "grass_hill": ("grass", "hill"),
+    "grass_hill": ("grass", "hill"), "burnt_path": ("ash_grass", "ash_path"), "burnt_water": ("ash_grass", "dark_water"),
     "wyrm_trail": ("wyrm_floor", "trail"), "wyrm_bog": ("bog", "wyrm_floor"), "wyrm_rot": ("wyrm_floor", "rot"),
 }
-BLOCKED = {"water", "rock", "bog"}  # nothing stands here but IN_WATER things
+BLOCKED = {"water", "rock", "bog", "dark_water"}  # nothing stands here but IN_WATER things
 # Entrances in sprite pixels from the sprite's left and bottom edge (bottom = 0, up is positive).
 ENTRANCES = {"barn": [(40, 0)], "gate": [(16, 0), (16, 16)], "bridge": [(6, 17), (90, 17)],
              "jetty": [(16, 26)], "mill": [(37, 5)], "cottage_blue": [(32, 0)], "cottage_red": [(34, 0)], "inn": [(40, 0)],
              "mayors_hall": [(40, 0)], "smithy": [(32, 0)], "elders_lodge": [(32, 0)],
-             "mine_entrance": [(32, 0)]}
+             "mine_entrance": [(32, 0)], "iron_door": [(30, 0)]}
 WALKABLE = {"bridge", "jetty", "gate", "support"}            # may sit on paths and water
-IN_WATER = {"bridge", "jetty", "lily_pads", "rowboat", "eel", "wisp", "bat"}  # bats and wisps fly
+IN_WATER = {"bridge", "jetty", "lily_pads", "rowboat", "eel", "wisp", "bat", "purge_drone", "smoke"}  # bats and wisps fly
 # Where a sprite meets the ground, if not along its whole bottom row: (x0, x1, rows up from the bottom, "land" or
 # "water"). The mill's walls stand 5 px up on the bank and its wheel's bottom rows hang in the river.
 BASES = {"mill": [(16, 57, 5, "land"), (58, 71, 0, "water")]}
@@ -64,7 +64,7 @@ class Scene:
         sets = {n: (wang(n), *PAIRS[n]) for n in PAIRS}
         strip = lambda n: [T(f"tiles/{n}_variants.png").crop((i * 16, 0, i * 16 + 16, 16)) for i in range(6)]
         plain = {n: strip(n) for n in ("grass", "dirt", "water", "crops", "forest", "sand", "mine_floor", "rock",
-                                       "wyrm_floor", "trail", "bog", "rot", "hill")}
+                                       "wyrm_floor", "trail", "bog", "rot", "hill", "ash_grass", "ash_path", "dark_water")}
         im, problems = Image.new("RGBA", (COLS * 16, ROWS * 16)), []
         tv = {(x, y): self.terrain(x, y) for x in range(COLS + 1) for y in range(ROWS + 1)}
         for y in range(ROWS):
@@ -123,7 +123,7 @@ class Scene:
                         problems.append(f"{n} stands in {t} at ({px}, {gy})")
                         break
                     near_door = any(abs(px - dx) <= 20 and abs(gy - dy) <= 4 for dx, dy, dn in ents if dn == n)
-                    if t == self.path and n not in WALKABLE and not near_door and s.height > 24:
+                    if t == self.path and n not in WALKABLE | IN_WATER and not near_door and s.height > 24:
                         problems.append(f"{n} blocks the path at ({px}, {gy})")
                         break
         boxes = [(n, x, b - min(s.height, 12), x + s.width, b) for n, s, x, b in self.objects
@@ -340,6 +340,55 @@ def wyrmwood():
     s.put("thorn_beast", "wyrmwood/thorn_beast.png", 50, 120)
     return s.render(people=[("hero", char("hero", "east"), 100, 186), ("pip", char("pip", "east"), 76, 186)])
 
+def irondoor():
+    """Night: the Wyrmwood trail ends at a door in the cliff. Curators come out; you watch from the bush."""
+    s = Scene("grass")
+    s.routes = [([(15, 17), (15, 12), (14, 12), (14, 9)], 1)]   # the trail in from the Wyrmwood, up to the door
+    s.areas = [("hill", lambda x, y: y <= 6 or (10 <= x <= 19 and y <= 7) or (x >= 26 and y <= 8))]
+    s.put("iron_door", "irondoor/iron_door.png", 196, 144)
+    for i, (x, b) in enumerate([(0, 150), (40, 190), (10, 262), (80, 274), (400, 170), (440, 210), (380, 274),
+                                (330, 140), (110, 140), (440, 150)]):
+        n = ("wyrm_tree", "twisted_tree")[i % 2]
+        s.put(n, f"wyrmwood/{n}.png", x, b)
+    s.put("hiding_bush", "irondoor/hiding_bush.png", 270, 214)
+    s.put("thorns", "wyrmwood/thorns.png", 150, 230)
+    s.put("roots", "wyrmwood/roots.png", 300, 250)
+    s.put("standing_stone", "wyrmwood/standing_stone.png", 120, 200)
+    cur = lambda n, d: f"irondoor/characters/{n}_{d}.png"
+    people = [("curator", cur("curator", "south"), 222, 168), ("curator_guard", cur("curator_guard", "south-east"), 200, 178),
+              ("curator_guard", cur("curator_guard", "south-west"), 252, 180),
+              ("hero", char("hero", "north-west"), 290, 204), ("pip", char("pip", "north-west"), 306, 206)]
+    im, problems = s.render(people=people)
+    lights = [(214, 105), (230, 140), (206, 150), (258, 152)]   # the door's lights and the guards' rods
+    return darken(im, lights, radius=22), problems
+
+def burning():
+    """Hearthvale's street at night, on fire: area 1's layout in ember and ink."""
+    s = Scene("ash_grass", path="ash_path")
+    s.routes = [([(0, 9), (30, 9)], 2), ([(18, 0), (18, 9)], 2), ([(5, 10), (5, 12)], 1), ([(26, 10), (26, 16)], 1)]
+    s.areas = [("dark_water", lambda x, y: y >= 14 and x <= 10)]
+    for n, x, b in [("ruin_cottage", 0, 142), ("barrel", 66, 142), ("inn", 86, 142), ("lamp_post", 168, 142),
+                    ("mayors_hall", 186, 142), ("quest_board", 312, 140), ("ruin_cottage", 348, 142),
+                    ("smithy", 414, 142), ("well", 232, 214), ("market_stall", 136, 214), ("charred_beams", 104, 210),
+                    ("teepee_red", 336, 262), ("teepee_blue", 250, 236), ("fire_pit", 340, 222),
+                    ("drying_rack", 300, 262), ("bush", 184, 236), ("elders_lodge", 384, 262)]:
+        s.put(n, f"burning/{n}.png", x, b)
+    for x, b in ((100, 98), (132, 70), (360, 100), (420, 92), (22, 110), (284, 222), (360, 236), (200, 100)):
+        s.put("fire", "burning/fire.png", x, b)
+    for x, b in ((80, 60), (430, 52), (150, 40), (240, 30), (16, 70)):
+        s.put("smoke", "burning/smoke.png", x, b)
+    for x, b in ((62, 200), (180, 196), (400, 160)):
+        s.put("fire_small", "burning/fire_small.png", x, b)
+    s.put("purge_drone", "burning/purge_drone.png", 280, 120)
+    s.put("purge_drone", "burning/purge_drone.png", 40, 240)
+    s.put("jetty", "river/jetty.png", 64, 230)
+    people = [("hero", char("hero", "west"), 236, 172), ("pip", char("pip", "west"), 256, 178),
+              ("bram", char("bram", "east"), 210, 172),
+              ("curator_guard", "irondoor/characters/curator_guard_west.png", 452, 180)]
+    im, problems = s.render(people=people)
+    lights = [(x + 16, b - 14) for n, sp, x, b in s.objects if n.startswith("fire")]
+    return darken(im, lights, radius=44), problems
+
 def hearthvale():
     s = Scene("grass")
     s.routes = [([(0, 9), (30, 9)], 2),          # the main street, west to Millrun, east to the fields
@@ -365,7 +414,7 @@ def hearthvale():
 
 if __name__ == "__main__":
     bad = 0
-    for name in sys.argv[1:] or ("hearthvale", "fields", "woods", "river", "mine_outside", "mine", "wyrmwood"):
+    for name in sys.argv[1:] or ("hearthvale", "fields", "woods", "river", "mine_outside", "mine", "wyrmwood", "irondoor", "burning"):
         im, problems = globals()[name]()
         scale(im, 2).save(os.path.join(OUT, f"{name.replace('_', '-')}-mock.png"))
         for p in problems:

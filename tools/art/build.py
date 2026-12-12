@@ -472,6 +472,35 @@ def derived():
                      ("standing_stone", {"bone": "stone", "ash": "stone", "stone": "slate"})):
         path = os.path.join(OUT, "wyrmwood", n + ".png")
         swap(Image.open(path).convert("RGBA"), pairs).save(path)
+    burnt()
+
+# Hearthvale Burning: area 1 in ember and ink only. Greens and woods go to the ink ramp (charred), water turns
+# to dark wine with flame glints, ember stays (lit windows read as fire inside).
+BURN = {"pine": "ink", "moss": "shadow", "leaf": "shadow", "grass": "slate", "spring": "stone",
+        "bark": "ink", "oak": "shadow", "timber": "slate", "straw": "stone", "sand": "ash",
+        "night": "ink", "dusk": "shadow", "sky": "shadow", "ice": "wine", "mist": "brick",
+        "bruise": "ink", "wyrm": "wine", "orchid": "brick"}
+CLOTH = {"brick": "shadow", "flame": "wine", "wine": "ink", "amber": "brick"}  # teepee cloth burnt to rags
+
+def burnt():
+    """Burnt copies of area 1: sprites into burning/, tilesets as burnt_path (ash grass / ash path) and
+    burnt_water (ash grass / dark water), with their plain-tile variants."""
+    for f in ("cottage_blue", "cottage_red", "inn", "mayors_hall", "smithy", "elders_lodge", "teepee_red",
+              "teepee_blue", "market_stall", "well", "quest_board", "lamp_post", "barrel", "crate", "signpost",
+              "fire_pit", "drying_rack", "bush", "training_dummy"):
+        im = swap(Image.open(os.path.join(OUT, "hearthvale", f + ".png")).convert("RGBA"), BURN)
+        if f.startswith("teepee") or f in ("market_stall", "drying_rack"):
+            im = swap(im, CLOTH)
+        save(im, f"burning/{f}.png")
+    ruin = os.path.join(OUT, "burning", "ruin_cottage.png")  # PixelLab left the logs brown
+    save(swap(Image.open(ruin).convert("RGBA"), BURN), "burning/ruin_cottage.png")
+    save(swap(Image.open(os.path.join(OUT, "fields", "fence.png")).convert("RGBA"), BURN), "burning/fence.png")
+    for src, dst in (("grass_path", "burnt_path"), ("water_grass", "burnt_water")):
+        save(swap(Image.open(os.path.join(OUT, "tiles", src + ".png")).convert("RGBA"), BURN), f"tiles/{dst}.png")
+        shutil.copy(os.path.join(OUT, "tiles", src + ".json"), os.path.join(OUT, "tiles", dst + ".json"))
+    for src, dst in (("grass", "ash_grass"), ("dirt", "ash_path"), ("water", "dark_water")):
+        save(swap(Image.open(os.path.join(OUT, "tiles", src + "_variants.png")).convert("RGBA"), BURN),
+             f"tiles/{dst}_variants.png")
 
 def run():
     if os.path.isdir(OUT):
@@ -481,7 +510,7 @@ def run():
     pixellab_sprites()
     tilesets()
     save(recolour(Image.open(os.path.join(ART, "2022", "tiles", "tuft.png")), {"006b46": "moss"}), "tiles/tuft.png")
-    for name in ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood"):
+    for name in ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood", "irondoor", "burning"):
         area(name)
     fences()
     support()

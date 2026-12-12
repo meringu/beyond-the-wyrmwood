@@ -1,0 +1,34 @@
+{
+ "style": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with one shade step, 1px dark outline, a forest clearing at night, seen from the front and slightly above. No ground, no shadow.",
+ "building_style": "Straight-on front view like a classic 16-bit top-down RPG, NOT isometric. Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, flat colour areas with one shade step, 1px dark outline. Leave a small empty margin around it. No ground, no floor, no grass, no shadow.",
+ "foe_style": "Simple low-resolution pixel art enemy for a cosy 16-bit RPG, side view facing left, few pixels, flat colour areas with one shade step, 1px dark outline. No ground, no shadow.",
+ "items": {
+  "iron_door": [
+   64,
+   48,
+   "a heavy smooth grey metal door, taller than a person, set into a grey rock cliff, seen straight-on, a row of three small glowing teal lights above the door, a small glowing teal hand scanner panel beside it, the rock cliff around it has a rounded top outline",
+   {
+    "view": "side",
+    "style": "building_style",
+    "seed": 21
+   }
+  ],
+  "hiding_bush": [
+   32,
+   32,
+   "a big round dense dark green bush with a smooth rounded outline, wide enough for a person to hide behind",
+   {
+    "seed": 4
+   }
+  ],
+  "curator_foe": [
+   32,
+   32,
+   "a tall thin blue-skinned alien soldier with red eyes, bald, in plain grey armour with a high collar, holding a short white rod that glows teal at the tip",
+   {
+    "style": "foe_style",
+    "seed": 12
+   }
+  ]
+ }
+}

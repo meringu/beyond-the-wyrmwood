@@ -1,0 +1,60 @@
+{
+ "style": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with one shade step, 1px dark outline, a village burning at night, only reds, oranges, black and greys, seen from the front and slightly above. No ground, no shadow.",
+ "cottage_style": "Straight-on front view like a classic 16-bit top-down RPG town: the long front wall faces the viewer, seen slightly from above, NOT isometric, no side wall visible. Simple pixel art, flat colours with one shade step, 1px dark outline. Small empty margin around it. No ground, no grass, no shadow.",
+ "foe_style": "Simple low-resolution pixel art enemy for a cosy 16-bit RPG, side view facing left, few pixels, flat colour areas with one shade step, 1px dark outline. No ground, no shadow.",
+ "items": {
+  "ruin_cottage": [
+   64,
+   48,
+   "the burnt-out ruin of a wide single-storey log cottage: the roof has fallen in, black charred beams stick up, broken walls with an empty doorway in the middle, a few small orange embers",
+   {
+    "view": "side",
+    "style": "cottage_style",
+    "seed": 16
+   }
+  ],
+  "fire": [
+   32,
+   32,
+   "a single tall campfire flame on its own, a teardrop shape, orange outside, yellow inside, a few sparks, nothing under it",
+   {
+    "seed": 14
+   }
+  ],
+  "fire_small": [
+   16,
+   16,
+   "a small flickering flame, orange outside and yellow inside"
+  ],
+  "smoke": [
+   32,
+   32,
+   "a single rising column of dark grey smoke on its own, soft round billows, nothing under it, no fire",
+   {
+    "seed": 3,
+    "keep": [
+     [
+      0,
+      0,
+      32,
+      18
+     ]
+    ]
+   }
+  ],
+  "charred_beams": [
+   32,
+   32,
+   "a low pile of black charred wooden beams with a few glowing orange embers"
+  ],
+  "purge_drone": [
+   32,
+   32,
+   "a hovering white and grey robot drone, smooth egg-shaped body, one glowing red eye, a small nozzle underneath breathing a short orange flame, two thin arms",
+   {
+    "style": "foe_style",
+    "seed": 9
+   }
+  ]
+ }
+}

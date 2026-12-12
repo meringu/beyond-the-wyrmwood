@@ -1,0 +1,8 @@
+{
+ "style": "Simple low-resolution 16-bit RPG overworld character, small and chunky, about 26 px tall, few pixels, flat colours with one shade step.",
+ "size": 32,
+ "items": {
+  "curator": "a tall thin alien with bright sky-blue skin, red eyes and a bald blue head, a long plain white robe with a high collar, hands folded, very upright and polite",
+  "curator_guard": "a tall thin blue-skinned alien with red eyes and a bald head, plain grey armour with a high collar, holding a short white rod with a teal glowing tip"
+ }
+}
