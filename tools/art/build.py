@@ -502,6 +502,56 @@ def burnt():
         save(swap(Image.open(os.path.join(OUT, "tiles", src + "_variants.png")).convert("RGBA"), BURN),
              f"tiles/{dst}_variants.png")
 
+# The ship's walls are drawn here, not by PixelLab: its rims came out wobbly and rocky, and its dark set drew floor
+# and wall the same colour. name: (floor, floor seam, wall top, rim). "upper" corners are floor, "lower" wall top.
+SHIP = {"lab_wall": ("bone", "mist", "ash", "stone"), "ring_wall": ("shadow", "slate", "ink", "dusk")}
+
+def ship():
+    """Wang sets for the ship (lab_wall: the white corridor, ring_wall: the dark ring): flat floor panels with a
+    seam every 16 px, a flat wall top, and a straight 2 px rim on the wall side of every edge. Wall faces
+    (16x32, standing on the floor below a north wall top, a light strip near the top) are drawn here too."""
+    for name, (floor, seam, top, rim) in SHIP.items():
+        f, sm, t, r = (NAMED[c] + (255,) for c in (floor, seam, top, rim))
+        sheet, meta = Image.new("RGBA", (64, 64)), []
+        for i in range(16):
+            up = {k: bool(i >> b & 1) for b, k in enumerate(("NW", "NE", "SW", "SE"))}
+            is_floor = lambda x, y: x < 0 or x > 15 or y < 0 or y > 15 or up[("N" if y < 8 else "S") + ("W" if x < 8 else "E")]
+            ox, oy = i % 4 * 16, i // 4 * 16
+            for y in range(16):
+                for x in range(16):
+                    if is_floor(x, y):
+                        c = sm if x == 15 or y == 15 else f
+                    elif any(is_floor(x + dx, y + dy) and 0 <= x + dx < 16 and 0 <= y + dy < 16
+                             for dx in (-2, -1, 0, 1, 2) for dy in (-2, -1, 0, 1, 2)):
+                        c = r
+                    else:
+                        c = t
+                    sheet.putpixel((ox + x, oy + y), c)
+            meta.append({"x": ox, "y": oy, "corners": {k: "upper" if v else "lower" for k, v in up.items()}})
+        save(sheet, f"tiles/{name}.png")
+        json.dump(meta, open(os.path.join(OUT, "tiles", name + ".json"), "w"), indent=1)
+        kind = name.split("_")[0]
+        for part, corner in (("floor", "upper"), ("top", "lower")):
+            m = next(m for m in meta if set(m["corners"].values()) == {corner})
+            strip = Image.new("RGBA", (96, 16))
+            for j in range(6):
+                strip.alpha_composite(sheet.crop((m["x"], m["y"], m["x"] + 16, m["y"] + 16)), (j * 16, 0))
+            save(strip, f"tiles/{kind}_{part}_variants.png")
+    for name, (panel, seam, base, light) in {"lab_face": ("ash", "stone", "stone", "ice"),
+                                             "ring_face": ("shadow", "ink", "ink", "glow")}.items():
+        im = Image.new("RGBA", (16, 32), NAMED[panel] + (255,))
+        for y in range(32):
+            im.putpixel((15, y), NAMED[seam] + (255,))
+        for x in range(16):
+            for y in (0, 30, 31):
+                im.putpixel((x, y), NAMED[base] + (255,))
+            for y in (5, 6):
+                im.putpixel((x, y), NAMED[light] + (255,))
+        save(im, f"objects/{name}.png")
+    bench = Image.open(os.path.join(OUT, "ring", "bench.png")).convert("RGBA")  # PixelLab's bench came out brown-green
+    grey = Image.merge("RGBA", (*[bench.convert("L")] * 3, bench.getchannel("A")))
+    save(subset_snap(grey, ["ink", "shadow", "slate", "stone", "ash"]), "ring/bench.png")
+
 def run():
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
@@ -510,13 +560,14 @@ def run():
     pixellab_sprites()
     tilesets()
     save(recolour(Image.open(os.path.join(ART, "2022", "tiles", "tuft.png")), {"006b46": "moss"}), "tiles/tuft.png")
-    for name in ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood", "irondoor", "burning"):
+    for name in ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring"):
         area(name)
     fences()
     support()
     lantern()
     rails()
     derived()
+    ship()
 
 if __name__ == "__main__":
     run()

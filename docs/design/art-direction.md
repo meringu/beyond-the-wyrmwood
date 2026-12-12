@@ -310,3 +310,29 @@ any change to Hearthvale.
 ![Iron Door and Burning props at ×3](../images/irondoor-burning-props.png)
 
 Not yet: Bram lying wounded (needs a pose, with the walk cycles), animated flames and smoke.
+
+## 12. The Long Corridor and the Observation Ring (batch 5)
+
+About $0.08 of credit. The first two rooms inside the ship share one set of walls, white in the corridor and
+dark on the ring.
+
+![The Long Corridor, ×2](../images/corridor-mock.png)
+
+- **Ground:** the wall tileset is drawn in code (`ship()` in `tools/art/build.py`), not by PixelLab, whose
+  rims came out wobbly like rock. Floor panels with a seam every 16 px, a flat grey wall top, a straight rim.
+  Wall fronts are 16×32 columns with a light strip, stood along every north wall.
+- **Nothing else in it** on purpose: one white hall to a sealed door, after eight areas full of things.
+  The flashes of your birth will be full-screen cut-ins, drawn with the Vats.
+
+![The Observation Ring, ×2](../images/ring-mock.png)
+
+- **The same walls in the dark** (ink, steel-blue rim, teal light strip).
+- **The window** is a hole in the floor framed by wall top. Under the glass is the dome from above: the
+  Woods, burning Hearthvale, the Fields, the Wyrmwood, the mine and the river, each area's own mock at a
+  quarter size, one step darker, with glints across. It updates itself when any of those areas change.
+- **Props:** consoles and too-tidy planters along the wall, benches facing the window, a coin telescope, and
+  the security drone (the ring's enemy).
+
+![Corridor and ring tiles and props at ×3](../images/corridor-ring-props.png)
+
+Not yet: the birth flashes, and the ring's curve (the mock is a straight stretch of it).

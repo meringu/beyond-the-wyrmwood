@@ -1,0 +1,17 @@
+{
+ "style": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with one shade step, 1px dark outline, a clean white sci-fi corridor, seen from the front and slightly above. No ground, no shadow.",
+ "building_style": "Straight-on front view like a classic 16-bit top-down RPG, NOT isometric. Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, flat colour areas with one shade step, 1px dark outline. Leave a small empty margin around it. No ground, no floor, no shadow.",
+ "foe_style": "Simple low-resolution pixel art enemy for a cosy 16-bit RPG, side view facing left, few pixels, flat colour areas with one shade step, 1px dark outline. No ground, no shadow.",
+ "items": {
+  "sealed_door": [
+   64,
+   48,
+   "a smooth white sci-fi sliding door, taller than a person, split down the middle, set in a plain pale grey wall, a thin glowing teal light strip above it, seen straight-on",
+   {
+    "view": "side",
+    "style": "building_style",
+    "seed": 21
+   }
+  ]
+ }
+}

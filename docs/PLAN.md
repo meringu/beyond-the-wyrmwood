@@ -9,7 +9,7 @@ codebase. Each step ends at a checkpoint where Henry reviews the work before the
 |---|------|--------|--------|
 | 1 | Game design brief | [`design/brief.md`](design/brief.md) | Done: approved 2026-12-12 |
 | 2 | Art direction | [`design/art-direction.md`](design/art-direction.md): the palette, current sprites recoloured to it, a mood image per area, size rules | **Waiting for checkpoint 2** |
-| 3 | Full art | Tilesets, characters, enemies, items and interface in batches, with a mock screen per area | Areas 1–8 drawn (art direction §6–11); next: The Long Corridor and the Observation Ring |
+| 3 | Full art | Tilesets, characters, enemies, items and interface in batches, with a mock screen per area | Areas 1–10 drawn (art direction §6–12); next: The Undercroft and the Vats |
 | 4 | First level | Phone-ready base (touch, scaling, saving), paths, doors, dialogue, quests and combat, all in Hearthvale | Not started |
 | 5 | Rest of the game | One act at a time, each with a playable build | Not started |
 

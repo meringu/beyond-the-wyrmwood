@@ -21,14 +21,15 @@ PAIRS = {  # tileset: (terrain at "upper" corners, terrain at "lower" corners)
     "forest_path": ("forest", "dirt"), "sand_water": ("water", "sand"), "mine_wall": ("mine_floor", "rock"),
     "grass_hill": ("grass", "hill"), "burnt_path": ("ash_grass", "ash_path"), "burnt_water": ("ash_grass", "dark_water"),
     "wyrm_trail": ("wyrm_floor", "trail"), "wyrm_bog": ("bog", "wyrm_floor"), "wyrm_rot": ("wyrm_floor", "rot"),
+    "lab_wall": ("lab_floor", "lab_top"), "ring_wall": ("ring_floor", "ring_top"),
 }
-BLOCKED = {"water", "rock", "bog", "dark_water"}  # nothing stands here but IN_WATER things
+BLOCKED = {"water", "rock", "bog", "dark_water", "lab_top", "ring_top"}  # nothing stands here but IN_WATER things
 # Entrances in sprite pixels from the sprite's left and bottom edge (bottom = 0, up is positive).
 ENTRANCES = {"barn": [(40, 0)], "gate": [(16, 0), (16, 16)], "bridge": [(6, 17), (90, 17)],
              "jetty": [(16, 26)], "mill": [(37, 5)], "cottage_blue": [(32, 0)], "cottage_red": [(34, 0)], "inn": [(40, 0)],
              "mayors_hall": [(40, 0)], "smithy": [(32, 0)], "elders_lodge": [(32, 0)],
              "mine_entrance": [(32, 0)], "iron_door": [(30, 0)]}
-WALKABLE = {"bridge", "jetty", "gate", "support"}            # may sit on paths and water
+WALKABLE = {"bridge", "jetty", "gate", "support", "wall_face"}            # may sit on paths and water
 IN_WATER = {"bridge", "jetty", "lily_pads", "rowboat", "eel", "wisp", "bat", "purge_drone", "smoke"}  # bats and wisps fly
 # Where a sprite meets the ground, if not along its whole bottom row: (x0, x1, rows up from the bottom, "land" or
 # "water"). The mill's walls stand 5 px up on the bank and its wheel's bottom rows hang in the river.
@@ -64,7 +65,8 @@ class Scene:
         sets = {n: (wang(n), *PAIRS[n]) for n in PAIRS}
         strip = lambda n: [T(f"tiles/{n}_variants.png").crop((i * 16, 0, i * 16 + 16, 16)) for i in range(6)]
         plain = {n: strip(n) for n in ("grass", "dirt", "water", "crops", "forest", "sand", "mine_floor", "rock",
-                                       "wyrm_floor", "trail", "bog", "rot", "hill", "ash_grass", "ash_path", "dark_water")}
+                                       "wyrm_floor", "trail", "bog", "rot", "hill", "ash_grass", "ash_path", "dark_water",
+                                       "lab_floor", "lab_top", "ring_floor", "ring_top")}
         im, problems = Image.new("RGBA", (COLS * 16, ROWS * 16)), []
         tv = {(x, y): self.terrain(x, y) for x in range(COLS + 1) for y in range(ROWS + 1)}
         for y in range(ROWS):
@@ -362,6 +364,68 @@ def irondoor():
     lights = [(214, 105), (230, 140), (206, 150), (258, 152)]   # the door's lights and the guards' rods
     return darken(im, lights, radius=22), problems
 
+def wall_faces(s, face, x0, x1, bottom, skip=()):
+    """Wall fronts along a north wall: 16 px columns standing on the floor below the wall top."""
+    for x in range(x0, x1, 16):
+        if not any(a <= x < b for a, b in skip):
+            s.put("wall_face", f"objects/{face}.png", x, bottom)
+
+def corridor():
+    """The Long Corridor: one white hall running east to a sealed door. Nothing else in it."""
+    s = Scene("lab_top")
+    s.areas = [("lab_floor", lambda x, y: x <= 26 and 6 <= y <= 11)]
+    wall_faces(s, "lab_face", 0, 416, 128)
+    s.put("sealed_door", "corridor/sealed_door.png", 384, 128)
+    return s.render(people=[("hero", char("hero", "east"), 140, 160), ("pip", char("pip", "east"), 116, 164)])
+
+def step_down(im, k=1):
+    """Every pixel k steps down its ramp (darker), staying in the palette."""
+    from palette import RAMPS
+    down = {}
+    for ramp in RAMPS.values():
+        cols = [NAMED[n] for n, _ in ramp]
+        for i, c in enumerate(cols):
+            down[c] = cols[max(0, i - k)]
+    out = im.copy()
+    out.putdata([down.get(p[:3], p[:3]) + (p[3],) for p in im.getdata()])
+    return out
+
+def dome_view(w, h):
+    """The dome from far above: earlier areas at a quarter size, one step darker, glass glints across."""
+    from recolour import nearest
+    tiles = [[woods, burning, fields], [wyrmwood, mine_outside, river]]
+    world = Image.new("RGBA", (360, 136))
+    for r, row in enumerate(tiles):
+        for c, f in enumerate(row):
+            world.alpha_composite(f()[0].convert("RGBA").reduce(4), (c * 120, r * 68))
+    left = (360 - w) // 2
+    world = world.crop((left, 34, left + w, 34 + h))
+    world.putdata([nearest(p[:3]) + (255,) for p in world.getdata()])
+    world = step_down(world)
+    for x0 in (30, 44, 200, 212, 330):   # diagonal glints on the glass
+        for i in range(h):
+            if 0 <= x0 + i // 2 < w and (i // 3) % 4 != 3:
+                world.putpixel((x0 + i // 2, i), NAMED["dusk"] + (255,))
+    return world
+
+def ring():
+    """Observation Ring: a dark walkway along a long floor window; the dome, and everything you knew, below."""
+    s = Scene("ring_top")
+    s.areas = [("ring_floor", lambda x, y: 6 <= y), ("ring_top", lambda x, y: 3 <= x <= 27 and y >= 12)]
+    wall_faces(s, "ring_face", 0, 480, 128)
+    for x in (60, 196, 332):
+        s.put("console", "ring/console.png", x, 136)
+    for x in (24, 156, 292, 420):
+        s.put("planter", "ring/planter.png", x, 136)
+    for x in (100, 260):
+        s.put("bench", "ring/bench.png", x, 170)
+    s.put("viewer", "ring/viewer.png", 372, 176)
+    s.put("security_drone", "ring/security_drone.png", 440, 152)
+    im, problems = s.render(people=[("hero", char("hero", "south"), 200, 174), ("pip", char("pip", "south"), 224, 174)])
+    view = dome_view(26 * 16 - 4 * 16 - 4, VH - 194)
+    im.alpha_composite(view, (4 * 16 + 2, 194))
+    return im, problems
+
 def burning():
     """Hearthvale's street at night, on fire: area 1's layout in ember and ink."""
     s = Scene("ash_grass", path="ash_path")
@@ -414,7 +478,7 @@ def hearthvale():
 
 if __name__ == "__main__":
     bad = 0
-    for name in sys.argv[1:] or ("hearthvale", "fields", "woods", "river", "mine_outside", "mine", "wyrmwood", "irondoor", "burning"):
+    for name in sys.argv[1:] or ("hearthvale", "fields", "woods", "river", "mine_outside", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring"):
         im, problems = globals()[name]()
         scale(im, 2).save(os.path.join(OUT, f"{name.replace('_', '-')}-mock.png"))
         for p in problems:

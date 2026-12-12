@@ -1,0 +1,49 @@
+{
+ "style": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with one shade step, 1px dark outline, a dark sci-fi observation deck, seen from the front and slightly above. No ground, no shadow.",
+ "building_style": "Straight-on front view like a classic 16-bit top-down RPG, NOT isometric. Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, flat colour areas with one shade step, 1px dark outline. Leave a small empty margin around it. No ground, no floor, no shadow.",
+ "foe_style": "Simple low-resolution pixel art enemy for a cosy 16-bit RPG, side view facing left, few pixels, flat colour areas with one shade step, 1px dark outline. No ground, no shadow.",
+ "items": {
+  "console": [
+   32,
+   32,
+   "a waist-high dark grey sci-fi control console with a slanted top, a glowing teal screen and a few small coloured buttons",
+   {
+    "seed": 4
+   }
+  ],
+  "bench": [
+   48,
+   32,
+   "a long low plain grey metal bench with no backrest, seen straight-on from the front, long side faces viewer",
+   {
+    "view": "side",
+    "seed": 7
+   }
+  ],
+  "viewer": [
+   32,
+   32,
+   "a coin-operated sightseeing telescope on a short grey metal post, pointing down",
+   {
+    "seed": 4
+   }
+  ],
+  "planter": [
+   32,
+   32,
+   "a square dark metal planter box with a small neat green shrub, too tidy",
+   {
+    "seed": 4
+   }
+  ],
+  "security_drone": [
+   32,
+   32,
+   "a hovering round white security drone with one glowing red eye and two small stubby arms, no legs",
+   {
+    "style": "foe_style",
+    "seed": 12
+   }
+  ]
+ }
+}
