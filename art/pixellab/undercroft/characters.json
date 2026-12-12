@@ -1,0 +1,10 @@
+{
+ "style": "Simple low-resolution 16-bit RPG overworld character, small and chunky, about 26 px tall, few pixels, flat colours with one shade step.",
+ "size": 32,
+ "items": {
+  "seven": "a short young alien technician with bright sky-blue skin, red eyes and a bald blue head, plain grey work overalls with a teal tool belt, a small screen tablet in one hand, eager and nervous",
+  "discard_trader": "a scruffy villager with patchy pale grey skin and messy orange hair, a long coat stitched from mismatched scraps, a big backpack of junk",
+  "discard_elder": "an old stooped villager with pale grey skin, four small eyes, a white beard, a poncho made of a blue tarp, leaning on a pipe as a walking stick",
+  "discard_kid": "a small child with pale grey skin and green hair in a tuft, oversized brown jacket, goggles on the forehead"
+ }
+}

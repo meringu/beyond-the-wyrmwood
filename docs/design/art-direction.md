@@ -336,3 +336,33 @@ dark on the ring.
 ![Corridor and ring tiles and props at ×3](../images/corridor-ring-props.png)
 
 Not yet: the birth flashes, and the ring's curve (the mock is a straight stretch of it).
+
+## 13. The Undercroft and the Vats (batch 6)
+
+About $0.25 of credit (16 sprites, some retried, and four characters). Both rooms use walls drawn in code, like
+the ship's: `under_wall` (concrete floor, dark top, rusty rim) and `vat_wall` (dark floor, ink top, teal rim).
+
+![The Undercroft, ×2](../images/undercroft-mock.png)
+
+- **The Discards' camp** in a wide maintenance tunnel, with a side tunnel north. Teepees rebuilt from sheet
+  metal and tarps (Hearthvale's teepees, made from junk), the trader's stall, an oil-drum fire, hay crates and
+  the four-eyed cows. Warm bulbs on poles are the only light.
+- **Floor:** concrete panels with grit and the odd crack. **Wall fronts** carry a rusty pipe instead of a
+  light strip, with valve wheels along it.
+- **Characters:** Seven (a short Curator technician in grey overalls with a tablet) and three Discards: the
+  trader in a scrap coat, the four-eyed elder with a pipe for a stick, and a kid in goggles. The other three
+  Discards will be palette swaps.
+
+![The Vats, ×2](../images/vats-room-mock.png)
+
+- **Tanks** line the wall, each with a sleeper floating in it. The liquid is repainted in code (`vats()` in
+  `build.py`): teal with a light strip and bubbles, and a small dark figure whose hair is the colour of the
+  villager it copies (Bram, the farmer, you). Hilde's tank stands forward by the terminal. One tank is cracked.
+- **Glow conduits** run along the floor as 16 px runs and light it; the rest of the room is dark.
+- **Enemies:** a failed clone, a three-eyed clone blob, and the boss, a heap of fused iterations with
+  different-coloured hair.
+
+![Undercroft and Vats tiles, props and enemies at ×3](../images/undercroft-vats-props.png)
+
+Not yet: the other three Discards, and the Undercroft's teepees are smaller than Hearthvale's (one tile
+narrower); say if they should match.

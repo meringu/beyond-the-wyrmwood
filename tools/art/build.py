@@ -504,7 +504,8 @@ def burnt():
 
 # The ship's walls are drawn here, not by PixelLab: its rims came out wobbly and rocky, and its dark set drew floor
 # and wall the same colour. name: (floor, floor seam, wall top, rim). "upper" corners are floor, "lower" wall top.
-SHIP = {"lab_wall": ("bone", "mist", "ash", "stone"), "ring_wall": ("shadow", "slate", "ink", "dusk")}
+SHIP = {"lab_wall": ("bone", "mist", "ash", "stone"), "ring_wall": ("shadow", "slate", "ink", "dusk"),
+        "under_wall": ("stone", "slate", "shadow", "oak"), "vat_wall": ("slate", "shadow", "ink", "vat")}
 
 def ship():
     """Wang sets for the ship (lab_wall: the white corridor, ring_wall: the dark ring): flat floor panels with a
@@ -536,9 +537,13 @@ def ship():
             strip = Image.new("RGBA", (96, 16))
             for j in range(6):
                 strip.alpha_composite(sheet.crop((m["x"], m["y"], m["x"] + 16, m["y"] + 16)), (j * 16, 0))
+            if kind == "under" and part == "floor":  # concrete: grit and a crack or two
+                strip = _concrete(strip)
             save(strip, f"tiles/{kind}_{part}_variants.png")
     for name, (panel, seam, base, light) in {"lab_face": ("ash", "stone", "stone", "ice"),
-                                             "ring_face": ("shadow", "ink", "ink", "glow")}.items():
+                                             "ring_face": ("shadow", "ink", "ink", "glow"),
+                                             "under_face": ("slate", "shadow", "shadow", "oak"),
+                                             "vat_face": ("shadow", "ink", "ink", "vat")}.items():
         im = Image.new("RGBA", (16, 32), NAMED[panel] + (255,))
         for y in range(32):
             im.putpixel((15, y), NAMED[seam] + (255,))
@@ -547,10 +552,74 @@ def ship():
                 im.putpixel((x, y), NAMED[base] + (255,))
             for y in (5, 6):
                 im.putpixel((x, y), NAMED[light] + (255,))
+        if name == "under_face":  # a rusty pipe runs along the tunnel wall instead of a light strip
+            for x in range(16):
+                for y, c in ((4, "bark"), (5, "timber"), (6, "oak"), (7, "bark")):
+                    im.putpixel((x, y), NAMED[c] + (255,))
         save(im, f"objects/{name}.png")
+    glow_pipe()
+    vats()
     bench = Image.open(os.path.join(OUT, "ring", "bench.png")).convert("RGBA")  # PixelLab's bench came out brown-green
     grey = Image.merge("RGBA", (*[bench.convert("L")] * 3, bench.getchannel("A")))
     save(subset_snap(grey, ["ink", "shadow", "slate", "stone", "ash"]), "ring/bench.png")
+
+def _concrete(strip):
+    import random
+    rng, out = random.Random(11), strip.copy()
+    for i in range(1, strip.width // 16):
+        for _ in range(i // 2 + 1):  # grit, sparse to dense
+            x, y = rng.randint(1, 13), rng.randint(1, 13)
+            out.putpixel((i * 16 + x, y), NAMED["ash"] + (255,))
+            out.putpixel((i * 16 + x, y + 1), NAMED["slate"] + (255,))
+        if i == 5:  # a short crack
+            x, y = rng.randint(3, 8), rng.randint(3, 8)
+            for d in range(5):
+                out.putpixel((i * 16 + x + d, y + (d + 1) // 2), NAMED["shadow"] + (255,))
+    return out
+
+def glow_pipe():
+    """A 16x16 floor conduit for the Vats, laid in runs: an ink channel with a teal tube and a bright core."""
+    im = Image.new("RGBA", (16, 16))
+    for x in range(16):
+        for y, c in ((6, "ink"), (7, "vat"), (8, "glow"), (9, "vat"), (10, "ink")):
+            im.putpixel((x, y), NAMED[c] + (255,))
+    save(im, "objects/glow_pipe.png")
+
+# Vats with someone in them: (built vat, character sprite in OUT). The figure goes into the liquid as a dark
+# silhouette, only over liquid pixels, so the glass rim and glints stay in front.
+VAT_FIGURES = {"vat_hilde": "hearthvale/characters/hilde_south.png", "vat_hero": "hearthvale/characters/hero_south.png",
+               "vat_bram": "hearthvale/characters/bram_south.png", "vat_farmer": "hearthvale/characters/farmer_south.png"}
+
+def vats():
+    vat = Image.open(os.path.join(OUT, "vats", "vat.png")).convert("RGBA")
+    w, h = vat.size
+    x0, y0, x1, y1 = 9, 20, 24, 33  # the liquid inside the glass, in the built vat's pixels
+    body = ["..hhh..", ".hhhhh.", "..sss..", "..sss..", "...s...", ".sssss.", "s.sss.s", "s.sss.s", "s.sss.s",
+            "..sss..", "..s.s..", "..s.s..", "..s.s.."]  # a figure floating asleep: hair, then a dark body
+    def tank(hair=None):
+        out = vat.copy()
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                c = "glow" if x in (x0 + 1, x0 + 2) else "vat"
+                out.putpixel((x, y), NAMED[c] + (255,))
+        if hair:
+            ox = x0 + (x1 - x0 - 7) // 2
+            for y, row in enumerate(body):
+                for x, c in enumerate(row):
+                    if c != ".":
+                        out.putpixel((ox + x, y0 + y), (hair if c == "h" else NAMED["pine"]) + (255,))
+        for x, y in ((x1 - 3, y0 + 2), (x1 - 2, y0 + 5), (x1 - 3, y0 + 9), (x0 + 3, y1 - 3)):  # bubbles
+            out.putpixel((x, y), NAMED["mist"] + (255,))
+        return out
+    save(tank(), "vats/vat.png")
+    for name, src in VAT_FIGURES.items():
+        from collections import Counter
+        fig = Image.open(os.path.join(OUT, src)).convert("RGBA")
+        top = fig.getchannel("A").getbbox()[1]
+        dark = {NAMED[c] for c in ("ink", "shadow", "bark")}
+        hair = Counter(p[:3] for y in range(top + 1, top + 5) for x in range(fig.width)
+                       if (p := fig.getpixel((x, y)))[3] and p[:3] not in dark).most_common(1)[0][0]
+        save(tank(hair), f"vats/{name}.png")
 
 def run():
     if os.path.isdir(OUT):
@@ -560,7 +629,7 @@ def run():
     pixellab_sprites()
     tilesets()
     save(recolour(Image.open(os.path.join(ART, "2022", "tiles", "tuft.png")), {"006b46": "moss"}), "tiles/tuft.png")
-    for name in ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring"):
+    for name in ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring", "undercroft", "vats"):
         area(name)
     fences()
     support()

@@ -1,0 +1,93 @@
+{
+ "style": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with one shade step, 1px dark outline, a dim sci-fi cloning lab lit by teal glow, seen from the front and slightly above. No ground, no shadow.",
+ "foe_style": "Simple low-resolution pixel art enemy for a cosy 16-bit RPG, side view facing left, few pixels, flat colour areas with one shade step, 1px dark outline, eerie but a little silly. No ground, no shadow.",
+ "items": {
+  "vat": [
+   32,
+   48,
+   "a tall empty glass cloning tank, a cylinder filled with teal glowing liquid and a few bubbles, a dark metal base and a metal cap with tubes coming out of the top, nothing inside",
+   {
+    "seed": 4
+   }
+  ],
+  "vat_broken": [
+   32,
+   48,
+   "a tall glass cloning tank with its glass front smashed: a big jagged hole, shards, empty, a puddle of teal liquid in the bottom, dark metal base and cap",
+   {
+    "seed": 9,
+    "erase": [
+     [
+      0,
+      42,
+      32,
+      48
+     ],
+     [
+      0,
+      39,
+      6,
+      42
+     ],
+     [
+      26,
+      39,
+      32,
+      42
+     ]
+    ]
+   }
+  ],
+  "terminal": [
+   32,
+   32,
+   "a dark grey lab computer terminal on a stand with a glowing teal screen showing a small figure outline",
+   {
+    "seed": 4
+   }
+  ],
+  "tube_bundle": [
+   32,
+   32,
+   "a bundle of thick black cables and glowing teal tubes coming up out of the floor and bending away",
+   {
+    "seed": 4
+   }
+  ],
+  "specimen_cart": [
+   32,
+   32,
+   "a small grey metal lab trolley with jars of teal liquid on two shelves",
+   {
+    "seed": 4
+   }
+  ],
+  "failed_clone": [
+   32,
+   32,
+   "a shambling half-formed pale clone of a villager, melted face, one arm too long, dripping teal goo",
+   {
+    "style": "foe_style",
+    "seed": 12
+   }
+  ],
+  "clone_blob": [
+   32,
+   32,
+   "a small pale wobbling blob with three mismatched eyes and tiny arms, dripping teal goo",
+   {
+    "style": "foe_style",
+    "seed": 12
+   }
+  ],
+  "mass_of_iterations": [
+   48,
+   48,
+   "a boss monster: a tall lumpy heap of pale grey fused clone bodies, three small heads with different hair colours, several thin pale arms reaching out, a few drips of teal goo, no puddle",
+   {
+    "style": "foe_style",
+    "seed": 14
+   }
+  ]
+ }
+}

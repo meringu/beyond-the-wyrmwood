@@ -22,14 +22,15 @@ PAIRS = {  # tileset: (terrain at "upper" corners, terrain at "lower" corners)
     "grass_hill": ("grass", "hill"), "burnt_path": ("ash_grass", "ash_path"), "burnt_water": ("ash_grass", "dark_water"),
     "wyrm_trail": ("wyrm_floor", "trail"), "wyrm_bog": ("bog", "wyrm_floor"), "wyrm_rot": ("wyrm_floor", "rot"),
     "lab_wall": ("lab_floor", "lab_top"), "ring_wall": ("ring_floor", "ring_top"),
+    "under_wall": ("under_floor", "under_top"), "vat_wall": ("vat_floor", "vat_top"),
 }
-BLOCKED = {"water", "rock", "bog", "dark_water", "lab_top", "ring_top"}  # nothing stands here but IN_WATER things
+BLOCKED = {"water", "rock", "bog", "dark_water", "lab_top", "ring_top", "under_top", "vat_top"}  # nothing stands here but IN_WATER things
 # Entrances in sprite pixels from the sprite's left and bottom edge (bottom = 0, up is positive).
 ENTRANCES = {"barn": [(40, 0)], "gate": [(16, 0), (16, 16)], "bridge": [(6, 17), (90, 17)],
              "jetty": [(16, 26)], "mill": [(37, 5)], "cottage_blue": [(32, 0)], "cottage_red": [(34, 0)], "inn": [(40, 0)],
              "mayors_hall": [(40, 0)], "smithy": [(32, 0)], "elders_lodge": [(32, 0)],
              "mine_entrance": [(32, 0)], "iron_door": [(30, 0)]}
-WALKABLE = {"bridge", "jetty", "gate", "support", "wall_face"}            # may sit on paths and water
+WALKABLE = {"bridge", "jetty", "gate", "support", "wall_face", "glow_pipe"}            # may sit on paths and water
 IN_WATER = {"bridge", "jetty", "lily_pads", "rowboat", "eel", "wisp", "bat", "purge_drone", "smoke"}  # bats and wisps fly
 # Where a sprite meets the ground, if not along its whole bottom row: (x0, x1, rows up from the bottom, "land" or
 # "water"). The mill's walls stand 5 px up on the bank and its wheel's bottom rows hang in the river.
@@ -66,7 +67,8 @@ class Scene:
         strip = lambda n: [T(f"tiles/{n}_variants.png").crop((i * 16, 0, i * 16 + 16, 16)) for i in range(6)]
         plain = {n: strip(n) for n in ("grass", "dirt", "water", "crops", "forest", "sand", "mine_floor", "rock",
                                        "wyrm_floor", "trail", "bog", "rot", "hill", "ash_grass", "ash_path", "dark_water",
-                                       "lab_floor", "lab_top", "ring_floor", "ring_top")}
+                                       "lab_floor", "lab_top", "ring_floor", "ring_top",
+                                       "under_floor", "under_top", "vat_floor", "vat_top")}
         im, problems = Image.new("RGBA", (COLS * 16, ROWS * 16)), []
         tv = {(x, y): self.terrain(x, y) for x in range(COLS + 1) for y in range(ROWS + 1)}
         for y in range(ROWS):
@@ -426,6 +428,55 @@ def ring():
     im.alpha_composite(view, (4 * 16 + 2, 194))
     return im, problems
 
+def uchar(n, d="south"):
+    return f"undercroft/characters/{n}_{d}.png"
+
+def undercroft():
+    """The Undercroft: the Discards' camp in a wide maintenance tunnel, a side tunnel north, warm bulbs."""
+    s = Scene("under_top")
+    s.areas = [("under_floor", lambda x, y: 6 <= y or (13 <= x <= 16 and y <= 6))]
+    wall_faces(s, "under_face", 0, 480, 128, skip=[(208, 256)])
+    for x in (16, 136, 296, 400):
+        s.put("pipe_valve", "undercroft/pipe_valve.png", x, 128)
+    for n, x, b in [("scrap_teepee", 20, 200), ("scrap_teepee_blue", 70, 236), ("scrap_teepee", 24, 262),
+                    ("shop_stall", 156, 176), ("oil_drum_fire", 236, 214), ("scrap_pile", 120, 250),
+                    ("scrap_pile", 300, 150), ("hay_crate", 352, 196), ("hay_crate", 440, 250)]:
+        s.put(n, f"undercroft/{n}.png", x, b)
+    for x, b in ((104, 168), (264, 160), (420, 168), (150, 262)):
+        s.put("work_lamp", "undercroft/work_lamp.png", x, b)
+    for x, b in ((380, 230), (420, 210), (330, 258)):
+        s.put("cow", "hearthvale/cow.png", x, b)
+    people = [("hero", char("hero", "east"), 232, 250), ("pip", char("pip", "east"), 208, 254),
+              ("seven", uchar("seven", "west"), 262, 248), ("discard_trader", uchar("discard_trader"), 172, 186),
+              ("discard_elder", uchar("discard_elder", "east"), 216, 206), ("discard_kid", uchar("discard_kid", "west"), 316, 220)]
+    im, problems = s.render(people=people)
+    lights = [(x + 8, b - 28) for n, sp, x, b in s.objects if n == "work_lamp"] + [(252, 196)]
+    return darken(im, lights, radius=60), problems
+
+def vats_room():
+    """The Vats: rows of cloning tanks along the wall, glow conduits on the floor, Hilde's tank by the terminal."""
+    s = Scene("vat_top")
+    s.areas = [("vat_floor", lambda x, y: 6 <= y)]
+    wall_faces(s, "vat_face", 0, 480, 128)
+    for i, (n, x) in enumerate([("vat_hero", 16), ("vat_bram", 56), ("vat", 96), ("vat_farmer", 136), ("vat_broken", 176),
+                                ("vat_hero", 296), ("vat_bram", 336), ("vat_farmer", 376), ("vat_hero", 416)]):
+        s.put(n, f"vats/{n}.png", x, 140)
+    s.put("vat_hilde", "vats/vat_hilde.png", 232, 156)
+    s.put("terminal", "vats/terminal.png", 196, 168)
+    for x in range(0, 480, 16):
+        s.put("glow_pipe", "objects/glow_pipe.png", x, 176)
+    for x, b in ((272, 168), (450, 170)):
+        s.put("tube_bundle", "vats/tube_bundle.png", x, b)
+    s.put("specimen_cart", "vats/specimen_cart.png", 120, 220)
+    for n, x, b in [("failed_clone", 330, 230), ("clone_blob", 380, 250), ("failed_clone", 60, 262)]:
+        s.put(n, f"vats/{n}.png", x, b)
+    people = [("hero", char("hero", "north"), 236, 224), ("pip", char("pip", "north"), 212, 232),
+              ("seven", uchar("seven", "north"), 262, 232)]
+    im, problems = s.render(people=people)
+    lights = [(x + 16, b - 24) for n, sp, x, b in s.objects if n.startswith("vat")]
+    lights += [(x, 200) for x in range(32, 480, 96)]  # the conduits light the floor
+    return darken(im, lights, radius=48), problems
+
 def burning():
     """Hearthvale's street at night, on fire: area 1's layout in ember and ink."""
     s = Scene("ash_grass", path="ash_path")
@@ -478,7 +529,7 @@ def hearthvale():
 
 if __name__ == "__main__":
     bad = 0
-    for name in sys.argv[1:] or ("hearthvale", "fields", "woods", "river", "mine_outside", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring"):
+    for name in sys.argv[1:] or ("hearthvale", "fields", "woods", "river", "mine_outside", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring", "undercroft", "vats_room"):
         im, problems = globals()[name]()
         scale(im, 2).save(os.path.join(OUT, f"{name.replace('_', '-')}-mock.png"))
         for p in problems:
