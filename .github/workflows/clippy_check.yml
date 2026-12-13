@@ -8,3 +8,4 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
       - run: rustup show
       - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test

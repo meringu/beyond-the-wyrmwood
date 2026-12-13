@@ -1,5 +1,6 @@
 use super::{MAP_HEIGHT, MAP_WIDTH};
 use crate::door::Door;
+use crate::nav::NavGrid;
 use crate::z::ZSync;
 use bevy::prelude::*;
 use bevy_rapier2d::prelude::*;
@@ -10,18 +11,18 @@ struct ObjectDetails<'a> {
     path: &'a str,
     size: Vec2,
     offset: Vec2,
-    hitboxes: Vec<(Vec2, Collider)>,
+    hitboxes: Vec<(Vec2, Vec2)>,
     doors: Vec<(Vec2, Collider)>,
 }
 
-pub fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
+pub fn setup(mut commands: Commands, asset_server: Res<AssetServer>, mut nav: ResMut<NavGrid>) {
     let objects = [
         ObjectDetails {
             count: 10,
             path: "textures/house.png",
             size: Vec2::new(80.0, 64.0),
             offset: Vec2::new(0.0, 0.0),
-            hitboxes: vec![(Vec2::new(40.0, 22.0), Collider::cuboid(38.0, 20.0))],
+            hitboxes: vec![(Vec2::new(40.0, 22.0), Vec2::new(38.0, 20.0))],
             doors: vec![(Vec2::new(48.0, 19.0), Collider::cuboid(16.0, 16.0))],
         },
         ObjectDetails {
@@ -29,7 +30,7 @@ pub fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
             path: "textures/teepee.png",
             size: Vec2::new(48.0, 64.0),
             offset: Vec2::new(0.0, 0.0),
-            hitboxes: vec![(Vec2::new(24.0, 8.0), Collider::cuboid(19.0, 8.0))],
+            hitboxes: vec![(Vec2::new(24.0, 8.0), Vec2::new(19.0, 8.0))],
             doors: vec![],
         },
         ObjectDetails {
@@ -37,7 +38,7 @@ pub fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
             path: "textures/double_teepee.png",
             size: Vec2::new(96.0, 64.0),
             offset: Vec2::new(0.0, 0.0),
-            hitboxes: vec![(Vec2::new(48.0, 8.0), Collider::cuboid(40.0, 8.0))],
+            hitboxes: vec![(Vec2::new(48.0, 8.0), Vec2::new(40.0, 8.0))],
             doors: vec![],
         },
         ObjectDetails {
@@ -45,7 +46,7 @@ pub fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
             path: "textures/oak_tree.png",
             size: Vec2::new(64.0, 80.0),
             offset: Vec2::new(0.0, 0.0),
-            hitboxes: vec![(Vec2::new(30.0, 8.0), Collider::ball(8.0))],
+            hitboxes: vec![(Vec2::new(30.0, 8.0), Vec2::new(8.0, 8.0))],
             doors: vec![],
         },
     ];
@@ -72,12 +73,13 @@ pub fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
                     ));
                 });
 
-            for (offset, shape) in object.hitboxes.iter() {
+            for (offset, half) in object.hitboxes.iter() {
                 let position = object.offset + *offset + Vec2::new(x, y);
+                nav.block_rect(position, *half);
                 commands.spawn((
                     Transform::from_translation(position.extend(0.0)),
                     RigidBody::Fixed,
-                    shape.clone(),
+                    Collider::cuboid(half.x, half.y),
                 ));
             }
 

@@ -1,8 +1,10 @@
 pub mod door;
-pub mod game_camera;
 pub mod map;
 pub mod music;
+pub mod nav;
 pub mod player;
+pub mod save;
+pub mod screen;
 pub mod z;
 
 use bevy::{asset::AssetMetaCheck, prelude::*};
@@ -31,11 +33,18 @@ fn main() {
             bevy_kira_audio::AudioPlugin,
             RapierPhysicsPlugin::<NoUserData>::pixels_per_meter(32.0),
             music::MusicPlugin,
-            game_camera::GameCameraPlugin,
+            screen::ScreenPlugin,
+            save::SavePlugin,
             map::MapPlugin,
             player::PlayerPlugin,
             door::DoorPlugin,
             z::ZPlugin,
         ))
+        // physics follows real time, so the hero walks at the same speed on a slow phone
+        .insert_resource(TimestepMode::Variable {
+            max_dt: 1.0 / 15.0,
+            time_scale: 1.0,
+            substeps: 2,
+        })
         .run();
 }

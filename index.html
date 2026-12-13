@@ -1,29 +1,62 @@
-<html>
+<!doctype html>
+<html lang="en">
 
 <head>
-    <meta content="text/html;charset=utf-8" http-equiv="Content-Type">
-    <meta content="utf-8" http-equiv="encoding">
-    <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+    <meta name="theme-color" content="#14101a">
     <title>Beyond the Wyrmwood</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
     <style>
         html,
         body {
             height: 100%;
-            margin: 0px;
-            display: flex;
+            height: 100dvh;
+            margin: 0;
             overflow: hidden;
+            background: #14101a;
         }
 
         canvas {
+            display: block;
             touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        #rotate {
+            display: none;
+        }
+
+        /* the game is played sideways on a phone */
+        @media (orientation: portrait) and (pointer: coarse) {
+            #rotate {
+                display: grid;
+                place-content: center;
+                position: fixed;
+                inset: 0;
+                background: #14101ad9;
+                color: #f2ede4;
+                font: 1.25rem/1.4 system-ui, sans-serif;
+                text-align: center;
+                padding: 2rem;
+            }
         }
     </style>
     <link data-trunk rel="rust" data-wasm-opt="z" />
     <link data-trunk rel="copy-dir" href="assets" />
     <link data-trunk rel="copy-file" href="CNAME" />
+    <link data-trunk rel="copy-file" href="web/manifest.webmanifest" />
+    <link data-trunk rel="copy-file" href="web/sw.js" />
+    <link data-trunk rel="copy-file" href="web/icon-192.png" />
+    <link data-trunk rel="copy-file" href="web/icon-512.png" />
 </head>
 
 <body>
+    <div id="rotate">Turn your phone sideways to play.</div>
     <script>
         // browsers keep audio suspended until the player interacts with the page
         (() => {
@@ -39,6 +72,9 @@
                 document.addEventListener(type, () => contexts.forEach((c) => c.resume()));
             }
         })();
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.register("sw.js");
+        }
     </script>
 </body>
 

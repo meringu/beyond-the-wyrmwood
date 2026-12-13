@@ -77,7 +77,7 @@ Open points:
 The game draws to a **virtual screen 270 px tall**, and 480 to 600 px wide depending on the screen's
 shape. It is scaled up by a whole number only (×2, ×3, ×4), with any leftover border in `ink`. A typical
 phone held sideways (1080 px tall) shows it at ×4. Pixels are never scaled by fractions, rotated or mixed
-with pixels of another size. (The camera currently allows ×1.5; step 4 changes that.)
+with pixels of another size. The game does this in `src/screen.rs`.
 
 ![A mock screen at 480×270 on the 16 px grid, shown at ×2](../images/screen-mock.png)
 

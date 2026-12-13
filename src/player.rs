@@ -1,10 +1,18 @@
-use crate::map;
+use crate::map::MapBuilt;
+use crate::nav::NavGrid;
+use crate::save::Save;
+use crate::screen::{self, GameCamera};
 use crate::z::ZSync;
-use bevy::prelude::*;
+use bevy::{ecs::system::SystemParam, prelude::*};
 use bevy_rapier2d::prelude::*;
 
-const MOUSE_WALKING_SENSITIVITY: f32 = 15.0;
 const WALKING_SPEED: f32 = 75.0;
+/// While a finger or button is held, the route is redrawn this often as it moves.
+const REROUTE_SECONDS: f32 = 0.15;
+/// A waypoint counts as reached within this many pixels.
+const ARRIVED: f32 = 1.5;
+/// Give up on a route when walking into something for this long.
+const STUCK_SECONDS: f32 = 0.4;
 
 const STEPS: usize = 4;
 const OFFSET_DOWN: usize = 0;
@@ -15,6 +23,9 @@ const OFFSET_UP: usize = 3 * STEPS;
 const SPRITE_SHEET: &str = "textures/player.png";
 pub const SPRITE_WIDTH: f32 = 12.0;
 pub const SPRITE_HEIGHT: f32 = 23.0;
+/// The feet: the walking collider's centre, relative to the player's position.
+const FEET: Vec2 = Vec2::new(0.0, (SPRITE_WIDTH - SPRITE_HEIGHT) / 2.0);
+const FEET_RADIUS: f32 = SPRITE_WIDTH / 2.0;
 // Each frame of the sheet is 16x32 with the body centred in it.
 const FRAME_WIDTH: u32 = 16;
 const FRAME_HEIGHT: u32 = 32;
@@ -25,23 +36,30 @@ pub struct PlayerPlugin;
 
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup).add_systems(Update, system);
+        app.add_systems(Startup, setup.after(MapBuilt))
+            .add_systems(Update, (pointer, walk, animate).chain());
     }
 }
 
+#[derive(Component)]
+pub struct Player;
+
+/// Where the hero is walking to, as world-space waypoints for the feet.
 #[derive(Component, Default)]
-pub struct ClickStart(Vec2);
+pub struct Route {
+    points: Vec<Vec2>,
+    stuck: f32,
+}
 
 #[derive(Component)]
 pub struct StepTimer(Timer);
-
-#[derive(Component)]
-pub struct Player;
 
 fn setup(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
     mut layouts: ResMut<Assets<TextureAtlasLayout>>,
+    save: Res<Save>,
+    nav: Res<NavGrid>,
 ) {
     let layout = layouts.add(TextureAtlasLayout::from_grid(
         UVec2::new(FRAME_WIDTH, FRAME_HEIGHT),
@@ -51,11 +69,21 @@ fn setup(
         None,
     ));
 
+    // stand on the nearest free spot, in case the map changed under the save
+    let feet = Vec2::from_array(save.loaded.position) + FEET;
+    let feet = nav.nearest_walkable(nav.cell_at(feet)).map_or(feet, |c| {
+        if c == nav.cell_at(feet) {
+            feet
+        } else {
+            nav.centre(c)
+        }
+    });
+
     commands
         .spawn((
             Player,
-            ClickStart::default(),
-            Transform::from_xyz(map::MAP_WIDTH / 2.0, map::MAP_HEIGHT / 2.0, 0.0),
+            Route::default(),
+            Transform::from_translation((feet - FEET).extend(0.0)),
             Visibility::default(),
             RigidBody::Dynamic,
             GravityScale(0.0),
@@ -83,127 +111,166 @@ fn setup(
             ));
             // This collider is used for collision when walking
             parent.spawn((
-                Collider::ball(SPRITE_WIDTH / 2.0),
-                Transform::from_xyz(0.0, (SPRITE_WIDTH - SPRITE_HEIGHT) / 2.0, 0.0),
+                Collider::ball(FEET_RADIUS),
+                Transform::from_translation(FEET.extend(0.0)),
             ));
         });
 }
 
-pub fn system(
-    window: Single<&Window>,
-    time: Res<Time>,
-    mouse_buttons: Res<ButtonInput<MouseButton>>,
-    keyboard_input: Res<ButtonInput<KeyCode>>,
-    mut query: Query<(&mut ClickStart, &mut Velocity, &Children)>,
-    mut children_query: Query<(&mut StepTimer, &mut Sprite)>,
-) {
-    for (mut click_start, mut rigid_body_velocity, children) in &mut query {
-        for &child in children {
-            if let Ok((mut timer, mut sprite)) = children_query.get_mut(child) {
-                let Some(atlas) = sprite.texture_atlas.as_mut() else {
-                    continue;
-                };
-                let mut velocity = Vec2::ZERO;
+#[derive(SystemParam)]
+pub struct PointerInput<'w, 's> {
+    window: Single<'w, 's, &'static Window>,
+    mouse: Res<'w, ButtonInput<MouseButton>>,
+    touches: Res<'w, Touches>,
+}
 
-                // get relevant keyboard presses
-                let up = keyboard_input.pressed(KeyCode::KeyW)
-                    || keyboard_input.pressed(KeyCode::ArrowUp);
-                let down = keyboard_input.pressed(KeyCode::KeyS)
-                    || keyboard_input.pressed(KeyCode::ArrowDown);
-                let left = keyboard_input.pressed(KeyCode::KeyA)
-                    || keyboard_input.pressed(KeyCode::ArrowLeft);
-                let right = keyboard_input.pressed(KeyCode::KeyD)
-                    || keyboard_input.pressed(KeyCode::ArrowRight);
-
-                // if keyboard moving horizonally
-                if left ^ right {
-                    if left {
-                        velocity -= Vec2::X;
-                    } else {
-                        velocity += Vec2::X;
-                    }
-                }
-
-                // if keyboard moving vertically
-                if up ^ down {
-                    if down {
-                        velocity -= Vec2::Y;
-                    } else {
-                        velocity += Vec2::Y;
-                    }
-                }
-
-                // no input from keyboard, try mouse
-                if velocity == Vec2::ZERO
-                    && let Some(pos) = window.cursor_position()
-                {
-                    // Update start click position
-                    if mouse_buttons.just_pressed(MouseButton::Left) {
-                        click_start.0 = pos;
-                    }
-
-                    // Calculate velocity as distance from start click position
-                    if mouse_buttons.pressed(MouseButton::Left) {
-                        // window coordinates have y pointing down
-                        velocity = (pos - click_start.0) * Vec2::new(1.0, -1.0);
-
-                        // scale to screen
-                        velocity /= (window.height() * window.height()
-                            + window.width() * window.width())
-                        .sqrt();
-
-                        // apply sensitivity to create a small circle of control around the first click
-                        velocity *= MOUSE_WALKING_SENSITIVITY;
-                    }
-                }
-
-                // clamp to 1
-                if velocity.length() > 1.0 {
-                    velocity /= velocity.length()
-                }
-
-                // multiply by walking speed
-                if velocity.length() > 0.0 {
-                    velocity *= WALKING_SPEED;
-                }
-
-                // progress time
-                timer.0.tick(time.delta());
-
-                // current animation frame
-                let mut step_offset = atlas.index % STEPS;
-                let mut base_offset = atlas.index - step_offset;
-
-                if timer.0.just_finished() {
-                    // take a step
-                    if velocity.length() > 0.0 {
-                        step_offset += 1;
-                        step_offset %= STEPS;
-                    } else {
-                        step_offset = 0;
-                    }
-                }
-
-                if velocity.x.abs() > velocity.y.abs() {
-                    // moving horizontally
-                    if velocity.x > 0.0 {
-                        base_offset = OFFSET_RIGHT;
-                    } else if velocity.x < 0.0 {
-                        base_offset = OFFSET_LEFT;
-                    }
-                } else {
-                    // moving vertically
-                    if velocity.y > 0.0 {
-                        base_offset = OFFSET_UP;
-                    } else if velocity.y < 0.0 {
-                        base_offset = OFFSET_DOWN;
-                    }
-                }
-
-                atlas.index = base_offset + step_offset;
-
-                rigid_body_velocity.linear = velocity;
-            }
+impl PointerInput<'_, '_> {
+    /// Where the first finger or the held mouse button is (logical window pixels), and whether it went
+    /// down this frame.
+    pub fn held(&self) -> Option<(Vec2, bool)> {
+        // a quick tap can go down and up between two frames, so it is only ever "just pressed"
+        if let Some(t) = self.touches.iter_just_pressed().next() {
+            Some((t.position(), true))
+        } else if let Some(t) = self.touches.iter().next() {
+            Some((t.position(), false))
+        } else if self.mouse.pressed(MouseButton::Left)
+            || self.mouse.just_pressed(MouseButton::Left)
+        {
+            Some((
+                self.window.cursor_position()?,
+                self.mouse.just_pressed(MouseButton::Left),
+            ))
+        } else {
+            None
         }
+    }
+}
+
+/// Tap, click or hold somewhere to walk there.
+fn pointer(
+    time: Res<Time>,
+    input: PointerInput,
+    camera: Single<(&Camera, &GlobalTransform), With<GameCamera>>,
+    nav: Res<NavGrid>,
+    player: Single<(&Transform, &mut Route), With<Player>>,
+    // seconds since the last reroute, and the cell it went to
+    mut last: Local<(f32, Option<IVec2>)>,
+) {
+    let (since, last_target) = &mut *last;
+    let Some((point, just)) = input.held() else {
+        *last_target = None;
+        return;
+    };
+    *since += time.delta_secs();
+    let (camera, cam_transform) = *camera;
+    let Some(target) = screen::window_to_world(camera, cam_transform, point) else {
+        return;
+    };
+    let cell = nav.cell_at(target);
+    if !just && (*since < REROUTE_SECONDS || *last_target == Some(cell)) {
+        return;
+    }
+    *since = 0.0;
+    *last_target = Some(cell);
+    let (transform, mut route) = player.into_inner();
+    let feet = transform.translation.truncate() + FEET;
+    route.points = nav.route(feet, target, FEET_RADIUS);
+    route.points.reverse();
+    route.stuck = 0.0;
+}
+
+fn walk(
+    time: Res<Time>,
+    keyboard: Res<ButtonInput<KeyCode>>,
+    player: Single<(&Transform, &mut Route, &mut Velocity), With<Player>>,
+) {
+    let (transform, mut route, mut velocity) = player.into_inner();
+    let key = |a: KeyCode, b: KeyCode| keyboard.pressed(a) || keyboard.pressed(b);
+    let axis = |neg: bool, pos: bool| (pos as i32 - neg as i32) as f32;
+    let keys = Vec2::new(
+        axis(
+            key(KeyCode::KeyA, KeyCode::ArrowLeft),
+            key(KeyCode::KeyD, KeyCode::ArrowRight),
+        ),
+        axis(
+            key(KeyCode::KeyS, KeyCode::ArrowDown),
+            key(KeyCode::KeyW, KeyCode::ArrowUp),
+        ),
+    );
+    if keys != Vec2::ZERO {
+        route.points.clear();
+        velocity.linear = keys.normalize() * WALKING_SPEED;
+        return;
+    }
+
+    let feet = transform.translation.truncate() + FEET;
+    while route
+        .points
+        .last()
+        .is_some_and(|p| p.distance(feet) <= ARRIVED)
+    {
+        route.points.pop();
+    }
+    let Some(&next) = route.points.last() else {
+        velocity.linear = Vec2::ZERO;
+        return;
+    };
+    let dt = time.delta_secs();
+    // slow down for the last step so the hero doesn't overshoot it
+    let speed = WALKING_SPEED.min(next.distance(feet) / dt.max(1e-3));
+    let wanted = (next - feet).normalize() * speed;
+    // walking into something: the body moved much less than asked last frame
+    let moving = velocity.linear.length();
+    if moving > 0.0 && moving < speed * 0.25 {
+        route.stuck += dt;
+    } else {
+        route.stuck = 0.0;
+    }
+    if route.stuck > STUCK_SECONDS {
+        route.points.clear();
+        velocity.linear = Vec2::ZERO;
+        return;
+    }
+    velocity.linear = wanted;
+}
+
+fn animate(
+    time: Res<Time>,
+    player: Single<(&Velocity, &Children), With<Player>>,
+    mut sprites: Query<(&mut StepTimer, &mut Sprite)>,
+) {
+    let (velocity, children) = player.into_inner();
+    let velocity = velocity.linear;
+    for &child in children {
+        let Ok((mut timer, mut sprite)) = sprites.get_mut(child) else {
+            continue;
+        };
+        let Some(atlas) = sprite.texture_atlas.as_mut() else {
+            continue;
+        };
+        timer.0.tick(time.delta());
+        let mut step = atlas.index % STEPS;
+        let mut base = atlas.index - step;
+        if timer.0.just_finished() {
+            step = if velocity.length() > 0.0 {
+                (step + 1) % STEPS
+            } else {
+                0
+            };
+        }
+        if velocity.x.abs() > velocity.y.abs() {
+            base = if velocity.x > 0.0 {
+                OFFSET_RIGHT
+            } else {
+                OFFSET_LEFT
+            };
+        } else if velocity.y != 0.0 {
+            base = if velocity.y > 0.0 {
+                OFFSET_UP
+            } else {
+                OFFSET_DOWN
+            };
+        }
+        atlas.index = base + step;
     }
 }
