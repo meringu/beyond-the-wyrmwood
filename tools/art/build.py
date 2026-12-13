@@ -124,6 +124,8 @@ TILESETS = {
     "wyrm_bog": (["pine", "moss", "ink", "shadow", "night", "bruise"], 0, {"upper": ("bog", 11)}),  # labels the other way round here
     "grass_hill": ({"leaf": "leaf", "ink": "stone", "force": {"wood": "ink", "sky": "ink"}}, 0.07, {"lower": ("hill", 13)}),
     "wyrm_rot": (["pine", "moss", "shadow", "bruise", "wyrm", "orchid"], 0, {"lower": ("rot", 12)}),
+    "surface_trail": (["bone", "ash", "stone", "slate", "orchid"], 0, {"lower": ("frost", 14), "upper": ("frost_trail", 15)}),
+    "surface_ice": (["bone", "ash", "stone", "orchid", "mist", "ice", "sky"], 0, {"upper": ("ice", 16)}),
 }
 
 def subset_snap(im, names):
@@ -230,12 +232,24 @@ def pebbles(tile, seed, n=5):
             out.putpixel((x + dx, y + 1), dark)
     return out
 
+def ice_marks(tile, i):
+    t = tile.copy()
+    if i % 3 == 1:    # a short glint
+        for d in range(3):
+            t.putpixel((4 + d, 9 - d), NAMED["bone"] + (255,))
+    elif i % 3 == 2:  # a hairline crack
+        for x, y in ((3, 5), (4, 6), (5, 6), (6, 7), (7, 7), (8, 8), (8, 9), (9, 10)):
+            t.putpixel((x + i % 2 * 3, y), NAMED["ice"] + (255,))
+    return t
+
 def save_variants(sheet, meta, corner, dst, seed):
     m = next(m for m in meta if set(m["corners"].values()) == {corner})
     tile = sheet.crop((m["x"], m["y"], m["x"] + 16, m["y"] + 16))
     if dst.endswith("hill_variants.png"):  # flat after snapping: give it a little texture
         tile = pebbles(tile, seed)
     vs = variants(tile, seed=seed)
+    if dst.endswith("/ice_variants.png"):  # flat after snapping: a glint or a crack on some tiles
+        vs = [ice_marks(v, i) for i, v in enumerate(vs)]
     strip = Image.new("RGBA", (16 * len(vs), 16))
     for i, v in enumerate(vs):
         strip.alpha_composite(v, (16 * i, 0))
@@ -505,7 +519,8 @@ def burnt():
 # The ship's walls are drawn here, not by PixelLab: its rims came out wobbly and rocky, and its dark set drew floor
 # and wall the same colour. name: (floor, floor seam, wall top, rim). "upper" corners are floor, "lower" wall top.
 SHIP = {"lab_wall": ("bone", "mist", "ash", "stone"), "ring_wall": ("shadow", "slate", "ink", "dusk"),
-        "under_wall": ("stone", "slate", "shadow", "oak"), "vat_wall": ("slate", "shadow", "ink", "vat")}
+        "under_wall": ("stone", "slate", "shadow", "oak"), "vat_wall": ("slate", "shadow", "ink", "vat"),
+        "arch_wall": ("shadow", "ink", "ink", "ice")}
 
 def ship():
     """Wang sets for the ship (lab_wall: the white corridor, ring_wall: the dark ring): flat floor panels with a
@@ -543,7 +558,8 @@ def ship():
     for name, (panel, seam, base, light) in {"lab_face": ("ash", "stone", "stone", "ice"),
                                              "ring_face": ("shadow", "ink", "ink", "glow"),
                                              "under_face": ("slate", "shadow", "shadow", "oak"),
-                                             "vat_face": ("shadow", "ink", "ink", "vat")}.items():
+                                             "vat_face": ("shadow", "ink", "ink", "vat"),
+                                             "arch_face": ("slate", "shadow", "ink", "ice")}.items():
         im = Image.new("RGBA", (16, 32), NAMED[panel] + (255,))
         for y in range(32):
             im.putpixel((15, y), NAMED[seam] + (255,))
@@ -559,6 +575,7 @@ def ship():
         save(im, f"objects/{name}.png")
     glow_pipe()
     vats()
+    shelves()
     bench = Image.open(os.path.join(OUT, "ring", "bench.png")).convert("RGBA")  # PixelLab's bench came out brown-green
     grey = Image.merge("RGBA", (*[bench.convert("L")] * 3, bench.getchannel("A")))
     save(subset_snap(grey, ["ink", "shadow", "slate", "stone", "ash"]), "ring/bench.png")
@@ -621,6 +638,34 @@ def vats():
                        if (p := fig.getpixel((x, y)))[3] and p[:3] not in dark).most_common(1)[0][0]
         save(tank(hair), f"vats/{name}.png")
 
+def shelves():
+    """The Archive's log shelves, straight on (PixelLab's came out cropped or isometric): a black frame, three
+    shelves of glowing cubes, one in eight cubes dark. log_shelf_empty has one cracked cube left."""
+    import random
+    for name, full in (("log_shelf", True), ("log_shelf_empty", False)):
+        rng = random.Random(3)
+        im = Image.new("RGBA", (32, 48))
+        d = lambda x, y, c: im.putpixel((x, y), NAMED[c] + (255,))
+        for y in range(48):
+            for x in range(32):
+                edge = x in (0, 31) or y in (0, 47)
+                d(x, y, "ink" if edge else "shadow" if x in (1, 2, 29, 30) or y in (1, 2) else "ink")
+        for top in (3, 17, 31):              # three bays, 14 px each: cubes stand on a slate board
+            for x in range(3, 29):
+                d(x, top + 12, "slate"); d(x, top + 13, "shadow")
+            for i, x in enumerate(range(4, 28, 6)):
+                lit = full and rng.random() > 0.12
+                if not full and not (top == 17 and i == 2):
+                    continue
+                for dy in range(4):
+                    for dx in range(4):
+                        c = ("mist" if dx + dy == 0 else "ice" if dx < 2 or dy < 2 else "sky") if lit else \
+                            ("stone" if dx + dy == 0 else "slate")
+                        d(x + dx, top + 8 + dy, c)
+                if not lit:                  # a crack across the dead cube
+                    d(x + 1, top + 9, "ink"); d(x + 2, top + 10, "ink")
+        save(im, f"archive/{name}.png")
+
 def run():
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
@@ -629,7 +674,7 @@ def run():
     pixellab_sprites()
     tilesets()
     save(recolour(Image.open(os.path.join(ART, "2022", "tiles", "tuft.png")), {"006b46": "moss"}), "tiles/tuft.png")
-    for name in ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring", "undercroft", "vats"):
+    for name in ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring", "undercroft", "vats", "archive", "surface"):
         area(name)
     fences()
     support()

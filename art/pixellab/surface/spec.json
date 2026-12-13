@@ -1,0 +1,93 @@
+{
+ "style": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with one shade step, 1px dark outline, a cold strange alien landscape in pale lavender, ice blue and violet, seen from the front and slightly above. No ground, no shadow.",
+ "foe_style": "Simple low-resolution pixel art enemy for a cosy 16-bit RPG, side view facing left, few pixels, flat colour areas with one shade step, 1px dark outline, eerie but a little silly. No ground, no shadow.",
+ "items": {
+  "alien_rock": [
+   32,
+   32,
+   "a low wide smooth pale lavender stone mound with a flat top and two violet bands, plain rock",
+   {
+    "seed": 3
+   }
+  ],
+  "alien_rock_tall": [
+   32,
+   48,
+   "a tall thin leaning pale lavender rock spire with rings of violet bands, smooth like a seashell",
+   {
+    "seed": 4
+   }
+  ],
+  "crystal_plant": [
+   32,
+   32,
+   "a cluster of tall pale ice-blue crystal stalks growing up like a plant, glowing tips",
+   {
+    "seed": 4
+   }
+  ],
+  "crystal_plant_small": [
+   16,
+   16,
+   "a small sprout of three pale ice-blue crystal stalks",
+   {
+    "seed": 4
+   }
+  ],
+  "frost_fern": [
+   32,
+   32,
+   "a plant: curly violet alien fern fronds with frosted white tips, just leaves growing up, no face, no eyes",
+   {
+    "seed": 7
+   }
+  ],
+  "hull_hatch": [
+   64,
+   48,
+   "the long front wall faces the viewer: a plain dark grey metal ship hull wall, a square open doorway hatch in the middle, a teal light above it, a little white frost along the top edge, nothing around it, the whole hull fits inside the picture",
+   {
+    "view": "side",
+    "seed": 11,
+    "erase": [
+     [
+      0,
+      42,
+      64,
+      48
+     ],
+     [
+      0,
+      41,
+      22,
+      42
+     ],
+     [
+      46,
+      41,
+      64,
+      42
+     ]
+    ]
+   }
+  ],
+  "frost_thing": [
+   32,
+   32,
+   "a small round furry white creature with six spindly legs and one big violet eye, frost on its fur",
+   {
+    "style": "foe_style",
+    "seed": 12
+   }
+  ],
+  "frost_thing_big": [
+   32,
+   32,
+   "a hunched pale ice-blue creature made of jagged ice plates, long thin arms, two glowing violet eyes",
+   {
+    "style": "foe_style",
+    "seed": 12
+   }
+  ]
+ }
+}

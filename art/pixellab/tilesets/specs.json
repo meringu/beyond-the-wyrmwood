@@ -51,5 +51,17 @@
   "upper_base_tile_id": "2d5e3def-9616-4852-ab30-936ccf6d59cf",
   "transition_description": "a low rocky ledge",
   "transition_size": 0.25
+ },
+ "surface_trail": {
+  "lower_description": "pale lavender-grey frozen alien soil, flat and smooth with a few tiny violet pebbles, simple two-tone shading",
+  "upper_description": "a faint trodden trail of darker grey-violet packed frost, flat, simple two-tone shading",
+  "transition_size": 0.0
+ },
+ "surface_ice": {
+  "lower_description": "pale lavender-grey frozen alien soil, flat and smooth with a few tiny violet pebbles, simple two-tone shading",
+  "upper_description": "a sheet of thick pale blue ice with a few white cracks and glints, flat, simple two-tone shading",
+  "transition_description": "a white frosted rim",
+  "transition_size": 0.25,
+  "lower_base_tile_id": "a75f033f-7651-4771-8fd9-89982946e342"
  }
 }

@@ -23,13 +23,14 @@ PAIRS = {  # tileset: (terrain at "upper" corners, terrain at "lower" corners)
     "wyrm_trail": ("wyrm_floor", "trail"), "wyrm_bog": ("bog", "wyrm_floor"), "wyrm_rot": ("wyrm_floor", "rot"),
     "lab_wall": ("lab_floor", "lab_top"), "ring_wall": ("ring_floor", "ring_top"),
     "under_wall": ("under_floor", "under_top"), "vat_wall": ("vat_floor", "vat_top"),
+    "arch_wall": ("arch_floor", "arch_top"), "surface_trail": ("frost_trail", "frost"), "surface_ice": ("ice", "frost"),
 }
-BLOCKED = {"water", "rock", "bog", "dark_water", "lab_top", "ring_top", "under_top", "vat_top"}  # nothing stands here but IN_WATER things
+BLOCKED = {"water", "rock", "bog", "dark_water", "lab_top", "ring_top", "under_top", "vat_top", "arch_top", "ice"}  # nothing stands here but IN_WATER things
 # Entrances in sprite pixels from the sprite's left and bottom edge (bottom = 0, up is positive).
 ENTRANCES = {"barn": [(40, 0)], "gate": [(16, 0), (16, 16)], "bridge": [(6, 17), (90, 17)],
              "jetty": [(16, 26)], "mill": [(37, 5)], "cottage_blue": [(32, 0)], "cottage_red": [(34, 0)], "inn": [(40, 0)],
              "mayors_hall": [(40, 0)], "smithy": [(32, 0)], "elders_lodge": [(32, 0)],
-             "mine_entrance": [(32, 0)], "iron_door": [(30, 0)]}
+             "mine_entrance": [(32, 0)], "iron_door": [(30, 0)], "hull_hatch": [(20, 0)]}
 WALKABLE = {"bridge", "jetty", "gate", "support", "wall_face", "glow_pipe"}            # may sit on paths and water
 IN_WATER = {"bridge", "jetty", "lily_pads", "rowboat", "eel", "wisp", "bat", "purge_drone", "smoke"}  # bats and wisps fly
 # Where a sprite meets the ground, if not along its whole bottom row: (x0, x1, rows up from the bottom, "land" or
@@ -68,7 +69,8 @@ class Scene:
         plain = {n: strip(n) for n in ("grass", "dirt", "water", "crops", "forest", "sand", "mine_floor", "rock",
                                        "wyrm_floor", "trail", "bog", "rot", "hill", "ash_grass", "ash_path", "dark_water",
                                        "lab_floor", "lab_top", "ring_floor", "ring_top",
-                                       "under_floor", "under_top", "vat_floor", "vat_top")}
+                                       "under_floor", "under_top", "vat_floor", "vat_top",
+                                       "arch_floor", "arch_top", "frost", "frost_trail", "ice")}
         im, problems = Image.new("RGBA", (COLS * 16, ROWS * 16)), []
         tv = {(x, y): self.terrain(x, y) for x in range(COLS + 1) for y in range(ROWS + 1)}
         for y in range(ROWS):
@@ -477,6 +479,53 @@ def vats_room():
     lights += [(x, 200) for x in range(32, 480, 96)]  # the conduits light the floor
     return darken(im, lights, radius=48), problems
 
+def archive():
+    """Archive of Iterations: rows of log shelves (one per earlier Hearthvale), light pillars, a reader."""
+    s = Scene("arch_top")
+    s.areas = [("arch_floor", lambda x, y: 3 <= y)]
+    wall_faces(s, "arch_face", 0, 480, 80)
+    rows = [(92, range(4, 460, 36), (4, 9), (2, 11)),       # against the wall
+            (176, [20, 56, 92, 128, 316, 352, 388, 424], (), (5,))]   # a free-standing row, gap in the middle
+    for b, xs, pillars, dead in rows:
+        for i, x in enumerate(xs):
+            if i in pillars:                     # light pillars break the wall row into aisles
+                s.put("light_pillar", "archive/light_pillar.png", x + 8, b - 4)
+                continue
+            n = "log_shelf_empty" if i in dead else "log_shelf"
+            s.put(n, f"archive/{n}.png", x, b)
+    s.put("log_reader", "archive/log_reader.png", 228, 196)
+    s.put("archive_terminal", "archive/archive_terminal.png", 40, 236)
+    s.put("cube_crate", "archive/cube_crate.png", 400, 232)
+    s.put("cube_crate", "archive/cube_crate.png", 160, 262)
+    s.put("archive_sentry", "archive/archive_sentry.png", 360, 252)
+    s.put("archive_sentry_big", "archive/archive_sentry_big.png", 420, 266)
+    people = [("hero", char("hero", "north"), 236, 236), ("pip", char("pip", "north"), 212, 242),
+              ("seven", uchar("seven", "north"), 262, 242), ("hilde", char("hilde", "north"), 286, 248)]
+    im, problems = s.render(people=people)
+    lights = [(x + 16, b - 30) for n, sp, x, b in s.objects if n == "log_shelf"]
+    lights += [(x + 8, b - 20) for n, sp, x, b in s.objects if n == "light_pillar"]
+    lights += [(244, 176), (56, 220), (416, 216), (176, 246)]   # the reader, the terminal's screen, the cube crates
+    return darken(im, lights, radius=44), problems
+
+def surface():
+    """The Surface: out of the hatch onto pale frozen ground, a trail east toward the Spire, an ice sheet."""
+    s = Scene("frost", path="frost_trail")
+    s.routes = [([(3, 8), (3, 10), (17, 10), (17, 6), (30, 6)], 1)]
+    s.areas = [("ice", lambda x, y: x >= 20 and y >= 11), ("ice", lambda x, y: 8 <= x <= 13 and 13 <= y)]
+    s.put("hull_hatch", "surface/hull_hatch.png", 28, 128)
+    for n, x, b in [("alien_rock_tall", 120, 90), ("alien_rock_tall", 400, 60), ("alien_rock", 200, 80),
+                    ("alien_rock", 64, 252), ("alien_rock", 330, 140), ("crystal_plant", 240, 130),
+                    ("crystal_plant", 20, 268), ("crystal_plant", 440, 140), ("frost_fern", 12, 236),
+                    ("frost_fern", 300, 70), ("frost_fern", 250, 250)]:
+        s.put(n, f"surface/{n}.png", x, b)
+    for x, b in ((90, 140), (236, 214), (360, 100), (230, 40), (40, 200), (470, 110)):
+        s.put("crystal_plant_small", "surface/crystal_plant_small.png", x, b)
+    s.put("frost_thing", "surface/frost_thing.png", 360, 170)
+    s.put("frost_thing_big", "surface/frost_thing_big.png", 276, 196)
+    people = [("hero", char("hero", "east"), 120, 170), ("pip", char("pip", "east"), 96, 172),
+              ("seven", uchar("seven", "east"), 72, 168), ("hilde", char("hilde", "east"), 144, 172)]
+    return s.render(people=people)
+
 def burning():
     """Hearthvale's street at night, on fire: area 1's layout in ember and ink."""
     s = Scene("ash_grass", path="ash_path")
@@ -529,7 +578,7 @@ def hearthvale():
 
 if __name__ == "__main__":
     bad = 0
-    for name in sys.argv[1:] or ("hearthvale", "fields", "woods", "river", "mine_outside", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring", "undercroft", "vats_room"):
+    for name in sys.argv[1:] or ("hearthvale", "fields", "woods", "river", "mine_outside", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring", "undercroft", "vats_room", "archive", "surface"):
         im, problems = globals()[name]()
         scale(im, 2).save(os.path.join(OUT, f"{name.replace('_', '-')}-mock.png"))
         for p in problems:

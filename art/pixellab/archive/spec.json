@@ -1,0 +1,84 @@
+{
+ "style": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with one shade step, 1px dark outline, dark grey and black metal with thin cold white-blue light strips, seen from the front and slightly above. No ground, no shadow.",
+ "foe_style": "Simple low-resolution pixel art enemy for a cosy 16-bit RPG, side view facing left, few pixels, flat colour areas with one shade step, 1px dark outline, eerie but a little silly. No ground, no shadow.",
+ "item_style": "Simple low-resolution 16x16 pixel art inventory icon, few pixels, flat colours with one shade step, 1px dark outline, centred, no background.",
+ "items": {
+  "archive_terminal": [
+   32,
+   32,
+   "a dark grey computer terminal on a stand with a pale blue screen showing lines of text",
+   {
+    "seed": 4
+   }
+  ],
+  "log_reader": [
+   32,
+   32,
+   "a small black pedestal with a single glowing pale blue glass cube floating above it",
+   {
+    "seed": 4
+   }
+  ],
+  "cube_crate": [
+   32,
+   32,
+   "a small low open black metal box full of dim pale blue glass data cubes, narrow, fits inside the picture",
+   {
+    "seed": 7
+   }
+  ],
+  "light_pillar": [
+   16,
+   32,
+   "a slim black metal pillar with a thin glowing white-blue strip running up its front",
+   {
+    "seed": 7
+   }
+  ],
+  "archive_sentry": [
+   32,
+   32,
+   "a floating black metal eye drone shaped like a lantern, one big pale blue lens, two short antennae",
+   {
+    "style": "foe_style",
+    "seed": 12
+   }
+  ],
+  "archive_sentry_big": [
+   32,
+   32,
+   "a heavy black metal guard robot on two short legs, a pale blue visor slit and a shield arm",
+   {
+    "style": "foe_style",
+    "seed": 12
+   }
+  ],
+  "vess_unmasked": [
+   48,
+   48,
+   "a boss: a tall thin alien with bright sky-blue skin, red eyes and a bald blue head, wearing a torn human town guard captain's red coat and a broken human face mask hanging from one hand, holding a long white rod with a teal glowing tip",
+   {
+    "style": "foe_style",
+    "seed": 14
+   }
+  ],
+  "iteration_log": [
+   16,
+   16,
+   "a small glowing pale blue glass cube with a tiny number on it",
+   {
+    "style": "item_style",
+    "seed": 4
+   }
+  ],
+  "oddity_marker": [
+   16,
+   16,
+   "a small floating teal glitch diamond with a white sparkle",
+   {
+    "style": "item_style",
+    "seed": 4
+   }
+  ]
+ }
+}

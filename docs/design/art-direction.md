@@ -366,3 +366,33 @@ the ship's: `under_wall` (concrete floor, dark top, rusty rim) and `vat_wall` (d
 
 Not yet: the other three Discards, and the Undercroft's teepees are smaller than Hearthvale's (one tile
 narrower); say if they should match.
+
+## 14. Archive of Iterations and the Surface (batch 7)
+
+About $0.25 of credit (27 sprites with retries, Vess, two tilesets) plus $0.03 for a test walk cycle.
+
+![Archive of Iterations, ×2](../images/archive-mock.png)
+
+- **Shelves of logs**, one per earlier Hearthvale: a row along the wall split into aisles by light pillars,
+  and a free-standing row with a gap to the log reader in the middle. A few shelves have gone dark. The
+  shelves are drawn in code (`shelves()` in `tools/art/build.py`): PixelLab's came out cropped or
+  isometric. Walls are a fifth set in `SHIP` (`arch_wall`: dark floor, ink top, ice-blue rim and strip).
+- **New:** the log reader, a terminal, crates of cubes, the iteration log and oddity marker icons (16×16),
+  two archive sentries, Captain Vess in his guard uniform (8 directions) and Vess unmasked as the boss.
+
+![The Surface, ×2](../images/surface-mock.png)
+
+- **Out through a hatch** in the half-buried hull onto pale frozen ground. Two new tilesets: frost and a
+  trodden trail, and frost and an ice sheet (blocked, like water). The ice gets glints and hairline cracks
+  in code so it doesn't read as a flat fill.
+- **Props:** lavender boulders, banded rock spires, ice-crystal plants (two sizes), violet frost ferns, and
+  two frost things (a six-legged fluffball and an ice-plate brute).
+
+![Archive and Surface tiles, props and enemies at ×3](../images/archive-surface-props.png)
+
+Not yet: the Surface's sky (it shows in cut-ins and the title, not on the map), and Vess's south walk.
+
+### Animation test
+
+PixelLab's template walk on Vess: 6 frames per direction, about $0.03 for four directions, clean enough to use
+as is (`art/pixellab/archive/animations_vess_walk.png`, rows east, north, west).
