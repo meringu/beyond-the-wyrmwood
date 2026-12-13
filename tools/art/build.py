@@ -9,6 +9,7 @@ Run: python3 tools/art/build.py
 """
 import base64, io, json, os, shutil
 from PIL import Image
+from ground import plain_first
 from palette import NAMED, RAMPS
 from recolour import recolour, ramp_snap
 from sheets import ROOT
@@ -51,6 +52,8 @@ def strip_ground(im, cut=34, extend=2):
     return out
 
 def save(im, dst):
+    if dst.endswith("_variants.png"):
+        im = plain_first(im)
     path = os.path.join(OUT, dst)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     im.save(path)

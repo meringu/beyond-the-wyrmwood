@@ -11,6 +11,7 @@ so a path never stops in the grass or runs into the side of a building.
 """
 import os, random, sys
 from PIL import Image
+from ground import pick
 from scale_sheet import T, wang, VW, VH
 from sheets import OUT, scale
 from palette import NAMED
@@ -78,7 +79,7 @@ class Scene:
                 cs = [tv[(x, y)], tv[(x + 1, y)], tv[(x, y + 1)], tv[(x + 1, y + 1)]]
                 kinds = set(cs)
                 if len(kinds) == 1:
-                    tile = random.Random(x * 7919 + y * 104729).choice(plain[cs[0]])
+                    tile = pick(plain[cs[0]], x, y)
                 else:
                     match = [(tiles, up) for tiles, up, low in sets.values() if kinds == {up, low}]
                     if not match:

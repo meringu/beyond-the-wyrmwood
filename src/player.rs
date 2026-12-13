@@ -37,7 +37,7 @@ pub struct PlayerPlugin;
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, setup.after(MapBuilt))
-            .add_systems(Update, (pointer, walk, animate).chain());
+            .add_systems(Update, (pointer, walk, animate, show_target).chain());
     }
 }
 
@@ -48,6 +48,8 @@ pub struct Player;
 #[derive(Component, Default)]
 pub struct Route {
     points: Vec<Vec2>,
+    /// Where the walk ends, marked on the ground.
+    target: Option<Vec2>,
     stuck: f32,
 }
 
@@ -175,6 +177,7 @@ fn pointer(
     let (transform, mut route) = player.into_inner();
     let feet = transform.translation.truncate() + FEET;
     route.points = nav.route(feet, target, FEET_RADIUS);
+    route.target = route.points.last().copied();
     route.points.reverse();
     route.stuck = 0.0;
 }
@@ -272,5 +275,14 @@ fn animate(
             };
         }
         atlas.index = base + step;
+    }
+}
+
+/// A small ring where the walk will end, so a tap shows where it landed.
+fn show_target(mut gizmos: Gizmos, route: Single<&Route, With<Player>>) {
+    if let (Some(target), false) = (route.target, route.points.is_empty()) {
+        gizmos
+            .circle_2d(target, 3.0, Color::srgb_u8(0xf2, 0xed, 0xe4))
+            .resolution(8);
     }
 }

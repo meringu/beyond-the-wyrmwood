@@ -21,11 +21,13 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
 
 ## Phone base (chapter 1, done 2026-12-13)
 
-- **Screen** (`src/screen.rs`): a virtual screen 270 px tall and 480–600 wide, scaled by a whole number of real
-  pixels (×4 on a phone held sideways), ink border. Physics follows real time, so slow phones walk at full speed.
+- **Screen** (`src/screen.rs`): at least 480×270 virtual pixels, scaled by the largest whole number of real
+  pixels that fits, with more of the world shown to fill the screen. Physics follows real time, so slow phones walk at full speed.
 - **Walking** (`src/nav.rs`, `src/player.rs`): tap or hold anywhere to walk there. The hero follows the shortest
   path over a 16 px grid that the map fills from its objects' footprints, cutting corners where the line is clear.
-  Tapping a building walks to the nearest free spot. Arrow keys and WASD still work.
+  Tapping a building walks to the nearest free spot; a small ring marks where the walk ends. Arrow keys and WASD
+  still work.
+- **Ground** (`src/map/tiles.rs`): 16 px plain grass with the odd detailed tile, by the mocks' rule.
 - **Saving** (`src/save.rs`): three slots in the browser's local storage (a `saves/` folder on desktop builds);
   slot 0 until the title screen adds a slot picker. Autosaves every 5 s while walking until areas and fights
   give it proper moments.

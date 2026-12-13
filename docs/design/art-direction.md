@@ -74,10 +74,11 @@ Open points:
 
 ## 3. Size rules
 
-The game draws to a **virtual screen 270 px tall**, and 480 to 600 px wide depending on the screen's
-shape. It is scaled up by a whole number only (×2, ×3, ×4), with any leftover border in `ink`. A typical
-phone held sideways (1080 px tall) shows it at ×4. Pixels are never scaled by fractions, rotated or mixed
-with pixels of another size. The game does this in `src/screen.rs`.
+The game draws at least **480×270 virtual pixels**, scaled up by the largest whole number that fits (×2, ×3,
+×4), and shows more of the world to fill the rest of the screen: a Pixel 7 held sideways shows 755×315 at ×3, a
+20:9 phone 600×270 at ×4. The only border is the leftover of less than one scale step, in `ink`. Pixels are
+never scaled by fractions, rotated or mixed with pixels of another size. The game does this in
+`src/screen.rs`. (Until 2026-12-13 the width stopped at 600, which left wide ink bars on phones.)
 
 ![A mock screen at 480×270 on the 16 px grid, shown at ×2](../images/screen-mock.png)
 
@@ -177,8 +178,10 @@ Checks, run on every batch:
 - The build trims every sprite to its drawing and stands it on a canvas whose sides are multiples of 16.
 - The mock screens refuse objects standing in water, blocking a path or with overlapping bases, paths that
   stop with nowhere to go, and terrains that meet without a transition (`tools/art/scenes.py`; see §7).
-- Plain grass, dirt and water cells use 6 variants each (details scattered, some sparse), so the ground
-  doesn't repeat.
+- Plain ground is mostly plain (Henry: "the vast majority should be plain green, and only the odd tuft").
+  Every `*_variants.png` strip is saved plainest first, and a cell uses tile 0 for 85% of cells and one of the
+  detailed tiles otherwise, by the same hash in the mocks (`tools/art/ground.py`) and the game
+  (`src/map/tiles.rs`, whose test checks the share).
 
 Perspective: pixen draws small houses from a corner whatever the prompt says. Wide canvases (64×48) with a
 "long front wall faces the viewer" prompt give straight-on cottages; bigger buildings use the side view.

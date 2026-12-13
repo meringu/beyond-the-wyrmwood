@@ -1,5 +1,6 @@
-//! The virtual screen: the game draws to a screen 270 px tall and 480 to 600 px wide, scaled up by a whole
-//! number to fill the window, with any leftover border in ink (docs/design/art-direction.md §3).
+//! The virtual screen: the game draws at least 480 × 270 virtual pixels, scaled up by the largest whole number
+//! that fits, and fills the rest of the window with more of the world. The only border is the leftover of less
+//! than one scale step, in ink (docs/design/art-direction.md §3).
 
 use crate::map;
 use crate::player::Player;
@@ -9,9 +10,8 @@ use bevy::{
     transform::TransformSystems,
 };
 
-pub const VIRTUAL_HEIGHT: u32 = 270;
+pub const MIN_HEIGHT: u32 = 270;
 pub const MIN_WIDTH: u32 = 480;
-pub const MAX_WIDTH: u32 = 600;
 /// The palette's darkest colour, used for the border around the virtual screen.
 pub const INK: Color = Color::srgb_u8(0x14, 0x10, 0x1a);
 
@@ -26,11 +26,11 @@ pub struct Fit {
 /// Fit the virtual screen into a window of `width` × `height` physical pixels.
 pub fn fit(width: u32, height: u32) -> Fit {
     // the largest whole scale that still shows the narrowest screen
-    let scale = (width / MIN_WIDTH).min(height / VIRTUAL_HEIGHT).max(1);
+    let scale = (width / MIN_WIDTH).min(height / MIN_HEIGHT).max(1);
     Fit {
         scale,
-        width: (width / scale).min(MAX_WIDTH),
-        height: (height / scale).min(VIRTUAL_HEIGHT),
+        width: width / scale,
+        height: height / scale,
     }
 }
 
@@ -152,7 +152,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn phone_held_sideways_is_times_four() {
+    fn phones_held_sideways() {
         // 20:9 phone
         assert_eq!(
             fit(2400, 1080),
@@ -162,13 +162,22 @@ mod tests {
                 height: 270
             }
         );
-        // 16:9 phone
+        // Pixel 7: 863 x 360 CSS pixels at 2.625
         assert_eq!(
-            fit(1920, 1080),
+            fit(2265, 945),
+            Fit {
+                scale: 3,
+                width: 755,
+                height: 315
+            }
+        );
+        // iPhone 15: 852 x 393 at 3
+        assert_eq!(
+            fit(2556, 1179),
             Fit {
                 scale: 4,
-                width: 480,
-                height: 270
+                width: 639,
+                height: 294
             }
         );
     }
@@ -180,37 +189,21 @@ mod tests {
             Fit {
                 scale: 5,
                 width: 512,
-                height: 270
+                height: 288
             }
         );
         assert_eq!(
             fit(1366, 768),
             Fit {
                 scale: 2,
-                width: 600,
-                height: 270
-            }
-        );
-        assert_eq!(
-            fit(1024, 768),
-            Fit {
-                scale: 2,
-                width: 512,
-                height: 270
+                width: 683,
+                height: 384
             }
         );
     }
 
     #[test]
-    fn narrow_screens_are_never_scaled_below_one() {
-        assert_eq!(
-            fit(1080, 2400),
-            Fit {
-                scale: 2,
-                width: 540,
-                height: 270
-            }
-        );
+    fn tiny_windows_are_never_scaled_below_one() {
         assert_eq!(
             fit(320, 200),
             Fit {
@@ -222,15 +215,16 @@ mod tests {
     }
 
     #[test]
-    fn the_screen_always_fits_the_window() {
-        for w in (200..4000).step_by(37) {
-            for h in (150..2500).step_by(41) {
+    fn the_screen_fills_the_window_to_within_one_step() {
+        for w in (480..4000).step_by(37) {
+            for h in (270..2500).step_by(41) {
                 let f = fit(w, h);
+                let (dw, dh) = (w - f.width * f.scale, h - f.height * f.scale);
+                assert!(dw < f.scale && dh < f.scale, "{w}x{h}: {f:?}");
                 assert!(
-                    f.width * f.scale <= w && f.height * f.scale <= h,
+                    f.width >= MIN_WIDTH && f.height >= MIN_HEIGHT,
                     "{w}x{h}: {f:?}"
                 );
-                assert!(f.width <= MAX_WIDTH && f.height <= VIRTUAL_HEIGHT);
             }
         }
     }

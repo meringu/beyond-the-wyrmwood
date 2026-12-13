@@ -1,6 +1,8 @@
 """Size rules: a mock game screen at the virtual resolution, plus the size classes."""
 import json, os
-from PIL import Image, ImageDraw
+from PIL import Image
+from PIL import ImageDraw
+from ground import pick as plain_pick
 from palette import NAMED as P
 from sheets import ROOT, OUT, BG, scale
 
@@ -19,7 +21,7 @@ def ground(cols, rows, path, water):
     gp, wg = wang("grass_path"), wang("water_grass")
     strip = lambda n: [T(f"tiles/{n}_variants.png").crop((i * 16, 0, i * 16 + 16, 16)) for i in range(6)]
     var = {"grass": strip("grass"), "dirt": strip("dirt"), "water": strip("water")}
-    pick = lambda kind, x, y: random.Random(x * 7919 + y * 104729).choice(var[kind])
+    pick = lambda kind, x, y: plain_pick(var[kind], x, y)
     im = Image.new("RGBA", (cols * 16, rows * 16))
     for y in range(rows):
         for x in range(cols):
