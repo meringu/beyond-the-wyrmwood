@@ -16,7 +16,7 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
 | Brief | [`design/brief.md`](design/brief.md), approved 2026-12-12 |
 | Art direction | [`design/art-direction.md`](design/art-direction.md): palette, rules, a mock per area (§6–14) |
 | Art | Areas 1–14 drawn; to do: the Spire, walk cycles, combat frames, items, portraits, interface. Drawn as chapters need them |
-| Chapter 1: Hearthvale | In progress. Done: phone base, the town map (below). Next: doors into buildings, talking (needs a pixel font), a first quest, a first fight with the training dummy |
+| Chapter 1: Hearthvale | Done 2026-12-13: [`design/chapter-1.md`](design/chapter-1.md). The town laid out again with room to walk, six rooms and a cellar behind its doors, talking, the prologue, Rat in the Cellar, fights, a shop, Pip joins |
 | Chapters 2–15 | One area each, in order |
 
 ## Phone base (chapter 1, done 2026-12-13)
@@ -34,22 +34,11 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
   last copy of every file). Held upright on a phone, the page asks to be turned sideways.
 - **Checks:** `cargo test` (screen fit at common sizes, pathfinding, save round trip) now runs in CI.
 
-## Town map (chapter 1, done 2026-12-13)
+## Chapter 1 (done 2026-12-13)
 
-![Hearthvale as the game draws it](images/hearthvale-map.png)
-
-- **One layout for mock and game:** `hearthvale()` in `tools/art/scenes.py` builds the mock screen, and with an
-  offset and a bigger size the game's town (48×30 tiles): the mock's street in the middle of a clearing, a round
-  pond, and woods that thicken towards the edge. The street runs off the map west and east, the mine road north.
-- **Export:** `python3 tools/art/maps.py` runs the mock's checks (paths, water, overlapping bases) and fails on any
-  problem, then writes `assets/maps/hearthvale/ground.png` (the ground as one image),
-  `assets/maps/hearthvale.json` (objects with the ground they block, door spots, people, blocked water cells,
-  the hero's start) and `docs/images/hearthvale-map.png`.
-- **Game** (`src/map.rs`, `src/map/`): reads the JSON built into the game. A building blocks its lower half, a
-  tree its trunk, a prop its base; water blocks whole cells. Townsfolk stand where the mock has them. Saves from
-  the old random map that land off the new one start again at the hero's spot on the street.
-- **Checks:** `cargo test` checks the file matches the map size, every sprite it names exists, and the hero
-  starts on open ground.
+See [`design/chapter-1.md`](design/chapter-1.md): the walk through, the town's layout rules, rooms, fights and the
+checks that keep them right. The first town map (one layout shared with the mock screen) was replaced: it was too
+crowded to walk along the street.
 
 ## Sources
 

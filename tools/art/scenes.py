@@ -54,6 +54,7 @@ class Scene:
     def __init__(self, base, path="dirt", cols=COLS, rows=ROWS, w=VW, h=VH):
         self.cols, self.rows, self.w, self.h = cols, rows, w, h
         self.base, self.path, self.areas, self.routes, self.objects, self.fence = base, path, [], [], [], set()
+        self.gates = set()  # fence cells left open, joined to the fence on either side
         self.rails = set()  # tile cells; a rail joins its neighbours and the map edge, a dead end gets a buffer
 
     def terrain(self, x, y):
@@ -116,7 +117,8 @@ class Scene:
                 else:
                     cx, cy = (ex + (w - 1) / 2) * 16, ey * 16
                 at_edge = ex <= 0 or ey <= 0 or ex >= self.cols or ey >= self.rows - 1
-                on_route = end in others
+                on_route = end in others or any(a[0] <= ex <= a[2] and a[1] <= ey <= a[3]
+                                                for a in getattr(self, "plazas", []))
                 at_door = any(abs(cx - dx) <= 12 and abs(cy - dy) <= 12 for dx, dy, _ in ents)
                 if not (at_edge or on_route or at_door):
                     problems.append(f"path ends at vertex {end} with nowhere to go (no edge, door or other path)")
@@ -134,7 +136,10 @@ class Scene:
                         problems.append(f"{n} stands in {t} at ({px}, {gy})")
                         break
                     near_door = any(abs(px - dx) <= 20 and abs(gy - dy) <= 4 for dx, dy, dn in ents if dn == n)
-                    if t == self.path and n not in WALKABLE | IN_WATER and not near_door and s.height > 24:
+                    in_plaza = any(a[0] * 16 <= px <= a[2] * 16 and a[1] * 16 <= gy <= a[3] * 16
+                                   for a in getattr(self, "plazas", []))
+                    if t == self.path and n not in WALKABLE | IN_WATER and not near_door and s.height > 24 \
+                            and not in_plaza:
                         problems.append(f"{n} blocks the path at ({px}, {gy})")
                         break
         boxes = [(n, x, b - min(s.height, 12), x + s.width, b) for n, s, x, b in self.objects
@@ -170,7 +175,7 @@ class Scene:
     def fences(self, im, gates=()):
         """Fence cells (tile coords) drawn from the auto-join sheet; gate cells join but aren't drawn."""
         sheet = T("fields/fence.png")
-        joins = self.fence | set(gates)
+        joins = self.fence | set(gates) | self.gates
         for cx, cy in sorted(self.fence, key=lambda c: c[1]):
             i = sum(b for b, (dx, dy) in zip((1, 2, 4, 8), ((0, -1), (1, 0), (0, 1), (-1, 0)))
                     if (cx + dx, cy + dy) in joins)

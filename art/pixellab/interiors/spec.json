@@ -1,0 +1,447 @@
+{
+ "style": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with one shade step, 1px dark outline, warm cosy fantasy village interior furniture, seen from the front and slightly above. Plain transparent background: no floor, no wall, no shadow.",
+ "wall": "Simple low-resolution pixel art: few pixels, clean flat colours with one shade step, 1px dark outline, seen straight from the front, flat against a wall. Plain transparent background, no wall around it.",
+ "items": {
+  "bed_a": [
+   32,
+   32,
+   "a single wooden bed with a red patchwork quilt and a white pillow, headboard at the top",
+   {
+    "seed": 5
+   }
+  ],
+  "bed_b": [
+   32,
+   32,
+   "a single wooden bed with a red patchwork quilt and a white pillow, headboard at the top",
+   {
+    "seed": 11
+   }
+  ],
+  "table_a": [
+   32,
+   32,
+   "a small square wooden kitchen table",
+   {
+    "seed": 5
+   }
+  ],
+  "table_b": [
+   32,
+   32,
+   "a small square wooden kitchen table",
+   {
+    "seed": 11
+   }
+  ],
+  "fireplace_a": [
+   48,
+   48,
+   "a stone fireplace with a small crackling fire and a wooden mantel",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 5,
+    "teal": "stone"
+   }
+  ],
+  "fireplace_b": [
+   48,
+   48,
+   "a stone fireplace with a small crackling fire and a wooden mantel",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 11
+   }
+  ],
+  "dresser_a": [
+   32,
+   32,
+   "a tall wooden kitchen dresser with blue plates on its shelves",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 5
+   }
+  ],
+  "dresser_b": [
+   32,
+   32,
+   "a tall wooden kitchen dresser with blue plates on its shelves",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 11
+   }
+  ],
+  "bar_a": [
+   64,
+   32,
+   "a long wooden tavern bar counter with three tankards on top",
+   {
+    "seed": 5
+   }
+  ],
+  "bar_b": [
+   64,
+   32,
+   "a long wooden tavern bar counter with three tankards on top",
+   {
+    "seed": 11
+   }
+  ],
+  "kegs_a": [
+   32,
+   32,
+   "two wooden ale barrels lying on a rack, with taps",
+   {
+    "seed": 5
+   }
+  ],
+  "kegs_b": [
+   32,
+   32,
+   "two wooden ale barrels lying on a rack, with taps",
+   {
+    "seed": 11
+   }
+  ],
+  "inn_table_a": [
+   32,
+   32,
+   "a round wooden tavern table with two tankards on it",
+   {
+    "seed": 5
+   }
+  ],
+  "inn_table_b": [
+   32,
+   32,
+   "a round wooden tavern table with two tankards on it",
+   {
+    "seed": 11
+   }
+  ],
+  "anvil_a": [
+   32,
+   32,
+   "a black iron anvil on a tree stump",
+   {
+    "seed": 5
+   }
+  ],
+  "anvil_b": [
+   32,
+   32,
+   "a black iron anvil on a tree stump",
+   {
+    "seed": 11
+   }
+  ],
+  "forge_a": [
+   48,
+   48,
+   "a stone blacksmith forge with glowing orange coals and a chimney hood",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 5
+   }
+  ],
+  "forge_b": [
+   48,
+   48,
+   "a stone blacksmith forge with glowing orange coals and a chimney hood",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 11
+   }
+  ],
+  "weapon_rack_a": [
+   32,
+   32,
+   "a wooden wall rack holding two swords and a spear",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 5
+   }
+  ],
+  "weapon_rack_b": [
+   32,
+   32,
+   "a wooden wall rack holding two swords and a spear",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 11
+   }
+  ],
+  "desk_a": [
+   48,
+   32,
+   "a mayor's wooden writing desk with papers, an inkpot and an open book",
+   {
+    "seed": 5
+   }
+  ],
+  "desk_b": [
+   48,
+   32,
+   "a mayor's wooden writing desk with papers, an inkpot and an open book",
+   {
+    "seed": 11
+   }
+  ],
+  "bookshelf_a": [
+   32,
+   32,
+   "a tall wooden bookshelf full of colourful books",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 5
+   }
+  ],
+  "bookshelf_b": [
+   32,
+   32,
+   "a tall wooden bookshelf full of colourful books",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 11
+   }
+  ],
+  "rug_a": [
+   48,
+   32,
+   "a flat oval woven rug in red and gold, lying on the floor, seen from above",
+   {
+    "view": "high top-down",
+    "seed": 5
+   }
+  ],
+  "rug_b": [
+   48,
+   32,
+   "a flat oval woven rug in red and gold, lying on the floor, seen from above",
+   {
+    "view": "high top-down",
+    "seed": 11
+   }
+  ],
+  "banner_a": [
+   32,
+   32,
+   "a hanging purple banner with a gold crest",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 5
+   }
+  ],
+  "banner_b": [
+   32,
+   32,
+   "a hanging purple banner with a gold crest",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 11
+   }
+  ],
+  "cauldron_a": [
+   32,
+   32,
+   "a black iron cooking pot on three legs over a small fire",
+   {
+    "seed": 5
+   }
+  ],
+  "cauldron_b": [
+   32,
+   32,
+   "a black iron cooking pot on three legs over a small fire",
+   {
+    "seed": 11
+   }
+  ],
+  "herb_rack_a": [
+   32,
+   32,
+   "a wooden frame with bundles of green drying herbs hanging from it",
+   {
+    "seed": 5
+   }
+  ],
+  "herb_rack_b": [
+   32,
+   32,
+   "a wooden frame with bundles of green drying herbs hanging from it",
+   {
+    "seed": 11
+   }
+  ],
+  "furs_a": [
+   32,
+   32,
+   "a flat sleeping mat of brown furs on the floor, seen from above",
+   {
+    "view": "high top-down",
+    "seed": 5
+   }
+  ],
+  "furs_b": [
+   32,
+   32,
+   "a flat sleeping mat of brown furs on the floor, seen from above",
+   {
+    "view": "high top-down",
+    "seed": 11
+   }
+  ],
+  "chest_a": [
+   32,
+   32,
+   "a small wooden treasure chest with iron bands, closed",
+   {
+    "seed": 5
+   }
+  ],
+  "chest_b": [
+   32,
+   32,
+   "a small wooden treasure chest with iron bands, closed",
+   {
+    "seed": 11
+   }
+  ],
+  "window_a": [
+   32,
+   32,
+   "a small square wooden window with four panes showing blue daylight",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 5
+   }
+  ],
+  "window_b": [
+   32,
+   32,
+   "a small square wooden window with four panes showing blue daylight",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 11
+   }
+  ],
+  "sacks_a": [
+   32,
+   32,
+   "three lumpy grain sacks leaning together",
+   {
+    "seed": 5
+   }
+  ],
+  "sacks_b": [
+   32,
+   32,
+   "three lumpy grain sacks leaning together",
+   {
+    "seed": 11
+   }
+  ],
+  "stairs_a": [
+   32,
+   32,
+   "a wooden ladder leading up through a square hole, seen from above",
+   {
+    "view": "high top-down",
+    "seed": 5
+   }
+  ],
+  "stairs_b": [
+   32,
+   32,
+   "a wooden ladder leading up through a square hole, seen from above",
+   {
+    "view": "high top-down",
+    "seed": 11
+   }
+  ],
+  "trapdoor_a": [
+   32,
+   32,
+   "a closed square wooden trapdoor set in the floor with an iron ring handle, seen from above",
+   {
+    "view": "high top-down",
+    "seed": 5
+   }
+  ],
+  "trapdoor_b": [
+   32,
+   32,
+   "a closed square wooden trapdoor set in the floor with an iron ring handle, seen from above",
+   {
+    "view": "high top-down",
+    "seed": 11
+   }
+  ],
+  "rat_hole_a": [
+   32,
+   32,
+   "a small dark mouse hole at the bottom of a stone wall",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 5,
+    "drop": [
+     "pine",
+     "moss",
+     "leaf",
+     "grass",
+     "spring"
+    ]
+   }
+  ],
+  "rat_hole_b": [
+   32,
+   32,
+   "a small dark mouse hole at the bottom of a stone wall",
+   {
+    "view": "side",
+    "style": "wall",
+    "seed": 11
+   }
+  ]
+ },
+ "pick": {
+  "bed": "bed_a",
+  "table": "table_a",
+  "fireplace": "fireplace_a",
+  "dresser": "dresser_a",
+  "bar": "bar_a",
+  "kegs": "kegs_b",
+  "inn_table": "inn_table_a",
+  "anvil": "anvil_a",
+  "forge": "forge_b",
+  "weapon_rack": "weapon_rack_a",
+  "desk": "desk_b",
+  "bookshelf": "bookshelf_a",
+  "rug": "rug_b",
+  "banner": "banner_a",
+  "cauldron": "cauldron_b",
+  "herb_rack": "herb_rack_a",
+  "furs": "furs_a",
+  "chest": "chest_a",
+  "window": "window_a",
+  "sacks": "sacks_a",
+  "stairs": "stairs_a",
+  "trapdoor": "trapdoor_a",
+  "rat_hole": "rat_hole_a"
+ }
+}

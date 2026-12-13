@@ -1,0 +1,419 @@
+"""The game's levels: Hearthvale's town and the rooms behind its doors, with the layout checks they must pass.
+
+maps.py exports them for the game. The mock screens in scenes.py are art references; these are the playable maps.
+
+Layout rules (Henry, 2026-12-13: "everything is jammed in one spot, you can't walk along the path"), checked by
+layout_problems() for every level:
+- people stand off the roads, at least a tile clear of any path, so a road is never blocked;
+- every road tile is walkable, so walking along a road follows it;
+- things that block walking keep a gap a hero fits through (one free cell), buildings three cells apart;
+- every door, person and thing to look at can be reached from where the hero starts.
+"""
+import math, random
+from PIL import Image, ImageDraw
+import scenes
+from scenes import Scene, char, route_vertices, BLOCKED, ENTRANCES
+from scale_sheet import T
+from palette import NAMED as P
+
+TREES = {"oak_tree", "pine_tree", "bush"}
+CELL = 16
+# where a door leads: building -> room
+DOORS = {"cottage_blue": "home", "inn": "inn", "mayors_hall": "hall", "cottage_red": "pips_house",
+         "smithy": "smithy", "elders_lodge": "lodge"}
+
+
+def foot(n, s, x, b):
+    """The ground an object blocks, in level pixels (y down): a building's lower half, a tree's trunk, a prop's base."""
+    x0, x1, _, _ = Scene.bases(n, s)[0]
+    if n in {"oak_tree", "pine_tree"}:
+        mid = (x0 + x1) // 2
+        x0, x1, depth = mid - 5, mid + 5, 6
+    elif n in FLAT:
+        return None
+    else:
+        depth = FOOT_DEPTH.get(n, 8 if s.height <= 32 else s.height // 2)
+        # as wide as the drawing is over those rows (a bed's legs are narrower than the bed)
+        box = s.crop((0, s.height - depth, s.width, s.height)).getchannel("A").getbbox()
+        if box:
+            x0, x1 = box[0], box[2] - 1
+    return x + x0, b - depth, x + x1 + 1, b
+
+
+FLAT = {"gate", "jetty", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole"}
+scenes.WALKABLE |= FLAT  # flat things lie on the floor: walked over, drawn into the ground
+FOOT_DEPTH = {"bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
+              "weapon_rack": 6, "kegs": 12, "table": 14, "inn_table": 14}
+
+
+class Level:
+    """A playable map: a Scene for the ground and objects, plus people, exits and things to look at."""
+
+    def __init__(self, scene, people, spawn, exits=(), things=()):
+        self.scene, self.people, self.spawn = scene, people, spawn
+        self.exits = list(exits)    # (x, y, to, door name) spots that lead to another map
+        self.things = list(things)  # (name, x, y) spots to tap and look at
+
+    def blocked_grid(self, feet=True):
+        """The game's walking grid, worked out the way src/map does: True where nothing may walk. Without `feet`,
+        only the ground's own blocks (water, walls): the game adds objects and people itself."""
+        s = self.scene
+        cols, rows = s.w // CELL, s.h // CELL
+        grid = [[False] * cols for _ in range(rows)]
+
+        def block(x0, y0, x1, y1):
+            for cy in range(max(0, int(y0 // CELL)), min(rows, int(math.ceil(y1 / CELL)))):
+                for cx in range(max(0, int(x0 // CELL)), min(cols, int(math.ceil(x1 / CELL)))):
+                    grid[cy][cx] = True
+        for n, spr, x, b in s.objects if feet else []:
+            f = foot(n, spr, x, b)
+            if f:
+                block(*f)
+        for _, _, x, y in self.people if feet else []:
+            block(x - 5, y - 9, x + 5, y + 1)
+        for cy in range(rows):
+            for cx in range(cols):
+                wet = sum(s.terrain(cx + i, cy + j) in BLOCKED for i in (0, 1) for j in (0, 1))
+                if wet >= 2:
+                    grid[cy][cx] = True
+        for x0, y0, x1, y1 in getattr(s, "walls", []):
+            block(x0, y0, x1, y1)
+        return grid
+
+
+def reachable(grid, start):
+    rows, cols = len(grid), len(grid[0])
+    seen, todo = {start}, [start]
+    while todo:
+        cx, cy = todo.pop()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            c = (cx + dx, cy + dy)
+            if 0 <= c[0] < cols and 0 <= c[1] < rows and not grid[c[1]][c[0]] and c not in seen:
+                seen.add(c)
+                todo.append(c)
+    return seen
+
+
+def layout_problems(level):
+    s, problems = level.scene, []
+    grid = level.blocked_grid()
+    rows, cols = len(grid), len(grid[0])
+    free = lambda c: 0 <= c[0] < cols and 0 <= c[1] < rows and not grid[c[1]][c[0]]
+    # the cells beside each road vertex (a vertex is the corner where four cells meet)
+    lanes = []
+    for r, w in s.routes:
+        verts = route_vertices(r, w)
+        ends = {r[0], r[-1]}
+        lanes.append((verts, ends))
+    lane_cells = {(x + i, y + j) for verts, _ in lanes for x, y in verts for i in (-1, 0) for j in (-1, 0)}
+    # people stand off the roads, a cell clear
+    for n, _, x, y in level.people:
+        cx, cy = x // CELL, (y - 4) // CELL
+        near = {(cx + i, cy + j) for i in (-1, 0, 1) for j in (-1, 0, 1)}
+        if near & lane_cells:
+            problems.append(f"{n} stands on or next to a road at ({x}, {y})")
+    # a road is walkable all along: at every vertex but its ends, at least two of the four cells round it are free
+    for verts, ends in lanes:
+        for x, y in sorted(verts):
+            if min(abs(x - ex) + abs(y - ey) for ex, ey in ends) <= 1 or not (0 < x < cols and 0 < y < rows):
+                continue
+            if sum(free((x + i, y + j)) for i in (-1, 0) for j in (-1, 0)) < 2:
+                problems.append(f"the road is blocked at vertex ({x}, {y})")
+    # room to walk between things
+    feet = []
+    for n, spr, x, b in s.objects:
+        f = foot(n, spr, x, b)
+        if f and n not in TREES:
+            feet.append((n, f))
+    feet += [(n, (x - 5, y - 9, x + 5, y + 1)) for n, _, x, y in level.people]
+    buildings = set(DOORS) | {"teepee_blue", "teepee_red"}
+    for i, (n, a) in enumerate(feet):
+        for m, c in feet[i + 1:]:
+            gap = max(c[0] - a[2], a[0] - c[2], c[1] - a[3], a[1] - c[3])
+            need = 48 if n in buildings and m in buildings else getattr(s, "min_gap", 16)
+            if gap < need:
+                problems.append(f"{n} at {a[:2]} and {m} at {c[:2]} are {gap} px apart, need {need}")
+    # everything can be reached
+    start = (int(level.spawn[0]) // CELL, int(level.spawn[1] - 4) // CELL)
+    if not free(start):
+        problems.append(f"the hero starts on a blocked cell {start}")
+    seen = reachable(grid, start)
+    near = lambda x, y: {((x + dx) // CELL, (y + dy) // CELL) for dx in (-16, 0, 16) for dy in (-16, 0, 16)}
+    targets = [(f"door of {n}", x, y + 8) for x, y, n in s.entrances()] + \
+              [(f"exit to {to}", x, y) for x, y, to, _ in level.exits] + \
+              [(n, x, y) for n, _, x, y in level.people] + [(n, x, y) for n, x, y in level.things]
+    for what, x, y in targets:
+        if not near(x, y) & seen:
+            problems.append(f"{what} at ({x}, {y}) can't be reached")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------- Hearthvale
+
+TOWN_COLS, TOWN_ROWS = 60, 36
+STREET = 18  # the main street's top vertex row
+
+
+def hearthvale():
+    """The town: a street west to east, the square at the crossroads with the mine road, homes and shops north of
+    the street, the pond, the training yard, the paddock and the elder's camp south of it."""
+    s = Scene("grass", cols=TOWN_COLS, rows=TOWN_ROWS, w=TOWN_COLS * CELL, h=TOWN_ROWS * CELL)
+    s.min_gap = 16
+    st = STREET
+    s.routes = [([(0, st), (TOWN_COLS, st)], 2),        # the street: west to the Millrun, east to the fields
+                ([(33, 0), (33, st)], 2),               # north to the old mine, through the square
+                ([(8, 15), (8, st)], 1),                # home
+                ([(18, 15), (18, st)], 1),              # the inn
+                ([(42, 15), (42, st)], 1),              # Pip's house
+                ([(49, 15), (49, st)], 1),              # the smithy
+                ([(12, st + 1), (12, 24)], 1),          # down to the jetty
+                ([(21, st + 1), (21, 23)], 1),          # the training yard
+                ([(30, st + 1), (30, 22)], 2),          # the paddock gate
+                ([(46, st + 1), (46, 31)], 1)]          # the elder's camp and her lodge
+    s.plazas = [(28, 14, 39, st + 1), (19, 23, 25, 27)]  # the square; the training yard
+    pond = lambda x, y: ((x - 8) / 7.5) ** 2 + ((y - 30) / 4.6) ** 2 <= 1
+    plaza = lambda x, y: any(a[0] <= x <= a[2] and a[1] <= y <= a[3] for a in s.plazas)
+    s.areas = [("dirt", plaza), ("water", pond)]
+    hv = lambda n: f"hearthvale/{n}.png"
+    # north of the street: home, the inn, the hall on the square, Pip's house, the smithy
+    for n, x, b in [("cottage_blue", 96, 240), ("inn", 248, 240), ("mayors_hall", 424, 208),
+                    ("cottage_red", 638, 240), ("smithy", 752, 240)]:
+        s.put(n, hv(n), x, b)
+    for n, x, b in [("flowers", 64, 256), ("barrel", 176, 236), ("flowers", 216, 256), ("bush", 340, 236),
+                    ("market_stall", 368, 276), ("crate", 832, 236), ("barrel", 862, 236)]:
+        s.put(n, hv(n), x, b)
+    # the square
+    for n, x, b in [("well", 464, 272), ("quest_board", 584, 260), ("lamp_post", 504, 232), ("lamp_post", 560, 232),
+                    ("signpost", 568, 340)]:
+        s.put(n, hv(n), x, b)
+    # south of the street: the jetty, the training yard, the paddock and its four-eyed cow
+    s.put("jetty", "river/jetty.png", 184, 418)
+    s.put("training_dummy", hv("training_dummy"), 344, 416)
+    s.put("crate", hv("crate"), 312, 400)
+    s.fence = {(x, 22) for x in range(27, 35) if x not in (30, 31)} | {(27, y) for y in range(23, 29)} | \
+              {(34, y) for y in range(23, 29)} | {(x, 28) for x in range(28, 34)}
+    s.gates = {(30, 22), (31, 22)}
+    s.put("gate", "fields/gate.png", 480, 368)
+    s.put("cow", hv("cow"), 488, 428)
+    s.put("hay_bale", "fields/hay_bale.png", 516, 404)
+    # the elder's camp
+    for n, x, b in [("teepee_blue", 600, 440), ("fire_pit", 672, 420), ("elders_lodge", 704, 496),
+                    ("teepee_red", 816, 448), ("drying_rack", 840, 392)]:
+        s.put(n, hv(n), x, b)
+    people = [("pip", char("pip", "west"), 392, 404),
+              ("farmer", char("farmer", "south"), 576, 384),
+              ("guard", char("guard", "west"), 928, 244),
+              ("pip_gate", char("pip", "east"), 896, 244),
+              ("guard", char("guard", "south"), 576, 136)]
+    things = [("quest_board", 600, 268), ("well", 480, 280), ("training_dummy", 352, 424),
+              ("signpost", 576, 348), ("cow", 504, 436), ("market_stall", 384, 284), ("fire_pit", 680, 428)]
+    exits = [(x + ex, b - ey, DOORS[n], n) for n, spr, x, b in s.objects if n in DOORS for ex, ey in ENTRANCES[n]]
+    # the roads out of town are closed in chapter 1: walking to their ends says why
+    exits += [(4, st * CELL + 8, "", "west"), (TOWN_COLS * CELL - 4, st * CELL + 8, "", "east"),
+              (33 * CELL + 8, 4, "", "north")]
+    _woods(s, people, pond)
+    return Level(s, people, spawn=(128, 260), exits=exits, things=things)
+
+
+def _woods(s, people, pond):
+    """Trees thicken towards the map's edge; the town and its roads stay clear."""
+    rng = random.Random(7)
+    sprites = {"oak_tree": "oak_tree.png", "pine_tree": "woods/pine_tree.png", "bush": "hearthvale/bush.png"}
+    clear = [(3, 8, 57, 33)]  # tiles kept free of trees, besides the roads' own margins
+    road = {v for r, w in s.routes for v in route_vertices(r, w)}
+    road |= {(x, y) for a in s.plazas for x in range(a[0], a[2] + 1) for y in range(a[1], a[3] + 1)}
+    road |= s.fence | s.gates
+    taken = [(x, b - min(o.height, 12), x + o.width, b) for _, o, x, b in s.objects]
+    taken += [(x - 12, y - 12, x + 12, y + 4) for _, _, x, y in people]
+    for _ in range(4000):
+        n = rng.choice(["oak_tree", "oak_tree", "pine_tree", "bush"])
+        spr = T(sprites[n])
+        x, b = rng.randrange(-8, s.w - spr.width + 8), rng.randrange(spr.height // 2, s.h + 12)
+        tx, ty = (x + spr.width // 2) // CELL, b // CELL
+        gap = max(clear[0][0] - tx, tx - clear[0][2], clear[0][1] - ty, ty - clear[0][3], 0)
+        if rng.random() > min(gap / 5, 1) * 0.85 + 0.03:
+            continue
+        cells = {((x + dx) // 16 + i, (b + dy) // 16 + j) for dx in (0, spr.width) for dy in (-24, 0)
+                 for i in (-1, 0, 1) for j in (0, 1)}
+        if cells & road or any(pond(*c) for c in cells):
+            continue
+        box = (x - 4, b - min(spr.height, 12) - 4, x + spr.width + 4, b + 4)
+        if any(box[0] < t[2] and t[0] < box[2] and box[1] < t[3] and t[1] < box[3] for t in taken):
+            continue
+        s.put(n, sprites[n], x, b)
+        taken.append((x, b - min(spr.height, 12), x + spr.width, b))
+
+
+# ---------------------------------------------------------------------------------------------- rooms
+
+WALL_TOP, WALL_FACE = 8, 40  # the back wall: a dark top edge, then its face
+BACK = WALL_TOP + WALL_FACE  # 48: where the floor starts
+FLOORS = {  # base, seam, highlight
+    "planks": ("timber", "oak", "straw"), "flagstone": ("stone", "slate", "ash"), "earth": ("straw", "timber", "sand"),
+    "cellar": ("slate", "shadow", "stone")}
+WALLS = {  # face, shade, light, top
+    "logs": ("timber", "oak", "straw", "bark"), "plaster": ("bone", "ash", "bone", "bark"),
+    "stone": ("stone", "slate", "ash", "shadow"), "hide": ("sand", "straw", "bone", "oak"),
+    "cellar": ("slate", "shadow", "stone", "ink")}
+
+
+class Room(Scene):
+    """A room behind a door: a back wall, side walls, a floor and a gap in the front wall to leave by."""
+
+    def __init__(self, cols, rows, floor, wall, door=True):
+        super().__init__("floor", cols=cols, rows=rows, w=cols * CELL, h=rows * CELL)
+        self.floor, self.wall, self.min_gap = floor, wall, 16
+        mid = cols * CELL // 2
+        self.door = (mid - 16, mid + 16) if door else None
+        W, H = self.w, self.h
+        self.walls = [(0, 0, W, BACK), (0, 0, CELL, H), (W - CELL, 0, W, H)]
+        if self.door:
+            self.walls += [(0, H - CELL, self.door[0], H), (self.door[1], H - CELL, W, H)]
+        else:
+            self.walls += [(0, H - CELL, W, H)]
+
+    def ground(self):
+        W, H = self.w, self.h
+        im = Image.new("RGBA", (W, H), P["ink"] + (255,))
+        d = ImageDraw.Draw(im)
+        base, seam, hi = (P[c] for c in FLOORS[self.floor])
+        d.rectangle((0, BACK, W - 1, H - 1), fill=base)
+        rng = random.Random(self.cols * 31 + self.rows)
+        if self.floor == "planks":  # boards 6 px tall, seams staggered
+            for y in range(BACK, H, 6):
+                d.line((0, y, W, y), fill=seam)
+                d.line((0, y + 1, W, y + 1), fill=hi) if rng.random() < 0.0 else None
+                x = rng.randrange(0, 48)
+                while x < W:
+                    d.line((x, y, x, y + 5), fill=seam)
+                    x += rng.randrange(40, 72)
+        elif self.floor in ("flagstone", "cellar"):  # slabs 16 x 12, offset each row
+            for i, y in enumerate(range(BACK, H, 12)):
+                d.line((0, y, W, y), fill=seam)
+                for x in range((i % 2) * 8, W, 16):
+                    d.line((x, y, x, y + 11), fill=seam)
+                    if rng.random() < 0.35:
+                        d.point((x + 2, y + 2), fill=hi)
+        else:  # beaten earth: a few regular specks
+            for y in range(BACK + 3, H, 7):
+                for x in range((y * 5) % 11, W, 13):
+                    d.point((x, y), fill=hi if (x + y) % 3 else seam)
+        # the back wall
+        face, shade, light, top = (P[c] for c in WALLS[self.wall])
+        d.rectangle((0, WALL_TOP, W - 1, BACK - 1), fill=face)
+        if self.wall == "logs":
+            for y in range(WALL_TOP, BACK, 8):
+                d.line((0, y, W, y), fill=light)
+                d.line((0, y + 6, W, y + 7), fill=shade)
+        elif self.wall == "plaster":
+            d.rectangle((0, BACK - 6, W, BACK - 1), fill=P["timber"])
+            d.line((0, BACK - 6, W, BACK - 6), fill=P["straw"])
+            for x in range(40, W - 16, 64):
+                d.rectangle((x, WALL_TOP, x + 5, BACK - 1), fill=P["timber"])
+                d.line((x, WALL_TOP, x, BACK - 1), fill=P["straw"])
+        elif self.wall in ("stone", "cellar"):
+            for i, y in enumerate(range(WALL_TOP, BACK, 8)):
+                d.line((0, y, W, y), fill=shade)
+                for x in range((i % 2) * 12, W, 24):
+                    d.line((x, y, x, y + 7), fill=shade)
+                    d.point((x + 1, y + 1), fill=light)
+        else:  # hide stretched on poles
+            for x in range(24, W, 32):
+                d.rectangle((x, WALL_TOP, x + 2, BACK - 1), fill=P["oak"])
+            for y in range(WALL_TOP + 6, BACK, 10):
+                d.line((0, y, W, y), fill=shade)
+        d.rectangle((0, 0, W - 1, WALL_TOP - 1), fill=top)
+        d.line((0, BACK, W, BACK), fill=P["shadow"])  # the wall's foot shadow on the floor
+        d.line((0, BACK + 1, W, BACK + 1), fill=seam)
+        # side and front walls: the tops of walls, seen from above
+        for x0, y0, x1, y1 in self.walls[1:]:
+            d.rectangle((x0, max(y0, 0), x1 - 1, y1 - 1), fill=top)
+        d.line((CELL - 1, WALL_TOP, CELL - 1, H - CELL), fill=shade)
+        d.line((W - CELL, WALL_TOP, W - CELL, H - CELL), fill=shade)
+        if self.door:  # the doorway: a mat, and the light outside
+            x0, x1 = self.door
+            d.rectangle((x0, H - CELL, x1 - 1, H - 1), fill=P["bone"])
+            d.rectangle((x0 + 2, H - CELL - 6, x1 - 3, H - CELL + 1), fill=P["brick"])
+            d.line((x0 + 2, H - CELL - 6, x1 - 3, H - CELL - 6), fill=P["flame"])
+        return im, []
+
+    def place(self, name, sprite, cx, bottom):
+        im = T(sprite)
+        self.put(name, sprite, cx - im.width // 2, bottom)
+
+
+def room_exit(room, to, door):
+    """The front-wall gap: walking into it leads back out."""
+    return (room.w // 2, room.h - 8, to, door)
+
+
+ROOM_ART = "interiors"
+
+
+def furniture(room, items):
+    for n, cx, b in items:
+        sprite = n if "/" in n else f"{ROOM_ART}/{n}.png"
+        room.place(n.split("/")[-1].removesuffix(".png"), sprite, cx, b)
+
+
+def home():
+    r = Room(14, 10, "planks", "logs")
+    furniture(r, [("window", 56, 40), ("window", 168, 40), ("fireplace", 112, 62), ("dresser", 188, 60),
+                  ("bed", 38, 88), ("bed", 38, 140), ("chest", 84, 140), ("table", 152, 112), ("rug", 112, 136)])
+    people = [("bram", char("bram", "west"), 186, 112)]
+    return Level(r, people, spawn=(64, 100), exits=[room_exit(r, "hearthvale", "cottage_blue")],
+                 things=[("bed", 38, 96), ("fireplace", 112, 66), ("chest", 84, 144)])
+
+
+def inn():
+    r = Room(18, 11, "planks", "plaster")
+    furniture(r, [("window", 168, 40), ("window", 248, 40), ("kegs", 48, 64), ("fireplace", 208, 62),
+                  ("bar", 64, 104), ("inn_table", 176, 120), ("inn_table", 240, 148), ("trapdoor", 256, 100)])
+    people = [("hilde", char("hilde", "south"), 120, 96)]
+    return Level(r, people, spawn=(144, 150), exits=[room_exit(r, "hearthvale", "inn"), (256, 92, "cellar", "cellar_ladder")],
+                 things=[("fireplace", 208, 66)])
+
+
+def cellar():
+    r = Room(16, 10, "cellar", "stone", door=False)
+    furniture(r, [("stairs", 40, 66), ("hearthvale/barrel.png", 96, 64), ("hearthvale/barrel.png", 124, 64),
+                  ("sacks", 180, 66), ("rat_hole", 224, 46), ("hearthvale/crate.png", 152, 110),
+                  ("hearthvale/barrel.png", 48, 134), ("hearthvale/crate.png", 210, 140)])
+    return Level(r, [], spawn=(40, 80), exits=[(40, 60, "inn", "cellar_ladder")], things=[("rat_hole", 224, 52)])
+
+
+def hall():
+    r = Room(16, 11, "flagstone", "stone")
+    furniture(r, [("bookshelf", 40, 60), ("bookshelf", 216, 60), ("banner", 128, 40), ("window", 80, 40),
+                  ("window", 176, 40), ("desk", 128, 92), ("rug", 128, 140)])
+    people = [("gorrin", char("gorrin", "west"), 180, 92)]
+    return Level(r, people, spawn=(128, 150), exits=[room_exit(r, "hearthvale", "mayors_hall")],
+                 things=[("bookshelf", 40, 64), ("desk", 128, 96)])
+
+
+def pips_house():
+    r = Room(12, 9, "planks", "plaster")
+    furniture(r, [("window", 72, 40), ("bed", 36, 88), ("table", 120, 112), ("chest", 168, 76), ("dresser", 120, 60)])
+    return Level(r, [], spawn=(96, 120), exits=[room_exit(r, "hearthvale", "cottage_red")],
+                 things=[("chest", 168, 80), ("bed", 36, 96)])
+
+
+def smithy():
+    r = Room(14, 9, "flagstone", "stone")
+    furniture(r, [("forge", 52, 66), ("weapon_rack", 160, 56), ("anvil", 100, 104),
+                  ("hearthvale/barrel.png", 196, 70), ("hearthvale/crate.png", 192, 124)])
+    people = [("smith", "interiors/characters/smith_south.png", 140, 96)]
+    return Level(r, people, spawn=(112, 128), exits=[room_exit(r, "hearthvale", "smithy")],
+                 things=[("forge", 52, 70), ("weapon_rack", 160, 64), ("anvil", 100, 108)])
+
+
+def lodge():
+    r = Room(12, 10, "earth", "hide")
+    furniture(r, [("herb_rack", 44, 64), ("furs", 52, 120), ("cauldron", 124, 88), ("chest", 160, 64)])
+    people = [("wenna", char("wenna", "south"), 112, 118)]
+    return Level(r, people, spawn=(96, 140), exits=[room_exit(r, "hearthvale", "elders_lodge")],
+                 things=[("cauldron", 124, 92), ("herb_rack", 44, 68)])
+
+
+LEVELS = {"hearthvale": hearthvale, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
+          "pips_house": pips_house, "smithy": smithy, "lodge": lodge}

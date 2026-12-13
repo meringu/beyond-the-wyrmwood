@@ -324,11 +324,29 @@ def fit(im):
     out.alpha_composite(im, ((w - im.width) // 2, h - im.height))
     return out
 
+def no_tech(im, rel, to=None):
+    """Act 1 art keeps the tech ramp for what the Curators made (qc.py --tech): other teal becomes sky blue, or `to`."""
+    from qc import ACT1, TECH_ALLOWED
+    if not rel.startswith(ACT1) or rel.startswith(TECH_ALLOWED):
+        return im
+    pairs = {NAMED["vat"]: NAMED[to or "sky"], NAMED["glow"]: NAMED[to or "mist"]}
+    out = im.copy()
+    for y in range(im.height):
+        for x in range(im.width):
+            p = im.getpixel((x, y))
+            if p[3] and p[:3] in pairs:
+                out.putpixel((x, y), pairs[p[:3]] + (p[3],))
+    return out
+
 def area(name):
     """Every sprite of an area batch (art/pixellab/<name>, and its characters) -> assets/textures/<name>."""
     folder = os.path.join(ART, "pixellab", name)
-    spec = json.load(open(os.path.join(folder, "spec.json")))["items"]
-    for item, args in spec.items():
+    full = json.load(open(os.path.join(folder, "spec.json")))
+    spec = full["items"]
+    # a batch drawn in several seeds names the one to use: {"pick": {"bed": "bed_a", ...}}
+    picks = full.get("pick", {k: k for k in spec})
+    for out_name, item in picks.items():
+        args = spec[item]
         path = os.path.join(folder, item + ".png")
         if not os.path.exists(path):
             continue
@@ -343,6 +361,13 @@ def area(name):
                 for x in range(im.width):
                     if im.getpixel((x, y))[:3] in greys:
                         im.putpixel((x, y), (0, 0, 0, 0))
+        if "drop" in opts:  # colours to cut out (a grass tuft drawn on a cellar wall)
+            gone = {NAMED[c] for c in opts["drop"]}
+            for y in range(im.height):
+                for x in range(im.width):
+                    if im.getpixel((x, y))[:3] in gone:
+                        im.putpixel((x, y), (0, 0, 0, 0))
+            im = drop_specks(im, 4)
         if "erase" in opts:
             for x0, y0, x1, y1 in opts["erase"]:
                 im.paste((0, 0, 0, 0), (x0, y0, x1, y1))
@@ -358,11 +383,11 @@ def area(name):
                     im.putpixel((x, y), (0, 0, 0, 0))
             im = im.crop(im.getchannel("A").getbbox())
         im = fit(im)
-        save(im, f"{name}/{item}.png")
+        save(no_tech(im, f"{name}/{out_name}", opts.get("teal")), f"{name}/{out_name}.png")
     chars = os.path.join(folder, "characters")
     if os.path.isdir(chars):
         for f in sorted(os.listdir(chars)):
-            save(recolour(Image.open(os.path.join(chars, f))), f"{name}/characters/{f}")
+            save(no_tech(recolour(Image.open(os.path.join(chars, f))), f"{name}/characters/{f}"), f"{name}/characters/{f}")
 
 def fences():
     """A 4x4 auto-join fence sheet, front view, in the gate's colours. Tile index = N*1 + E*2 + S*4 + W*8 for
@@ -677,7 +702,7 @@ def run():
     pixellab_sprites()
     tilesets()
     save(recolour(Image.open(os.path.join(ART, "2022", "tiles", "tuft.png")), {"006b46": "moss"}), "tiles/tuft.png")
-    for name in ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring", "undercroft", "vats", "archive", "surface"):
+    for name in ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring", "undercroft", "vats", "archive", "surface", "interiors"):
         area(name)
     fences()
     support()

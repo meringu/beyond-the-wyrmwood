@@ -1,20 +1,25 @@
-//! A map as tools/art/maps.py writes it: pixels from the bottom-left corner, y up.
+//! Maps as tools/art/maps.py writes them: pixels from the bottom-left corner, y up.
 
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 #[derive(Deserialize)]
 pub struct MapData {
     pub width: f32,
     pub height: f32,
-    /// The ground drawn as one image.
+    /// The ground drawn as one image, flat things (rugs, fences, the jetty) included.
     pub ground: String,
-    /// Where a new game puts the hero.
+    /// Where the hero's feet go when nothing else says.
     pub spawn: [f32; 2],
     /// 16 px cells nothing walks on, bottom row first: '#' blocked, '.' open.
     pub blocked: Vec<String>,
     pub objects: Vec<Object>,
     pub people: Vec<Person>,
+    #[serde(default)]
+    pub exits: Vec<Exit>,
+    #[serde(default)]
+    pub things: Vec<Thing>,
 }
 
 #[derive(Deserialize)]
@@ -24,14 +29,14 @@ pub struct Object {
     /// Bottom-left corner of the sprite.
     pub x: f32,
     pub y: f32,
-    /// The ground it stands on: [x0, y0, x1, y1]. Flat things (a jetty, flowers) have none.
+    /// The sprite's size.
+    pub w: f32,
+    pub h: f32,
+    /// The ground it stands on: [x0, y0, x1, y1].
     pub foot: Option<[f32; 4]>,
-    /// Spots in front of its doors.
-    #[serde(default)]
-    pub doors: Vec<[f32; 2]>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 pub struct Person {
     pub name: String,
     pub sprite: String,
@@ -40,7 +45,50 @@ pub struct Person {
     pub y: f32,
 }
 
-pub static HEARTHVALE: LazyLock<MapData> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../assets/maps/hearthvale.json"))
-        .expect("hearthvale.json")
-});
+/// A spot that leads somewhere: a door, a ladder, or the end of a road (`to` empty: closed for now).
+#[derive(Deserialize, Clone)]
+pub struct Exit {
+    pub x: f32,
+    pub y: f32,
+    pub to: String,
+    /// The door's name, the same on both sides (a building's name in town).
+    pub door: String,
+    /// Where the hero's feet land in `to`.
+    pub arrive: Option<[f32; 2]>,
+}
+
+/// Something to tap and look at.
+#[derive(Deserialize, Clone)]
+pub struct Thing {
+    pub name: String,
+    pub x: f32,
+    pub y: f32,
+}
+
+macro_rules! maps {
+    ($($name:literal),*) => {
+        pub const MAP_NAMES: &[&str] = &[$($name),*];
+        pub static MAPS: LazyLock<HashMap<&'static str, MapData>> = LazyLock::new(|| {
+            HashMap::from([$((
+                $name,
+                serde_json::from_str(include_str!(concat!("../../assets/maps/", $name, ".json")))
+                    .expect($name),
+            )),*])
+        });
+    };
+}
+
+maps!(
+    "hearthvale",
+    "home",
+    "inn",
+    "cellar",
+    "hall",
+    "pips_house",
+    "smithy",
+    "lodge"
+);
+
+pub fn get(name: &str) -> &'static MapData {
+    MAPS.get(name).unwrap_or_else(|| &MAPS["hearthvale"])
+}

@@ -4,6 +4,8 @@ python3 tools/art/qc.py art/pixellab/hearthvale   (run on the raw PixelLab image
 - cropped: opaque pixels on the top, left or right edge of the canvas (the bottom edge is the ground line)
 - small: on canvases of 32 px and up, the drawing fills less than 85% of the canvas height
 - colours: more than 24 distinct colours (busy)
+- tech: Curator colours (vat, glow) in Act 1 art outside the few things the Curators made (art direction §1).
+  Checked on built textures: python3 tools/art/qc.py --tech
 - ground: a drawn-in ground patch: the bottom rows of a big sprite are mostly grass, dirt or sand colours, or
   spread wider than the body above them (a slab). Run it on the built textures too (assets/textures/<area>).
 """
@@ -51,7 +53,30 @@ def ground(im, box):
         out.append("ground: bottom rows wider than the body (a slab?)")
     return out
 
+ACT1 = ("hearthvale", "interiors", "fields", "woods", "river")
+TECH_ALLOWED = ("mine/drone", "hearthvale/characters/guard_")  # Curator-made things; the guards are Curators in disguise
+
+def tech(tex):
+    """Built Act 1 sprites that use the tech ramp."""
+    from palette import NAMED
+    teal = {NAMED["vat"], NAMED["glow"]}
+    out = []
+    for area in ACT1:
+        for root, _, files in os.walk(os.path.join(tex, area)):
+            for f in sorted(files):
+                rel = os.path.relpath(os.path.join(root, f), tex)
+                if f.endswith(".png") and not rel.startswith(TECH_ALLOWED):
+                    im = Image.open(os.path.join(root, f)).convert("RGBA")
+                    n = sum(1 for p in im.getdata() if p[3] and p[:3] in teal)
+                    if n:
+                        out.append(f"{rel}: tech: {n} teal pixels in Act 1 art")
+    return out
+
 if __name__ == "__main__":
+    if sys.argv[1] == "--tech":
+        found = tech(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures"))
+        print("\n".join(found) or "tech: ok")
+        sys.exit(1 if found else 0)
     bad = 0
     for root, _, files in os.walk(sys.argv[1]):
         for f in sorted(files):

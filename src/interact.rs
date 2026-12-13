@@ -1,0 +1,215 @@
+//! What a tap is aimed at: a person to talk to, something to look at, a door or a foe. The hero walks there
+//! and acts on arrival. Doors and foes also work by walking into them.
+
+use crate::Mode;
+use crate::battle::StartFight;
+use crate::map::{CurrentMap, ExitSpot, Foe, GoTo, Npc, ThingSpot, face_towards};
+use crate::nav::NavGrid;
+use crate::player::{FEET, Player, Route};
+use crate::story::Story;
+use crate::talk::StartTalk;
+use bevy::{ecs::system::SystemParam, prelude::*};
+
+/// How close the hero must be to talk to someone or look at something.
+pub const REACH: f32 = 30.0;
+/// Stepping this close to a door goes through it.
+pub const EXIT_RADIUS: f32 = 9.0;
+/// Touching a foe starts its fight.
+const FOE_RADIUS: f32 = 14.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Aim {
+    Person(Entity),
+    Thing(Entity),
+    Exit(Entity),
+    Foe(Entity),
+}
+
+/// Where a tap was aimed, and the spot to walk to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Goal {
+    pub aim: Aim,
+    pub at: Vec2,
+}
+
+#[derive(SystemParam)]
+pub struct Targets<'w, 's> {
+    people: Query<'w, 's, (Entity, &'static Npc)>,
+    things: Query<'w, 's, (Entity, &'static ThingSpot)>,
+    exits: Query<'w, 's, (Entity, &'static ExitSpot)>,
+    foes: Query<'w, 's, (Entity, &'static Foe)>,
+}
+
+impl Targets<'_, '_> {
+    /// What's under a tap at `p` (world), nearest first; people and foes are hit anywhere on their sprite.
+    pub fn pick(&self, p: Vec2) -> Option<Goal> {
+        let body = |feet: Vec2| Rect::new(feet.x - 9.0, feet.y - 2.0, feet.x + 9.0, feet.y + 26.0);
+        for (e, n) in &self.people {
+            if body(n.feet).contains(p) {
+                return Some(Goal { aim: Aim::Person(e), at: n.feet });
+            }
+        }
+        for (e, f) in &self.foes {
+            if body(f.feet).contains(p) {
+                return Some(Goal { aim: Aim::Foe(e), at: f.feet });
+            }
+        }
+        let thing = self
+            .things
+            .iter()
+            .map(|(e, t)| (e, t.at, t.at.distance(p)))
+            .filter(|&(_, _, d)| d <= 18.0)
+            .min_by(|a, b| a.2.total_cmp(&b.2));
+        if let Some((e, at, _)) = thing {
+            return Some(Goal { aim: Aim::Thing(e), at });
+        }
+        for (e, x) in &self.exits {
+            let spot = Vec2::new(x.exit.x, x.exit.y);
+            if spot.distance(p) <= 16.0 || x.rect.is_some_and(|r| r.contains(p)) {
+                return Some(Goal { aim: Aim::Exit(e), at: spot });
+            }
+        }
+        None
+    }
+}
+
+pub struct InteractPlugin;
+
+impl Plugin for InteractPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(
+            Update,
+            (arrive, step_on)
+                .chain()
+                .after(crate::player::Walked)
+                .run_if(in_state(Mode::Explore)),
+        );
+    }
+}
+
+/// Act on what the hero walked up to.
+#[allow(clippy::too_many_arguments)]
+fn arrive(
+    player: Single<(&Transform, &mut Route), With<Player>>,
+    mut people: Query<(&Npc, &Children)>,
+    mut bodies: Query<&mut Sprite, With<crate::map::Body>>,
+    things: Query<&ThingSpot>,
+    exits: Query<&ExitSpot>,
+    foes: Query<&Foe>,
+    asset_server: Res<AssetServer>,
+    current: Res<CurrentMap>,
+    mut talk: ResMut<StartTalk>,
+    mut acts: Acts,
+) {
+    let (transform, mut route) = player.into_inner();
+    let Some(goal) = route.goal else {
+        return;
+    };
+    if !route.points.is_empty() {
+        return;
+    }
+    route.goal = None;
+    let feet = transform.translation.truncate() + FEET;
+    if feet.distance(goal.at) > REACH {
+        return;
+    }
+    match goal.aim {
+        Aim::Person(e) => {
+            let Ok((npc, children)) = people.get_mut(e) else {
+                return;
+            };
+            for &c in children {
+                if let Ok(mut sprite) = bodies.get_mut(c) {
+                    sprite.image = asset_server.load(face_towards(npc, feet));
+                }
+            }
+            talk.0.extend(acts.story.talk(&npc.name));
+        }
+        Aim::Thing(e) => {
+            if let Ok(t) = things.get(e) {
+                talk.0.extend(acts.story.look(&t.name, &current.name));
+            }
+        }
+        Aim::Exit(e) => {
+            // a door the hero stands on is step_on's to open
+            if let Ok(x) = exits.get(e)
+                && Vec2::new(x.exit.x, x.exit.y).distance(feet) > EXIT_RADIUS
+            {
+                acts.go(x, feet, &mut talk);
+            }
+        }
+        Aim::Foe(e) => {
+            if let Ok(f) = foes.get(e) {
+                acts.fight(&f.id);
+            }
+        }
+    }
+}
+
+#[derive(SystemParam)]
+pub struct Acts<'w> {
+    story: Res<'w, Story>,
+    goto: MessageWriter<'w, GoTo>,
+    fight: MessageWriter<'w, StartFight>,
+    mode: ResMut<'w, NextState<Mode>>,
+    nav: Res<'w, NavGrid>,
+    current: Res<'w, CurrentMap>,
+}
+
+impl Acts<'_> {
+    fn go(&mut self, x: &ExitSpot, feet: Vec2, talk: &mut StartTalk) -> Option<Vec2> {
+        if let Some(arrive) = x.exit.arrive {
+            self.goto.write(GoTo {
+                map: x.exit.to.clone(),
+                feet: Vec2::from_array(arrive),
+            });
+            talk.0.extend(self.story.arrive(&x.exit.to));
+            None
+        } else {
+            // a closed road: say why and step back towards the middle of the map
+            talk.0.extend(self.story.road_closed(&x.exit.door));
+            let back = (self.current.size / 2.0 - feet).normalize_or_zero() * 24.0;
+            let to = feet + back;
+            Some(if self.nav.walkable(self.nav.cell_at(to)) { to } else { feet })
+        }
+    }
+
+    fn fight(&mut self, id: &str) {
+        self.fight.write(StartFight(id.to_string()));
+        self.mode.set(Mode::Battle);
+    }
+}
+
+/// Walking onto a door goes through it; walking into a foe starts a fight.
+fn step_on(
+    player: Single<(&Transform, &mut Route), With<Player>>,
+    exits: Query<&ExitSpot>,
+    foes: Query<&Foe>,
+    mut inside: Local<Option<Vec2>>,
+    mut talk: ResMut<StartTalk>,
+    mut acts: Acts,
+) {
+    let (transform, mut route) = player.into_inner();
+    let feet = transform.translation.truncate() + FEET;
+    if let Some(f) = foes.iter().find(|f| f.feet.distance(feet) <= FOE_RADIUS) {
+        route.points.clear();
+        route.goal = None;
+        acts.fight(&f.id);
+        return;
+    }
+    let here = exits
+        .iter()
+        .find(|x| Vec2::new(x.exit.x, x.exit.y).distance(feet) <= EXIT_RADIUS);
+    let spot = here.map(|x| Vec2::new(x.exit.x, x.exit.y));
+    // only on stepping in, so arriving next to a door (or being turned back) doesn't loop
+    if spot.is_some() && *inside != spot {
+        let x = here.unwrap();
+        route.goal = None;
+        route.points.clear();
+        if let Some(back) = acts.go(x, feet, &mut talk) {
+            route.points = vec![back];
+            route.target = None;
+        }
+    }
+    *inside = spot;
+}

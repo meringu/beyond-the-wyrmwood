@@ -2,26 +2,27 @@
 //! change and after fights; until there are areas, it also saves while the hero walks.
 
 use crate::player::Player;
+use crate::story::Story;
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 pub const SLOTS: usize = 3;
-const VERSION: u32 = 1;
+/// 2: the story (chapter 1). Older saves were a position on a map that has since changed; they start afresh.
+const VERSION: u32 = 2;
 const AUTOSAVE_SECONDS: f32 = 5.0;
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct SaveData {
     pub version: u32,
-    pub area: String,
-    pub position: [f32; 2],
+    #[serde(default)]
+    pub story: Story,
 }
 
 impl Default for SaveData {
     fn default() -> Self {
         Self {
             version: VERSION,
-            area: "hearthvale".into(),
-            position: crate::map::HEARTHVALE.spawn,
+            story: Story::default(),
         }
     }
 }
@@ -31,23 +32,31 @@ impl SaveData {
         serde_json::to_string(self).expect("save data serialises")
     }
 
-    /// Reads a save, refusing ones from a newer version of the game or that don't parse.
+    /// Reads a save, refusing ones from a newer version of the game or that don't parse. Saves from before
+    /// the story start a new game.
     pub fn from_json(text: &str) -> Option<Self> {
         let data: Self = serde_json::from_str(text).ok()?;
-        (data.version <= VERSION).then_some(data)
+        match data.version {
+            v if v > VERSION => None,
+            v if v < VERSION => Some(Self::default()),
+            _ => Some(data),
+        }
     }
 }
 
-/// The slot being played and what it held when the game started.
+/// The slot being played.
 #[derive(Resource)]
 pub struct Save {
     pub slot: usize,
-    pub loaded: SaveData,
 }
 
 /// Ask for the game to be saved now.
 #[derive(Message)]
 pub struct SaveNow;
+
+/// Start again from the beginning, wiping the slot.
+#[derive(Message)]
+pub struct NewGame;
 
 pub struct SavePlugin;
 
@@ -58,8 +67,10 @@ impl Plugin for SavePlugin {
         let loaded = storage::read(slot)
             .and_then(|t| SaveData::from_json(&t))
             .unwrap_or_default();
-        app.insert_resource(Save { slot, loaded })
+        app.insert_resource(Save { slot })
+            .insert_resource(loaded.story)
             .add_message::<SaveNow>()
+            .add_message::<NewGame>()
             .add_systems(Update, (autosave, write).chain());
     }
 }
@@ -83,14 +94,16 @@ fn autosave(
 fn write(
     mut requests: MessageReader<SaveNow>,
     save: Res<Save>,
+    mut story: ResMut<Story>,
     player: Single<&Transform, With<Player>>,
 ) {
     if requests.read().count() == 0 {
         return;
     }
+    story.position = player.translation.truncate().to_array();
     let data = SaveData {
-        position: player.translation.truncate().to_array(),
-        ..save.loaded.clone()
+        version: VERSION,
+        story: story.clone(),
     };
     if let Err(e) = storage::write(save.slot, &data.to_json()) {
         warn!("could not save: {e}");
@@ -144,10 +157,10 @@ mod tests {
 
     #[test]
     fn round_trip() {
-        let data = SaveData {
-            position: [12.5, 300.0],
-            ..default()
-        };
+        let mut data = SaveData::default();
+        data.story.position = [12.5, 300.0];
+        data.story.flags.insert("dummy".into());
+        data.story.gold = 12;
         assert_eq!(SaveData::from_json(&data.to_json()), Some(data));
     }
 
@@ -159,5 +172,11 @@ mod tests {
             ..default()
         };
         assert_eq!(SaveData::from_json(&newer.to_json()), None);
+    }
+
+    #[test]
+    fn saves_from_before_the_story_start_afresh() {
+        let old = r#"{"version":1,"area":"hearthvale","position":[300.0,200.0]}"#;
+        assert_eq!(SaveData::from_json(old), Some(SaveData::default()));
     }
 }

@@ -1,15 +1,39 @@
+//! Maps: the town and the rooms behind its doors. One is loaded at a time; going through a door swaps it.
+
 mod data;
 mod objects;
 
-pub use data::{HEARTHVALE, MapData};
+pub use data::{Exit, MAP_NAMES, MAPS, MapData, Thing, get};
+pub use objects::{Body, ExitSpot, Foe, Npc, ThingSpot, face_towards};
 
 use crate::nav::{CELL, NavGrid};
+use crate::player::{self, Player};
+use crate::save::SaveNow;
+use crate::story::Story;
 use bevy::prelude::*;
 use bevy_rapier2d::prelude::*;
 
-/// The town's size; `the_map_file_matches` keeps it in step with assets/maps/hearthvale.json.
-pub const MAP_WIDTH: f32 = 768.0;
-pub const MAP_HEIGHT: f32 = 480.0;
+/// The map being played and its size in pixels.
+#[derive(Resource, Debug, Clone)]
+pub struct CurrentMap {
+    pub name: String,
+    pub size: Vec2,
+}
+
+/// Everything that belongs to the loaded map, removed when it changes.
+#[derive(Component)]
+pub struct MapEntity;
+
+/// Go to a map, with the hero's feet at `feet`.
+#[derive(Message, Clone)]
+pub struct GoTo {
+    pub map: String,
+    pub feet: Vec2,
+}
+
+/// Ask for the loaded map's people and foes to be placed again (the story moved someone).
+#[derive(Message)]
+pub struct Recast;
 
 /// Runs at startup once the map and its walking grid exist.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
@@ -19,25 +43,86 @@ pub struct MapPlugin;
 
 impl Plugin for MapPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(NavGrid::new(
-            (MAP_WIDTH / CELL) as i32,
-            (MAP_HEIGHT / CELL) as i32,
-        ))
-        .configure_sets(Startup, MapBuilt)
-        .add_systems(Startup, (objects::setup, edges).before(MapBuilt));
+        app.insert_resource(NavGrid::new(1, 1))
+            .insert_resource(CurrentMap {
+                name: String::new(),
+                size: Vec2::ONE,
+            })
+            .add_message::<GoTo>()
+            .add_message::<Recast>()
+            .configure_sets(Startup, MapBuilt)
+            .add_systems(Startup, first_map.before(MapBuilt))
+            .add_systems(Update, (go_to, objects::recast).chain());
     }
 }
 
+fn first_map(
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    mut nav: ResMut<NavGrid>,
+    mut current: ResMut<CurrentMap>,
+    story: Res<Story>,
+) {
+    load(&mut commands, &asset_server, &mut nav, &mut current, &story.map, &story);
+}
+
+fn load(
+    commands: &mut Commands,
+    asset_server: &AssetServer,
+    nav: &mut NavGrid,
+    current: &mut CurrentMap,
+    name: &str,
+    story: &Story,
+) {
+    let map = get(name);
+    *current = CurrentMap {
+        name: if MAPS.contains_key(name) { name } else { "hearthvale" }.to_string(),
+        size: Vec2::new(map.width, map.height),
+    };
+    *nav = NavGrid::new((map.width / CELL) as i32, (map.height / CELL) as i32);
+    objects::spawn(commands, asset_server, nav, &current.name, map, story);
+    edges(commands, current.size);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn go_to(
+    mut requests: MessageReader<GoTo>,
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    mut nav: ResMut<NavGrid>,
+    mut current: ResMut<CurrentMap>,
+    mut story: ResMut<Story>,
+    old: Query<Entity, With<MapEntity>>,
+    player: Single<(&mut Transform, &mut player::Route, &mut Velocity), With<Player>>,
+    mut save: MessageWriter<SaveNow>,
+) {
+    let Some(GoTo { map, feet }) = requests.read().last().cloned() else {
+        return;
+    };
+    for e in &old {
+        commands.entity(e).despawn();
+    }
+    story.map = map.clone();
+    load(&mut commands, &asset_server, &mut nav, &mut current, &map, &story);
+    let (mut transform, mut route, mut velocity) = player.into_inner();
+    transform.translation = (feet - player::FEET).extend(transform.translation.z);
+    *route = player::Route::default();
+    velocity.linear = Vec2::ZERO;
+    story.position = (feet - player::FEET).to_array();
+    save.write(SaveNow);
+}
+
 /// Walls just outside the map so the hero can't walk off it.
-fn edges(mut commands: Commands) {
-    let (w, h, t) = (MAP_WIDTH / 2.0, MAP_HEIGHT / 2.0, 8.0);
+fn edges(commands: &mut Commands, size: Vec2) {
+    let (w, h, t) = (size.x / 2.0, size.y / 2.0, 8.0);
     for (x, y, hx, hy) in [
         (w, -t, w, t),
-        (w, MAP_HEIGHT + t, w, t),
+        (w, size.y + t, w, t),
         (-t, h, t, h),
-        (MAP_WIDTH + t, h, t, h),
+        (size.x + t, h, t, h),
     ] {
         commands.spawn((
+            MapEntity,
             Transform::from_xyz(x, y, 0.0),
             RigidBody::Fixed,
             Collider::cuboid(hx, hy),
@@ -49,35 +134,108 @@ fn edges(mut commands: Commands) {
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_map_file_matches() {
-        let map = &*HEARTHVALE;
-        assert_eq!((map.width, map.height), (MAP_WIDTH, MAP_HEIGHT));
-        assert_eq!(map.blocked.len() as f32, MAP_HEIGHT / CELL);
-        assert!(
-            map.blocked
-                .iter()
-                .all(|r| r.len() as f32 == MAP_WIDTH / CELL)
-        );
+    fn grid(map: &MapData) -> NavGrid {
+        let mut nav = NavGrid::new((map.width / CELL) as i32, (map.height / CELL) as i32);
+        objects::block(map, &mut nav, &|_| true);
+        nav
     }
 
     #[test]
-    fn every_sprite_the_map_names_exists() {
-        let map = &*HEARTHVALE;
-        let sprites = map.objects.iter().map(|o| &o.sprite);
-        for path in sprites
-            .chain(map.people.iter().map(|p| &p.sprite))
-            .chain([&map.ground])
-        {
-            assert!(std::path::Path::new("assets").join(path).exists(), "{path}");
+    fn every_map_file_matches_its_size() {
+        for name in MAP_NAMES {
+            let map = get(name);
+            assert_eq!(map.blocked.len() as f32, map.height / CELL, "{name}");
+            assert!(
+                map.blocked
+                    .iter()
+                    .all(|r| r.len() as f32 == map.width / CELL),
+                "{name}"
+            );
         }
     }
 
     #[test]
-    fn the_hero_starts_on_open_ground() {
-        let mut nav = NavGrid::new((MAP_WIDTH / CELL) as i32, (MAP_HEIGHT / CELL) as i32);
-        objects::block(&HEARTHVALE, &mut nav);
-        let spawn = Vec2::from_array(HEARTHVALE.spawn);
-        assert!(nav.walkable(nav.cell_at(spawn - Vec2::Y * 5.5)));
+    fn every_sprite_a_map_names_exists() {
+        for name in MAP_NAMES {
+            let map = get(name);
+            let sprites = map.objects.iter().map(|o| &o.sprite);
+            for path in sprites
+                .chain(map.people.iter().map(|p| &p.sprite))
+                .chain([&map.ground])
+            {
+                assert!(
+                    std::path::Path::new("assets").join(path).exists(),
+                    "{name}: {path}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_door_leads_to_open_ground() {
+        for name in MAP_NAMES {
+            let map = get(name);
+            let nav = grid(map);
+            assert!(
+                nav.walkable(nav.cell_at(Vec2::from_array(map.spawn))),
+                "{name}: spawn"
+            );
+            for exit in map.exits.iter().filter(|e| !e.to.is_empty()) {
+                let to = get(&exit.to);
+                let arrive = Vec2::from_array(exit.arrive.expect("arrive"));
+                assert!(
+                    grid(to).walkable(grid(to).cell_at(arrive)),
+                    "{name} -> {}: arrives on a blocked cell",
+                    exit.to
+                );
+                // and arriving doesn't put the hero straight back on the way out
+                for back in to.exits.iter().filter(|e| e.door == exit.door) {
+                    assert!(
+                        arrive.distance(Vec2::new(back.x, back.y)) > crate::interact::EXIT_RADIUS + 4.0,
+                        "{name} -> {}: arrives on the exit back",
+                        exit.to
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn everyone_and_everything_can_be_reached_from_the_spawn() {
+        for name in MAP_NAMES {
+            let map = get(name);
+            let nav = grid(map);
+            let start = nav.cell_at(Vec2::from_array(map.spawn));
+            let spots = map
+                .people
+                .iter()
+                .map(|p| (p.name.clone(), Vec2::new(p.x, p.y)))
+                .chain(map.things.iter().map(|t| (t.name.clone(), Vec2::new(t.x, t.y))))
+                .chain(map.exits.iter().map(|e| (e.door.clone(), Vec2::new(e.x, e.y))));
+            for (what, at) in spots {
+                let goal = nav.nearest_walkable(nav.cell_at(at)).unwrap();
+                assert!(
+                    nav.centre(goal).distance(at) <= crate::interact::REACH + CELL,
+                    "{name}: {what} has no open ground within reach"
+                );
+                assert!(nav.path(start, goal).is_some(), "{name}: can't reach {what}");
+            }
+        }
+    }
+
+    #[test]
+    fn walking_along_the_street_stays_on_it() {
+        // from home's path to the smithy's, the route follows the road instead of cutting over the grass
+        let map = get("hearthvale");
+        let nav = grid(map);
+        let road_y = map.height - 18.0 * CELL - 8.0; // the street's middle in game coordinates
+        let route = nav.route(Vec2::new(120.0, road_y), Vec2::new(900.0, road_y), 6.0);
+        assert!(!route.is_empty());
+        let mut at = Vec2::new(120.0, road_y);
+        for p in route {
+            assert!((p.y - road_y).abs() <= CELL, "the route leaves the street at {p}");
+            at = p;
+        }
+        assert!(at.distance(Vec2::new(900.0, road_y)) < 1.0);
     }
 }

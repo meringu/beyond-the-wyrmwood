@@ -1,7 +1,9 @@
-use crate::map::MapBuilt;
+use crate::Mode;
+use crate::interact::{Goal, Targets};
+use crate::map::{CurrentMap, MapBuilt};
 use crate::nav::NavGrid;
-use crate::save::Save;
 use crate::screen::{self, GameCamera};
+use crate::story::Story;
 use crate::z::ZSync;
 use bevy::{ecs::system::SystemParam, prelude::*};
 use bevy_rapier2d::prelude::*;
@@ -24,7 +26,9 @@ const SPRITE_SHEET: &str = "textures/player.png";
 pub const SPRITE_WIDTH: f32 = 12.0;
 pub const SPRITE_HEIGHT: f32 = 23.0;
 /// The feet: the walking collider's centre, relative to the player's position.
-const FEET: Vec2 = Vec2::new(0.0, (SPRITE_WIDTH - SPRITE_HEIGHT) / 2.0);
+pub const FEET: Vec2 = Vec2::new(0.0, (SPRITE_WIDTH - SPRITE_HEIGHT) / 2.0);
+/// How far the player's position is above the feet.
+pub const FEET_ABOVE: f32 = (SPRITE_HEIGHT - SPRITE_WIDTH) / 2.0;
 const FEET_RADIUS: f32 = SPRITE_WIDTH / 2.0;
 // Each frame of the sheet is 16x32 with the body centred in it.
 const FRAME_WIDTH: u32 = 16;
@@ -36,20 +40,36 @@ pub struct PlayerPlugin;
 
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup.after(MapBuilt))
-            .add_systems(Update, (pointer, walk, animate, show_target).chain());
+        app.add_systems(Startup, setup.after(MapBuilt)).add_systems(
+            Update,
+            (
+                pointer.run_if(in_state(Mode::Explore)),
+                walk,
+                animate,
+                show_target.run_if(in_state(Mode::Explore)),
+            )
+                .chain()
+                .in_set(Walked),
+        );
     }
 }
+
+/// Runs once the hero has moved this frame.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Walked;
+
 
 #[derive(Component)]
 pub struct Player;
 
-/// Where the hero is walking to, as world-space waypoints for the feet.
+/// Where the hero is walking to, as world-space waypoints for the feet (the next one last).
 #[derive(Component, Default)]
 pub struct Route {
-    points: Vec<Vec2>,
+    pub points: Vec<Vec2>,
     /// Where the walk ends, marked on the ground.
-    target: Option<Vec2>,
+    pub target: Option<Vec2>,
+    /// What the walk is for: someone to talk to, a door...
+    pub goal: Option<Goal>,
     stuck: f32,
 }
 
@@ -60,7 +80,8 @@ fn setup(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
     mut layouts: ResMut<Assets<TextureAtlasLayout>>,
-    save: Res<Save>,
+    story: Res<Story>,
+    current: Res<CurrentMap>,
     nav: Res<NavGrid>,
 ) {
     let layout = layouts.add(TextureAtlasLayout::from_grid(
@@ -72,10 +93,9 @@ fn setup(
     ));
 
     // stand on the nearest free spot, in case the map changed under the save; off the map, start afresh
-    let mut feet = Vec2::from_array(save.loaded.position) + FEET;
-    let size = Vec2::new(crate::map::MAP_WIDTH, crate::map::MAP_HEIGHT);
-    if feet.cmplt(Vec2::ZERO).any() || feet.cmpge(size).any() {
-        feet = Vec2::from_array(crate::map::HEARTHVALE.spawn) + FEET;
+    let mut feet = Vec2::from_array(story.position) + FEET;
+    if feet.cmplt(Vec2::ZERO).any() || feet.cmpge(current.size).any() {
+        feet = Vec2::from_array(crate::map::get(&current.name).spawn);
     }
     let feet = nav.nearest_walkable(nav.cell_at(feet)).map_or(feet, |c| {
         if c == nav.cell_at(feet) {
@@ -152,10 +172,11 @@ impl PointerInput<'_, '_> {
     }
 }
 
-/// Tap, click or hold somewhere to walk there.
+/// Tap, click or hold somewhere to walk there. A tap on someone or something walks up to it.
 fn pointer(
     time: Res<Time>,
     input: PointerInput,
+    targets: Targets,
     camera: Single<(&Camera, &GlobalTransform), With<GameCamera>>,
     nav: Res<NavGrid>,
     player: Single<(&Transform, &mut Route), With<Player>>,
@@ -180,6 +201,8 @@ fn pointer(
     *last_target = Some(cell);
     let (transform, mut route) = player.into_inner();
     let feet = transform.translation.truncate() + FEET;
+    route.goal = if just { targets.pick(target) } else { route.goal };
+    let target = route.goal.map_or(target, |g| g.at);
     route.points = nav.route(feet, target, FEET_RADIUS);
     route.target = route.points.last().copied();
     route.points.reverse();
@@ -189,9 +212,14 @@ fn pointer(
 fn walk(
     time: Res<Time>,
     keyboard: Res<ButtonInput<KeyCode>>,
+    mode: Res<State<Mode>>,
     player: Single<(&Transform, &mut Route, &mut Velocity), With<Player>>,
 ) {
     let (transform, mut route, mut velocity) = player.into_inner();
+    if *mode.get() != Mode::Explore {
+        velocity.linear = Vec2::ZERO;
+        return;
+    }
     let key = |a: KeyCode, b: KeyCode| keyboard.pressed(a) || keyboard.pressed(b);
     let axis = |neg: bool, pos: bool| (pos as i32 - neg as i32) as f32;
     let keys = Vec2::new(

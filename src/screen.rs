@@ -37,6 +37,10 @@ pub fn fit(width: u32, height: u32) -> Fit {
 #[derive(Component)]
 pub struct GameCamera;
 
+/// Runs once the camera has been fitted to the window this frame.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct FitCamera;
+
 pub struct ScreenPlugin;
 
 impl Plugin for ScreenPlugin {
@@ -47,6 +51,7 @@ impl Plugin for ScreenPlugin {
                 PostUpdate,
                 (fit_camera, follow_player)
                     .chain()
+                    .in_set(FitCamera)
                     .before(TransformSystems::Propagate),
             );
     }
@@ -70,8 +75,14 @@ fn setup(mut commands: Commands) {
             ..default()
         },
         Projection::Orthographic(OrthographicProjection::default_2d()),
-        Transform::from_xyz(map::MAP_WIDTH / 2.0, map::MAP_HEIGHT / 2.0, 0.0),
+        Transform::default(),
         GameCamera,
+        // the interface hangs off the camera, in front of the world
+        children![(
+            crate::ui::UiRoot,
+            Transform::from_xyz(0.0, 0.0, 500.0),
+            Visibility::default(),
+        )],
     ));
 }
 
@@ -114,6 +125,7 @@ fn fit_camera(
 
 /// Keep the player in the middle of the screen without showing past the map's edges.
 fn follow_player(
+    current: Res<map::CurrentMap>,
     camera: Single<(&mut Transform, &Projection), With<GameCamera>>,
     player: Single<&Transform, (With<Player>, Without<GameCamera>)>,
 ) {
@@ -132,8 +144,8 @@ fn follow_player(
         }
     };
     // whole virtual pixels keep the ground tiles crisp
-    cam.translation.x = centre(player.translation.x, width, map::MAP_WIDTH).round();
-    cam.translation.y = centre(player.translation.y, height, map::MAP_HEIGHT).round();
+    cam.translation.x = centre(player.translation.x, width, current.size.x).round();
+    cam.translation.y = centre(player.translation.y, height, current.size.y).round();
 }
 
 /// Where a point in the window (logical pixels, as touches and the cursor report) lands in the world.

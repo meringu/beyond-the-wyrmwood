@@ -1,0 +1,8 @@
+{
+ "style": "Simple low-resolution 16-bit RPG overworld character, small and chunky, about 26 px tall, few pixels, flat colours with one shade step.",
+ "size": 32,
+ "items": {
+  "smith": "a burly village blacksmith with a leather apron, a bald head, a big black beard and three arms (one extra arm growing from his side)",
+  "cat": "a small fluffy ginger cat sitting, seen from the front-above"
+ }
+}
