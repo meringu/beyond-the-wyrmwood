@@ -51,7 +51,8 @@ def route_vertices(route, width):
     return pts
 
 class Scene:
-    def __init__(self, base, path="dirt"):
+    def __init__(self, base, path="dirt", cols=COLS, rows=ROWS, w=VW, h=VH):
+        self.cols, self.rows, self.w, self.h = cols, rows, w, h
         self.base, self.path, self.areas, self.routes, self.objects, self.fence = base, path, [], [], [], set()
         self.rails = set()  # tile cells; a rail joins its neighbours and the map edge, a dead end gets a buffer
 
@@ -72,10 +73,10 @@ class Scene:
                                        "lab_floor", "lab_top", "ring_floor", "ring_top",
                                        "under_floor", "under_top", "vat_floor", "vat_top",
                                        "arch_floor", "arch_top", "frost", "frost_trail", "ice")}
-        im, problems = Image.new("RGBA", (COLS * 16, ROWS * 16)), []
-        tv = {(x, y): self.terrain(x, y) for x in range(COLS + 1) for y in range(ROWS + 1)}
-        for y in range(ROWS):
-            for x in range(COLS):
+        im, problems = Image.new("RGBA", (self.cols * 16, self.rows * 16)), []
+        tv = {(x, y): self.terrain(x, y) for x in range(self.cols + 1) for y in range(self.rows + 1)}
+        for y in range(self.rows):
+            for x in range(self.cols):
                 cs = [tv[(x, y)], tv[(x + 1, y)], tv[(x, y + 1)], tv[(x + 1, y + 1)]]
                 kinds = set(cs)
                 if len(kinds) == 1:
@@ -89,10 +90,13 @@ class Scene:
                         tiles, up = match[0]
                         tile = tiles[tuple(c == up for c in cs)]
                 im.alpha_composite(tile, (x * 16, y * 16))
-        return im.crop((0, 0, VW, VH)), problems
+        return im.crop((0, 0, self.w, self.h)), problems
 
     def put(self, name, sprite, x, bottom):
-        self.objects.append((name, T(sprite) if isinstance(sprite, str) else sprite, x, bottom))
+        im = T(sprite) if isinstance(sprite, str) else sprite
+        if isinstance(sprite, str):
+            im.path = sprite  # maps.py writes it for the game
+        self.objects.append((name, im, x, bottom))
 
     def entrances(self):
         return [(x + ex, b - ey, n) for n, s, x, b in self.objects for ex, ey in ENTRANCES.get(n, [])]
@@ -100,7 +104,7 @@ class Scene:
     def check(self, ground):
         problems = []
         wet_colours = {NAMED[n] for n in ("night", "dusk", "sky", "ice", "mist", "bone")}
-        is_wet = lambda px, py: 0 <= px < VW and 0 <= py < VH and ground.getpixel((px, py))[:3] in wet_colours
+        is_wet = lambda px, py: 0 <= px < self.w and 0 <= py < self.h and ground.getpixel((px, py))[:3] in wet_colours
         ents = self.entrances()
         pixel_terrain = lambda px, py: self.terrain((px + 8) // 16, (py + 8) // 16)
         for r, w in self.routes:
@@ -111,7 +115,7 @@ class Scene:
                     cx, cy = ex * 16, (ey + (w - 1) / 2) * 16
                 else:
                     cx, cy = (ex + (w - 1) / 2) * 16, ey * 16
-                at_edge = ex <= 0 or ey <= 0 or ex >= COLS or ey >= ROWS - 1
+                at_edge = ex <= 0 or ey <= 0 or ex >= self.cols or ey >= self.rows - 1
                 on_route = end in others
                 at_door = any(abs(cx - dx) <= 12 and abs(cy - dy) <= 12 for dx, dy, _ in ents)
                 if not (at_edge or on_route or at_door):
@@ -148,7 +152,7 @@ class Scene:
     def draw_rails(self, im):
         sheet = T("mine/rails.png")
         def joins(c):
-            return c in self.rails or not (0 <= c[0] < COLS and 0 <= c[1] < ROWS)  # runs on off the map
+            return c in self.rails or not (0 <= c[0] < self.cols and 0 <= c[1] < self.rows)  # runs on off the map
         for cx, cy in self.rails:
             i = sum(b for b, (dx, dy) in zip((1, 2, 4, 8), ((0, -1), (1, 0), (0, 1), (-1, 0)))
                     if joins((cx + dx, cy + dy)))
@@ -554,34 +558,75 @@ def burning():
     lights = [(x + 16, b - 14) for n, sp, x, b in s.objects if n.startswith("fire")]
     return darken(im, lights, radius=44), problems
 
-def hearthvale():
-    s = Scene("grass")
-    s.routes = [([(0, 9), (30, 9)], 2),          # the main street, west to Millrun, east to the fields
-                ([(18, 0), (18, 9)], 2),         # north to the old mine
-                ([(5, 10), (5, 12)], 1),         # down to the pond's jetty
-                ([(26, 10), (26, 16)], 1)]       # to the elder's lodge door
-    s.areas = [("water", lambda x, y: y >= 14 and x <= 10)]
-    for n, x, b in [("cottage_blue", 0, 142), ("barrel", 66, 142), ("inn", 86, 142), ("lamp_post", 168, 142),
-                    ("mayors_hall", 186, 142), ("lamp_post", 268, 142), ("quest_board", 312, 140),
-                    ("cottage_red", 348, 142), ("smithy", 414, 142), ("well", 232, 214), ("market_stall", 136, 214),
-                    ("crate", 114, 214), ("signpost", 104, 192), ("flowers", 40, 200), ("bush", 184, 236),
-                    ("teepee_red", 336, 262), ("teepee_blue", 250, 236), ("fire_pit", 340, 222),
-                    ("drying_rack", 300, 262), ("training_dummy", 176, 262), ("cow", 196, 258)]:
-        s.put(n, f"hearthvale/{n}.png", x, b)
-    s.put("elders_lodge", "hearthvale/elders_lodge.png", 384, 262)
-    s.put("jetty", "river/jetty.png", 64, 230)
-    s.put("oak_tree", "oak_tree.png", 456, 200)
-    people = [("hero", char("hero"), 300, 168), ("pip", char("pip", "west"), 322, 168), ("bram", char("bram"), 140, 172),
-              ("hilde", char("hilde", "east"), 100, 168), ("wenna", char("wenna"), 380, 214),
-              ("gorrin", char("gorrin"), 226, 168), ("guard", char("guard"), 200, 172),
-              ("farmer", char("farmer", "east"), 40, 172)]
+HEARTHVALE_PROPS = [("cottage_blue", 0, 142), ("barrel", 66, 142), ("inn", 86, 142), ("lamp_post", 168, 142),
+    ("mayors_hall", 186, 142), ("lamp_post", 268, 142), ("quest_board", 312, 140),
+    ("cottage_red", 348, 142), ("smithy", 414, 142), ("well", 232, 214), ("market_stall", 136, 214),
+    ("crate", 114, 214), ("signpost", 104, 192), ("flowers", 40, 200), ("bush", 184, 236),
+    ("teepee_red", 336, 262), ("teepee_blue", 250, 236), ("fire_pit", 340, 222),
+    ("drying_rack", 300, 262), ("training_dummy", 176, 262), ("cow", 196, 258), ("elders_lodge", 384, 262)]
+HEARTHVALE_PEOPLE = [("hero", "south", 300, 168), ("pip", "west", 322, 168), ("bram", "south", 140, 172),
+    ("hilde", "east", 100, 168), ("wenna", "south", 380, 214), ("gorrin", "south", 226, 168),
+    ("guard", "south", 200, 172), ("farmer", "east", 40, 172)]
+
+def hearthvale(ox=0, oy=0, cols=COLS, rows=ROWS):
+    """The mock screen, or (with an offset in tiles and a bigger size) the game's town map built round it."""
+    w, h = (VW, VH) if (cols, rows) == (COLS, ROWS) else (cols * 16, rows * 16)
+    s = Scene("grass", cols=cols, rows=rows, w=w, h=h)
+    east = cols if ox else 30
+    s.routes = [([(0, 9 + oy), (east, 9 + oy)], 2),          # the main street, west to Millrun, east to the fields
+                ([(18 + ox, 0), (18 + ox, 9 + oy)], 2),      # north to the old mine
+                ([(5 + ox, 10 + oy), (5 + ox, 12 + oy)], 1),  # down to the pond's jetty
+                ([(26 + ox, 10 + oy), (26 + ox, 16 + oy)], 1)]  # to the elder's lodge door
+    s.areas = [("water", lambda x, y: y >= 14 + oy and x <= 10 + ox)]
+    px, py = ox * 16, oy * 16
+    for n, x, b in HEARTHVALE_PROPS:
+        s.put(n, f"hearthvale/{n}.png", x + px, b + py)
+    s.put("jetty", "river/jetty.png", 64 + px, 230 + py)
+    s.put("oak_tree", "oak_tree.png", 456 + px, 200 + py)
+    people = [(n, char(n, d), x + px, y + py) for n, d, x, y in HEARTHVALE_PEOPLE]
+    return s, people
+
+def hearthvale_mock():
+    s, people = hearthvale()
     return s.render(people=people)
+
+# The game's town: the mock in the middle of a bigger clearing, ringed by trees.
+TOWN = dict(ox=9, oy=7, cols=48, rows=30)
+
+def hearthvale_town():
+    s, people = hearthvale(**TOWN)
+    ox, oy = TOWN["ox"], TOWN["oy"]
+    pond = lambda x, y: ((x - ox - 2) / 9.5) ** 2 + ((y - oy - 19) / 5.5) ** 2 <= 1 and y >= oy + 14
+    s.areas = [("water", pond)]
+    rng = random.Random(7)
+    sprites = {"oak_tree": "oak_tree.png", "pine_tree": "woods/pine_tree.png", "bush": "hearthvale/bush.png"}
+    inner = (ox * 16, oy * 16 + 24, (ox + 30) * 16, (oy + 17) * 16)  # the mock's screen, left as it is
+    on_path = {v for r, w in s.routes for v in route_vertices(r, w)}
+    for _ in range(3000):
+        n = rng.choice(["oak_tree", "oak_tree", "pine_tree", "bush"])
+        spr = T(sprites[n])
+        x, b = rng.randrange(-8, s.w - spr.width + 8), rng.randrange(spr.height // 2, s.h + 12)
+        cx = x + spr.width // 2
+        # trees thicken towards the map's edge: none inside the town, a wood at the rim
+        gap = max(inner[0] - cx, cx - inner[2], inner[1] - b, b - inner[3] - 24, 0)
+        if rng.random() > min(gap / 96, 1) * 0.8:
+            continue
+        cells = {((x + dx) // 16 + i, (b + dy) // 16 + j) for dx in (0, spr.width) for dy in (-24, 0)
+                 for i in (-1, 0, 1) for j in (0, 1)}
+        if cells & on_path or any(pond(*c) for c in cells):
+            continue
+        top = b - min(spr.height, 12)  # the same base boxes check() compares
+        if any(x < X + o.width and X < x + spr.width and top < B and B - min(o.height, 12) < b
+               for _, o, X, B in s.objects):
+            continue
+        s.put(n, sprites[n], x, b)
+    return s, people
 
 if __name__ == "__main__":
     bad = 0
-    for name in sys.argv[1:] or ("hearthvale", "fields", "woods", "river", "mine_outside", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring", "undercroft", "vats_room", "archive", "surface"):
+    for name in sys.argv[1:] or ("hearthvale_mock", "fields", "woods", "river", "mine_outside", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring", "undercroft", "vats_room", "archive", "surface"):
         im, problems = globals()[name]()
-        scale(im, 2).save(os.path.join(OUT, f"{name.replace('_', '-')}-mock.png"))
+        scale(im, 2).save(os.path.join(OUT, f"{name.removesuffix('_mock').replace('_', '-')}-mock.png"))
         for p in problems:
             print(f"{name}: {p}")
         bad += len(problems)

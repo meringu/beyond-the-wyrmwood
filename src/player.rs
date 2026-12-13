@@ -71,8 +71,12 @@ fn setup(
         None,
     ));
 
-    // stand on the nearest free spot, in case the map changed under the save
-    let feet = Vec2::from_array(save.loaded.position) + FEET;
+    // stand on the nearest free spot, in case the map changed under the save; off the map, start afresh
+    let mut feet = Vec2::from_array(save.loaded.position) + FEET;
+    let size = Vec2::new(crate::map::MAP_WIDTH, crate::map::MAP_HEIGHT);
+    if feet.cmplt(Vec2::ZERO).any() || feet.cmpge(size).any() {
+        feet = Vec2::from_array(crate::map::HEARTHVALE.spawn) + FEET;
+    }
     let feet = nav.nearest_walkable(nav.cell_at(feet)).map_or(feet, |c| {
         if c == nav.cell_at(feet) {
             feet

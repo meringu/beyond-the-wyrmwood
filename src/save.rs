@@ -21,7 +21,7 @@ impl Default for SaveData {
         Self {
             version: VERSION,
             area: "hearthvale".into(),
-            position: [crate::map::MAP_WIDTH / 2.0, crate::map::MAP_HEIGHT / 2.0],
+            position: crate::map::HEARTHVALE.spawn,
         }
     }
 }
