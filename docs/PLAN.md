@@ -3,15 +3,21 @@
 The game is **Beyond the Wyrmwood**, at https://beyond-the-wyrmwood.henare.dev.
 
 Goal: a complete RPG of about 4 hours that plays well on a phone and in a desktop browser, built on this Bevy
-codebase. Each step ends at a checkpoint where Henry reviews the work before the next step starts.
+codebase.
 
-| # | Step | Output | Status |
-|---|------|--------|--------|
-| 1 | Game design brief | [`design/brief.md`](design/brief.md) | Done: approved 2026-12-12 |
-| 2 | Art direction | [`design/art-direction.md`](design/art-direction.md): the palette, current sprites recoloured to it, a mood image per area, size rules | **Waiting for checkpoint 2** |
-| 3 | Full art | Tilesets, characters, enemies, items and interface in batches, with a mock screen per area | Areas 1–14 drawn (art direction §6–14); next: the Spire, then animation, items, portraits and interface |
-| 4 | First level | Phone-ready base (touch, scaling, saving), paths, doors, dialogue, quests and combat, all in Hearthvale | Not started |
-| 5 | Rest of the game | One act at a time, each with a playable build | Not started |
+**How we work (from 2026-12-13):** the game is built chapter by chapter, one area per chapter in the
+[brief's order](design/brief.md#8-world-map-and-areas), and it is playable from the start: every push to `main` publishes
+to the site, so each chapter grows a game you can already play on a phone. There are no sign-off gates; art is
+reworked whenever playing shows it needs it. Every piece of feedback becomes a check (in `tools/art/qc.py`,
+`tools/art/scenes.py` or the game's tests) that covers what already exists as well as what comes next.
+
+| Track | Status |
+|---|---|
+| Brief | [`design/brief.md`](design/brief.md), approved 2026-12-12 |
+| Art direction | [`design/art-direction.md`](design/art-direction.md): palette, rules, a mock per area (§6–14) |
+| Art | Areas 1–14 drawn; to do: the Spire, walk cycles, combat frames, items, portraits, interface. Drawn as chapters need them |
+| Chapter 1: Hearthvale | Next. Phone base (touch, scaling, saving), the town map from the mock, paths and doors, talking, a first quest, a first fight with the training dummy |
+| Chapters 2–15 | One area each, in order |
 
 ## Sources
 
