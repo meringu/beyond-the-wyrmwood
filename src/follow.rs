@@ -10,6 +10,8 @@ use std::collections::VecDeque;
 
 /// How far behind your feet Pip walks, along the way you went.
 const GAP: f32 = 18.0;
+/// How far to the side Pip stands on arriving somewhere.
+const SIDE: f32 = 14.0;
 const SPRITES: &str = "textures/hearthvale/characters/pip";
 
 #[derive(Component)]
@@ -75,10 +77,12 @@ fn follow(
 ) {
     let me = player.translation.truncate() + FEET;
     let joined = story.has("pip_joined");
+    // beside you, on the side towards the nearer edge of the map (where you most likely came from), so Pip
+    // never stands over you
+    let beside = me + Vec2::new(if me.x < current.size.x / 2.0 { -SIDE } else { SIDE }, 1.0);
     let Ok((e, mut f, mut tf, mut sprite)) = pips.single_mut() else {
         if joined {
-            // a step behind you, below on the screen
-            let feet = me + Vec2::new(-12.0, 0.0);
+            let feet = beside;
             commands.spawn((
                 Follower { trail: VecDeque::from([feet, me]), feet, dir: "east", shown: "east", map: current.name.clone(), walked: 0.0 },
                 Sprite::from_image(asset_server.load(format!("{SPRITES}_east.png"))),
@@ -96,8 +100,8 @@ fn follow(
     if f.map != current.name {
         // through a door: Pip comes through right behind you
         f.map = current.name.clone();
-        f.trail = VecDeque::from([me + Vec2::new(0.0, -6.0), me]);
-        f.feet = me + Vec2::new(0.0, -6.0);
+        f.trail = VecDeque::from([beside, me]);
+        f.feet = beside;
     }
     if f.trail.back().is_none_or(|b| b.distance(me) > 1.0) {
         f.trail.push_back(me);

@@ -441,7 +441,9 @@ fn draw(
     // fighters
     let party = fight.party;
     for (i, f) in fight.fighters.iter().enumerate() {
-        if !f.hero && hp(i) <= 0 && !beat.is_some_and(|bt| bt.target == Some(i)) {
+        // a beaten foe stays only for the beat that beats it (it blinks out); while the next hero chooses, it's gone
+        let beaten_now = matches!(b.phase, Phase::Playing(_)) && beat.is_some_and(|bt| bt.target == Some(i));
+        if !f.hero && hp(i) <= 0 && !beaten_now {
             continue;
         }
         let feet = spot(&v, i, party);
