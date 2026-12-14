@@ -106,9 +106,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
   };
   const approach = async (x, y) => {
+    const start = (await state()).map;
     for (let i = 0; i < 40; i++) {
       await settle();
       const s = await state();
+      if (s.map !== start && s.mode === "Explore") {
+        // walked through a door on the way: a player would step back out
+        console.log(`walked into ${s.map} on the way to ${x},${y} in ${start}; going back out`);
+        await snap(`strayed-into-${s.map}`);
+        const out = JSON.parse(fs.readFileSync(path.join(dist, "assets/maps", s.map + ".json"))).exits.find((e) => e.to === start);
+        if (!out) throw new Error(`no way back from ${s.map} to ${start}`);
+        await rawTap(out.x, out.y);
+        await sleep(1500);
+        continue;
+      }
       if (onScreen(s, x, y)) return;
       // like a player following the paths: the furthest point on screen along a way there (a straight line from the
       // Boar Chief's den to the woods' west edge runs into trees, and the hero never got there)
@@ -133,6 +144,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           if (rows[cy] && cx >= 0 && cx < rows[cy].length) rows[cy][cx] = true;
     }
     return (grids[name] = rows);
+  };
+  // where a tap would be taken for a door (its spot, or the building it opens): a waypoint there walks the hero inside
+  const doorZones = {};
+  const onDoor = (name, px, py) => {
+    if (!doorZones[name]) {
+      const m = JSON.parse(fs.readFileSync(path.join(dist, "assets/maps", name + ".json")));
+      doorZones[name] = m.exits.map((e) => [e, m.objects.find((o) => o.name === e.door)]);
+    }
+    return doorZones[name].some(([e, o]) => Math.hypot(e.x - px, e.y - py) <= 20 ||
+      (o && px >= o.x - 4 && px <= o.x + o.w + 4 && py >= o.y - 4 && py <= o.y + o.h + 4));
   };
   const waypoint = (s, x, y) => {
     const g = openGrid(s.map);
@@ -160,7 +181,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     for (let k = best; k !== -1; k = prev.get(k)) pathCells.push([(k % W) * 16 + 8, Math.floor(k / W) * 16 + 8]);
     pathCells.reverse();
     let pick = null;
-    for (const p of pathCells) if (onScreen(s, p[0], p[1], 30)) pick = p; else if (pick) break;
+    for (const p of pathCells) {
+      if (!onScreen(s, p[0], p[1], 30)) { if (pick) break; continue; }
+      if (!onDoor(s.map, p[0], p[1])) pick = p;
+    }
     return pick && Math.hypot(pick[0] - s.feet[0], pick[1] - s.feet[1]) > 20 ? pick : null;
   };
   const tapWorld = async (x, y) => {
