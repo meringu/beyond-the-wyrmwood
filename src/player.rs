@@ -295,7 +295,6 @@ fn animate(
         let Ok((mut pose, mut sprite)) = sprites.get_mut(child) else {
             continue;
         };
-        let was_walking = pose.walked > 0.0;
         if velocity.length() > 1.0 {
             pose.dir = crate::follow::direction(velocity);
             pose.walked += time.delta_secs();
@@ -303,6 +302,6 @@ fn animate(
             pose.walked = 0.0;
         }
         let (dir, walked) = (pose.dir, pose.walked);
-        crate::follow::show(SPRITES, dir, walked, was_walking, &mut pose.shown, &mut sprite, &asset_server, &mut layouts, &mut walk_layout);
+        crate::follow::show(SPRITES, dir, walked, &mut pose.shown, &mut sprite, &asset_server, &mut layouts, &mut walk_layout);
     }
 }

@@ -145,14 +145,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     return (grids[name] = rows);
   };
-  // where a tap would be taken for a door (its spot, or the building it opens): a waypoint there walks the hero inside
-  const doorZones = {};
-  const onDoor = (name, px, py) => {
-    if (!doorZones[name]) {
+  // where a tap would be taken for something (a door or the building it opens, a thing or its sprite, a person):
+  // a waypoint there walks the hero inside or starts a look or a talk
+  const tapZones = {};
+  const onTarget = (name, px, py) => {
+    if (!tapZones[name]) {
       const m = JSON.parse(fs.readFileSync(path.join(dist, "assets/maps", name + ".json")));
-      doorZones[name] = m.exits.map((e) => [e, m.objects.find((o) => o.name === e.door)]);
+      const near = (e) => e.door ? m.objects.find((o) => o.name === e.door)
+        : m.objects.find((o) => o.name === e.name && Math.hypot(o.x + o.w / 2 - e.x, o.y + o.h / 2 - e.y) <= 48);
+      tapZones[name] = [...m.exits, ...m.things, ...m.people].map((e) => [e, near(e)]);
     }
-    return doorZones[name].some(([e, o]) => Math.hypot(e.x - px, e.y - py) <= 20 ||
+    return tapZones[name].some(([e, o]) => Math.hypot(e.x - px, e.y - py) <= 20 ||
       (o && px >= o.x - 4 && px <= o.x + o.w + 4 && py >= o.y - 4 && py <= o.y + o.h + 4));
   };
   const waypoint = (s, x, y) => {
@@ -183,7 +186,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     let pick = null;
     for (const p of pathCells) {
       if (!onScreen(s, p[0], p[1], 30)) { if (pick) break; continue; }
-      if (!onDoor(s.map, p[0], p[1])) pick = p;
+      if (!onTarget(s.map, p[0], p[1])) pick = p;
     }
     return pick && Math.hypot(pick[0] - s.feet[0], pick[1] - s.feet[1]) > 20 ? pick : null;
   };

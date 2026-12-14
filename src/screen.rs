@@ -128,6 +128,7 @@ fn fit_camera(
 
 /// Keep the player in the middle of the screen without showing past the map's edges.
 fn follow_player(
+    window: Single<&Window>,
     current: Res<map::CurrentMap>,
     camera: Single<(&mut Transform, &Projection), With<GameCamera>>,
     player: Single<&Transform, (With<Player>, Without<GameCamera>)>,
@@ -146,9 +147,16 @@ fn follow_player(
             pos.clamp(view / 2.0, size - view / 2.0)
         }
     };
-    // whole virtual pixels keep the ground tiles crisp
-    cam.translation.x = centre(player.translation.x, width, current.size.x).round();
-    cam.translation.y = centre(player.translation.y, height, current.size.y).round();
+    // whole screen pixels: the ground stays crisp, and on a big screen (4 or 5 screen pixels to a virtual one) the
+    // view glides rather than jumping a virtual pixel at a time (Henry 2026-12-14: "snaps per pixel, a bit jumpy")
+    let scale = fit(window.physical_width(), window.physical_height()).scale as f32;
+    cam.translation.x = snap(centre(player.translation.x, width, current.size.x), scale);
+    cam.translation.y = snap(centre(player.translation.y, height, current.size.y), scale);
+}
+
+/// `at` (virtual pixels) on the nearest whole screen pixel, `scale` screen pixels to a virtual one.
+pub fn snap(at: f32, scale: f32) -> f32 {
+    (at * scale).round() / scale
 }
 
 /// Where a point in the window (logical pixels, as touches and the cursor report) lands in the world.
@@ -165,6 +173,20 @@ pub fn window_to_world(camera: &Camera, transform: &GlobalTransform, point: Vec2
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Henry 2026-12-14: on a big screen the view jumped a whole virtual pixel (4 or 5 screen pixels) at a time.
+    /// The camera now stays within half a screen pixel of where it should be, always on a whole screen pixel.
+    #[test]
+    fn the_camera_glides_by_screen_pixels() {
+        for scale in [1.0, 3.0, 4.0, 5.0] {
+            for i in 0..1000 {
+                let x = 100.0 + i as f32 * 0.037;
+                let at = snap(x, scale);
+                assert!((at - x).abs() * scale <= 0.5 + 1e-3, "x{scale}: {at} for {x}");
+                assert!((at * scale - (at * scale).round()).abs() < 1e-3);
+            }
+        }
+    }
 
     #[test]
     fn phones_held_sideways() {

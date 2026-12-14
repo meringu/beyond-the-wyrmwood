@@ -152,6 +152,12 @@ fn follow(
     }
     // a step behind you, or further back if that's where someone stands
     let feet: Vec<Vec2> = people.iter().map(|n| n.feet).collect();
+    // when you turn back the way you came, or set off after Pip stepped up beside you, the spot a step back along
+    // your trail is under you: Pip walked through you there, hidden by your sprite (Henry 2026-12-14: Pip flashed
+    // out when he tapped to move). Pip follows on from where Pip stands instead.
+    if folds_back(&f.trail, me) {
+        f.trail = VecDeque::from([f.feet, me]);
+    }
     let mut to = clear_of(&f.trail, &feet).unwrap_or(f.feet);
     // once you stop, Pip steps up beside you rather than stand behind you, where Pip's sprite would cover yours
     // (walking up the screen, a step behind is in front of you)
@@ -168,17 +174,16 @@ fn follow(
         to = f.feet + (to - f.feet).normalize() * most;
     }
     let step = to - f.feet;
-    let was_walking = f.walked > 0.0;
     (f.walked, f.paused, f.heading) = stride(f.walked, f.paused, f.heading, step, dt);
     if f.walked > 0.0 && f.heading.length() > 5.0 {
         f.dir = direction(f.heading);
     }
     f.feet = to;
-    let at = f.feet.round();
-    tf.translation.x = at.x;
-    tf.translation.y = at.y;
+    // not rounded to whole pixels: the camera keeps the screen crisp, and a rounded Pip shuddered beside you
+    tf.translation.x = f.feet.x;
+    tf.translation.y = f.feet.y;
     let (dir, walked) = (f.dir, f.walked);
-    show(SPRITES, dir, walked, was_walking, &mut f.shown, &mut sprite, &asset_server, &mut layouts, &mut walk_layout);
+    show(SPRITES, dir, walked, &mut f.shown, &mut sprite, &asset_server, &mut layouts, &mut walk_layout);
 }
 
 /// Pip's walk after a step of `step` over `dt` seconds: the walk clock runs by distance (one frame per tenth
@@ -195,38 +200,37 @@ fn stride(walked: f32, paused: f32, heading: Vec2, step: Vec2, dt: f32) -> (f32,
     }
 }
 
-/// Draws an 8-direction character: walking, the walk sheet's frame for the way it goes (`walked` seconds in);
-/// standing, the still sprite. `shown` is the still direction on screen ("" while walking).
+/// Draws an 8-direction character from its walk sheet: walking, the frame for the way it goes (`walked` seconds
+/// in); standing, the walk's first frame (feet together), so standing still looks like the walk (Henry 2026-12-14:
+/// Pip's hair changed on stopping, since the separate still sprites are drawn a little differently). `shown` is
+/// the still direction on screen ("" while walking).
 #[allow(clippy::too_many_arguments)]
 pub fn show(
     name: &str,
     dir: &'static str,
     walked: f32,
-    was_walking: bool,
     shown: &mut &'static str,
     sprite: &mut Sprite,
     asset_server: &AssetServer,
     layouts: &mut Assets<TextureAtlasLayout>,
     walk_layout: &mut Option<Handle<TextureAtlasLayout>>,
 ) {
-    if walked > 0.0 {
-        let layout = walk_layout
-            .get_or_insert_with(|| {
-                layouts.add(TextureAtlasLayout::from_grid(UVec2::splat(32), WALK_FRAMES as u32, WALK_ROWS.len() as u32, None, None))
-            })
-            .clone();
-        let row = WALK_ROWS.iter().position(|d| *d == dir).unwrap_or(0);
-        let index = row * WALK_FRAMES + (walked / FRAME) as usize % WALK_FRAMES;
-        if !was_walking || sprite.texture_atlas.is_none() {
-            sprite.image = asset_server.load(format!("{name}_walk.png"));
-        }
-        sprite.texture_atlas = Some(TextureAtlas { layout, index });
-        *shown = "";
-    } else if *shown != dir {
-        *shown = dir;
-        sprite.texture_atlas = None;
-        sprite.image = asset_server.load(format!("{name}_{dir}.png"));
+    let walking = walked > 0.0;
+    if !walking && *shown == dir && sprite.texture_atlas.is_some() {
+        return;
     }
+    let layout = walk_layout
+        .get_or_insert_with(|| {
+            layouts.add(TextureAtlasLayout::from_grid(UVec2::splat(32), WALK_FRAMES as u32, WALK_ROWS.len() as u32, None, None))
+        })
+        .clone();
+    if sprite.texture_atlas.is_none() {
+        sprite.image = asset_server.load(format!("{name}_walk.png"));
+    }
+    let row = WALK_ROWS.iter().position(|d| *d == dir).unwrap_or(0);
+    let frame = if walking { (walked / FRAME) as usize % WALK_FRAMES } else { 0 };
+    sprite.texture_atlas = Some(TextureAtlas { layout, index: row * WALK_FRAMES + frame });
+    *shown = if walking { "" } else { dir };
 }
 
 /// Where Pip stands once you stop: at your side (the side Pip is on, else the other), on open ground, off
@@ -237,6 +241,11 @@ pub fn beside_you(me: Vec2, pip: Vec2, people: &[Vec2], open: impl Fn(Vec2) -> b
         .into_iter()
         .map(|sx| me + Vec2::new(sx * SIDE, 2.0))
         .find(|&p| open(p) && people.iter().all(|q| q.distance(p) >= KEEP_OFF))
+}
+
+/// Whether the spot a step behind you along your trail is so close to you that Pip would stand on you.
+pub fn folds_back(trail: &VecDeque<Vec2>, me: Vec2) -> bool {
+    behind(trail, GAP).is_some_and(|p| p.distance(me) < GAP / 2.0)
 }
 
 /// Where Pip goes: a step behind you along your trail, or further back while that spot is on someone's feet.
@@ -304,6 +313,25 @@ mod tests {
         assert!(other.x > me.x);
         // a wall on both sides: Pip stays where it was
         assert_eq!(beside_you(me, behind, &[], |_| false), None);
+    }
+
+    /// Henry 2026-12-14: tapping to move, Pip flashed out. You had walked east and turned back west, so a step back
+    /// along your trail was under you and Pip walked through you. Pip now follows on from where Pip stands.
+    #[test]
+    fn pip_does_not_walk_through_you_when_you_turn_back() {
+        let mut trail: VecDeque<Vec2> = (0..=20).map(|x| Vec2::new(x as f32 * 4.0, 0.0)).collect();
+        let pip = behind(&trail, GAP).unwrap();
+        // two steps back west
+        trail.push_back(Vec2::new(76.0, 0.0));
+        trail.push_back(Vec2::new(72.0, 0.0));
+        let me = Vec2::new(72.0, 0.0);
+        assert!(folds_back(&trail, me));
+        let fresh = VecDeque::from([pip, me]);
+        assert!(!folds_back(&fresh, me));
+        assert!(behind(&fresh, GAP).unwrap().distance(me) >= GAP / 2.0);
+        // walking straight on doesn't fold
+        trail = (0..=20).map(|x| Vec2::new(x as f32 * 4.0, 0.0)).collect();
+        assert!(!folds_back(&trail, Vec2::new(80.0, 0.0)));
     }
 
     #[test]
