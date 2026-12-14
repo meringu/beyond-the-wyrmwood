@@ -15,7 +15,7 @@ use crate::story::{MAX_POTIONS, Step, Story};
 use crate::talk::StartTalk;
 use crate::ui::{self, Hit, ShowNote, UiRoot, View};
 use bevy::{prelude::*, sprite::Anchor};
-use rules::{Action, Fight, Outcome, Skill};
+use rules::{Action, Fight, Fx, Kind, Outcome, Skill};
 
 /// Start the fight with this id.
 #[derive(Message)]
@@ -49,11 +49,14 @@ pub struct Battle {
 #[derive(Component)]
 struct BattleView;
 
-/// Shakes for a moment (whoever was just hit): seconds left, and where it stands.
+/// A fighter on screen: their slot and where they stand. `anim` moves them about from there.
 #[derive(Component)]
-struct Shake(f32, f32);
+struct Stand {
+    slot: usize,
+    home: Vec2,
+}
 
-/// A number floating up from a hit.
+/// A number floating up from a hit: seconds since it appeared (negative until the blow lands).
 #[derive(Component)]
 struct Float(f32);
 
@@ -80,7 +83,7 @@ impl Plugin for BattlePlugin {
             .add_systems(Update, start)
             .add_systems(
                 Update,
-                (input, play, draw, shake, float)
+                (input, play, draw, anim, particles, float)
                     .chain()
                     .run_if(in_state(Mode::Battle)),
             );
@@ -343,10 +346,7 @@ fn draw(
         if !f.hero && hp(i) <= 0 && !beat.is_some_and(|bt| bt.target == Some(i)) {
             continue;
         }
-        let mut feet = spot(&v, i.min(4));
-        if beat.is_some_and(|bt| bt.actor == Some(i)) && matches!(b.phase, Phase::Playing(_)) {
-            feet.x += if f.hero { 12.0 } else { -12.0 };
-        }
+        let feet = spot(&v, i.min(4));
         let body = if f.hero {
             commands
                 .spawn((
@@ -367,6 +367,7 @@ fn draw(
                 ))
                 .id()
         };
+        commands.entity(body).insert(Stand { slot: i, home: feet });
         if f.name == "Rat King" {
             // a crown: well, a thimble
             for (dx, dy, w, h) in [(-10.0, 16.0, 9.0, 2.0), (-10.0, 18.0, 1.0, 2.0), (-6.0, 18.0, 1.0, 3.0), (-2.0, 18.0, 1.0, 2.0)] {
@@ -381,17 +382,14 @@ fn draw(
         if let Some(bt) = beat
             && bt.target == Some(i)
             && matches!(b.phase, Phase::Playing(_))
+            && let Some((n, heal)) = bt.popup
         {
-            if bt.popup.is_some_and(|(_, heal)| !heal) {
-                commands.entity(body).insert(Shake(0.35, feet.x));
-            }
-            if let Some((n, heal)) = bt.popup {
-                let text = if heal { format!("+{n}") } else { format!("{n}") };
-                let p = commands
-                    .spawn((Float(0.0), Transform::from_translation((feet + Vec2::new(-4.0, height(f) + 4.0)).extend(5.0)), Visibility::default(), ChildOf(holder)))
-                    .id();
-                font.spawn_shadowed(&mut commands, p, &text, Vec2::ZERO, if heal { ui::GRASS } else { ui::GOLD });
-            }
+            let text = if heal { format!("+{n}") } else { format!("{n}") };
+            let shown = if heal { 0.2 } else { IMPACT };
+            let p = commands
+                .spawn((Float(-shown), Transform::from_translation((feet + Vec2::new(-4.0, height(f) + 4.0)).extend(5.0)), Visibility::default(), ChildOf(holder)))
+                .id();
+            font.spawn_shadowed(&mut commands, p, &text, Vec2::ZERO, if heal { ui::GRASS } else { ui::GOLD });
         }
         if !f.hero {
             // health and stagger under the feet; the next move above the head
@@ -424,6 +422,10 @@ fn draw(
                 i,
             ));
         }
+    }
+
+    if let (Phase::Playing(_), Some(bt)) = (b.phase, beat) {
+        effects(&mut commands, holder, fight, bt, &v);
     }
 
     // the log, top middle
@@ -508,19 +510,387 @@ fn draw(
     }
 }
 
-fn shake(time: Res<Time>, mut q: Query<(&mut Shake, &mut Transform)>) {
-    for (mut s, mut t) in &mut q {
-        s.0 -= time.delta_secs();
-        let dx = if s.0 > 0.0 && (s.0 * 30.0) as i32 % 2 == 0 { 2.0 } else { 0.0 };
-        t.translation.x = s.1 + dx;
-    }
-}
-
-fn float(time: Res<Time>, mut q: Query<(&mut Float, &mut Transform)>) {
-    for (mut f, mut t) in &mut q {
+fn float(time: Res<Time>, mut q: Query<(&mut Float, &mut Transform, &mut Visibility)>) {
+    for (mut f, mut t, mut vis) in &mut q {
+        if f.0 < 0.0 {
+            f.0 += time.delta_secs();
+            *vis = Visibility::Hidden;
+            continue;
+        }
+        *vis = Visibility::Inherited;
         let before = (f.0 * 24.0) as i32;
         f.0 += time.delta_secs();
         let after = (f.0 * 24.0).min(14.0) as i32;
         t.translation.y += (after - before.min(14)) as f32;
+    }
+}
+
+// ---- animation -------------------------------------------------------------------------------------------
+//
+// Each beat lasts BEAT_SECONDS. A blow: the attacker winds up, runs at the target, lands the blow at IMPACT
+// (the target is knocked back and flashes, sparks fly, the number pops up), holds, and walks back. Everything
+// moves by whole virtual pixels and nothing is scaled or turned (art direction §3).
+
+/// When a blow lands, seconds into the beat.
+const IMPACT: f32 = 0.3;
+const WIND_UP: f32 = 0.1;
+const HOLD_UNTIL: f32 = 0.5;
+const BACK_BY: f32 = 0.74;
+/// How far in front of the target an attacker stops.
+const CONTACT: f32 = 24.0;
+/// The hero's frames: walking right, walking left (the sheet's rows).
+const HERO_RIGHT: usize = 8;
+const HERO_LEFT: usize = 4;
+
+fn ease(s: f32) -> f32 {
+    let s = s.clamp(0.0, 1.0);
+    s * s * (3.0 - 2.0 * s)
+}
+
+/// 0 → 1 → 0 over `from..to`.
+fn bump(t: f32, from: f32, to: f32) -> f32 {
+    if t <= from || t >= to { 0.0 } else { (std::f32::consts::PI * (t - from) / (to - from)).sin() }
+}
+
+/// Which way a fighter faces: the hero right, foes left.
+fn facing(slot: usize) -> f32 {
+    if slot == 0 { 1.0 } else { -1.0 }
+}
+
+/// A beat whose move lands a blow on its target.
+fn lands(bt: &rules::Beat) -> bool {
+    matches!(bt.fx, Fx::Hit(_) | Fx::Big) && bt.popup.is_some_and(|(_, heal)| !heal)
+}
+
+/// Where a fighter is drawn this moment, relative to where they stand, and how: tint, shown, hero frame.
+struct Pose {
+    off: Vec2,
+    color: Color,
+    shown: bool,
+    frame: usize,
+}
+
+fn pose(battle: &Battle, fight: &Fight, slot: usize, homes: &[(usize, Vec2)], clock: f32) -> Pose {
+    let mut p = Pose { off: Vec2::ZERO, color: Color::WHITE, shown: true, frame: HERO_RIGHT };
+    let dir = facing(slot);
+    let home_of = |i: usize| homes.iter().find(|(s, _)| *s == i).map(|(_, h)| *h);
+    let Phase::Playing(n) = battle.phase else {
+        // between turns everyone breathes, a pixel up and down, out of step with each other
+        let up = ((clock * 1.5 + slot as f32 * 0.37) % 1.0) < 0.5;
+        p.off.y = if up { 1.0 } else { 0.0 };
+        if battle.phase == Phase::Over && slot == 0 {
+            if fight.outcome() == Outcome::Won {
+                p.off.y = ((clock * 7.0).sin().abs() * 6.0).round();
+            } else {
+                p.off.y = 0.0;
+                p.color = Color::srgb(0.45, 0.45, 0.55);
+            }
+        }
+        return p;
+    };
+    let Some(bt) = fight.beats.get(n) else { return p };
+    let t = battle.t;
+    if bt.actor == Some(slot) {
+        match bt.fx {
+            Fx::Hit(Kind::Strike) | Fx::Big if bt.target.is_some_and(|tg| tg != slot) => {
+                let home = home_of(slot).unwrap_or_default();
+                let target = bt.target.and_then(home_of).unwrap_or(home);
+                let to = Vec2::new(target.x - dir * CONTACT, target.y) - home;
+                let big = bt.fx == Fx::Big;
+                let back = Vec2::new(-dir * if big { 8.0 } else { 3.0 }, 0.0);
+                p.off = if t < WIND_UP {
+                    back * ease(t / WIND_UP)
+                } else if t < IMPACT {
+                    let s = (t - WIND_UP) / (IMPACT - WIND_UP);
+                    let hop = if big { 12.0 * (std::f32::consts::PI * s).sin() } else { 0.0 };
+                    back.lerp(to, s * s) + Vec2::new(0.0, hop)
+                } else if t < HOLD_UNTIL {
+                    to
+                } else {
+                    to.lerp(Vec2::ZERO, ease((t - HOLD_UNTIL) / (BACK_BY - HOLD_UNTIL)))
+                };
+                let step = (t * 14.0) as usize % 4;
+                p.frame = if (WIND_UP..IMPACT).contains(&t) {
+                    HERO_RIGHT + step
+                } else if (HOLD_UNTIL..BACK_BY).contains(&t) {
+                    HERO_LEFT + step
+                } else if (IMPACT..HOLD_UNTIL).contains(&t) {
+                    HERO_RIGHT + 1
+                } else {
+                    HERO_RIGHT
+                };
+                if slot != 0 && (WIND_UP..BACK_BY).contains(&t) && !(IMPACT..HOLD_UNTIL).contains(&t) {
+                    // a rat scuttles
+                    p.off.y += (step % 2) as f32;
+                }
+            }
+            Fx::Hit(Kind::Water) => p.off.x = dir * (6.0 * bump(t, 0.0, 0.45)).round(),
+            Fx::Hit(Kind::Shock) => p.off.y = (6.0 * bump(t, 0.0, 0.4)).round(),
+            Fx::Guard => p.off.x = -dir * (3.0 * bump(t, 0.0, 0.35)).round(),
+            Fx::Heal => {
+                p.off.y = (3.0 * bump(t, 0.0, 0.3)).round();
+                if (0.2..0.45).contains(&t) {
+                    p.color = Color::srgb(0.75, 1.6, 0.75);
+                }
+            }
+            Fx::Charge => {
+                p.off.x = if (t * 30.0) as i32 % 2 == 0 { 1.0 } else { -1.0 };
+                if (t * 6.0) as i32 % 2 == 1 {
+                    p.color = Color::srgb(1.6, 0.95, 0.6);
+                }
+            }
+            Fx::Idle => p.off.y = (3.0 * (bump(t, 0.0, 0.25) + bump(t, 0.3, 0.55))).round(),
+            _ => {}
+        }
+    }
+    if bt.target == Some(slot) {
+        match bt.fx {
+            _ if lands(bt) && t >= IMPACT => {
+                let k = t - IMPACT;
+                // knocked back, away from whoever hit them
+                p.off.x += -dir * (7.0 * (1.0 - k / 0.25).max(0.0)).round();
+                if k < 0.07 {
+                    p.color = Color::linear_rgb(8.0, 8.0, 8.0);
+                } else if k < 0.4 && (k * 14.0) as i32 % 2 == 0 {
+                    p.color = Color::srgb(1.0, 0.4, 0.4);
+                }
+                let beaten = bt.hp.get(slot).is_some_and(|&hp| hp <= 0);
+                if beaten && slot != 0 && t > HOLD_UNTIL {
+                    // a beaten foe blinks out
+                    p.shown = t < 0.85 && (t * 20.0) as i32 % 2 == 0;
+                    p.off.y -= ((t - HOLD_UNTIL) * 12.0).round();
+                }
+            }
+            Fx::Reel => p.off.x += (2.0 * (t * 16.0).sin()).round(),
+            Fx::Summon => {
+                // the newcomer scurries in from the right
+                let s = (t / 0.45).min(1.0);
+                p.off.x += (160.0 * (1.0 - s) * (1.0 - s)).round();
+                p.off.y += ((s * std::f32::consts::PI * 3.0).sin().abs() * 4.0 * (1.0 - s)).round();
+            }
+            _ => {}
+        }
+    }
+    if slot == 0 && bt.hp.first().is_some_and(|&hp| hp <= 0) && t > HOLD_UNTIL {
+        p.color = Color::srgb(0.45, 0.45, 0.55);
+    }
+    p
+}
+
+fn anim(time: Res<Time>, battle: Res<Battle>, mut stands: Query<(&Stand, &mut Transform, &mut Sprite, &mut Visibility)>) {
+    let Some(fight) = battle.fight.as_ref() else { return };
+    let homes: Vec<(usize, Vec2)> = stands.iter().map(|(s, ..)| (s.slot, s.home)).collect();
+    let clock = time.elapsed_secs();
+    for (stand, mut tf, mut sprite, mut vis) in &mut stands {
+        let p = pose(&battle, fight, stand.slot, &homes, clock);
+        let at = (stand.home + p.off).round();
+        tf.translation.x = at.x;
+        tf.translation.y = at.y;
+        sprite.color = p.color;
+        *vis = if p.shown { Visibility::Inherited } else { Visibility::Hidden };
+        if stand.slot == 0
+            && let Some(atlas) = sprite.texture_atlas.as_mut()
+        {
+            atlas.index = p.frame;
+        }
+    }
+}
+
+/// A square of colour flying about for a moment: sparks, droplets, a bolt, a shield.
+#[derive(Component)]
+struct Particle {
+    t0: f32,
+    t1: f32,
+    from: Vec2,
+    to: Vec2,
+    /// Height of the arc it flies in.
+    arc: f32,
+    /// Pixels it falls by the end.
+    fall: f32,
+    /// Circles round `from` at this radius and speed (radians a second), starting at `to.x` radians.
+    orbit: Option<(f32, f32)>,
+}
+
+impl Particle {
+    fn still(t0: f32, t1: f32, at: Vec2) -> Self {
+        Self { t0, t1, from: at, to: at, arc: 0.0, fall: 0.0, orbit: None }
+    }
+    fn fly(t0: f32, t1: f32, from: Vec2, to: Vec2) -> Self {
+        Self { t0, t1, from, to, arc: 0.0, fall: 0.0, orbit: None }
+    }
+}
+
+fn particles(battle: Res<Battle>, mut q: Query<(&Particle, &mut Transform, &mut Visibility)>) {
+    let t = match battle.phase {
+        Phase::Playing(_) => battle.t,
+        _ => f32::MAX,
+    };
+    for (p, mut tf, mut vis) in &mut q {
+        if t < p.t0 || t > p.t1 {
+            *vis = Visibility::Hidden;
+            continue;
+        }
+        *vis = Visibility::Inherited;
+        let s = (t - p.t0) / (p.t1 - p.t0).max(1e-3);
+        let at = if let Some((r, speed)) = p.orbit {
+            let a = p.to.x + speed * (t - p.t0);
+            p.from + Vec2::new(a.cos() * r, a.sin() * r * 0.4)
+        } else {
+            p.from.lerp(p.to, s) + Vec2::new(0.0, p.arc * 4.0 * s * (1.0 - s) - p.fall * s * s)
+        };
+        let at = at.round();
+        tf.translation.x = at.x;
+        tf.translation.y = at.y;
+    }
+}
+
+/// The sparks, droplets and so on for a beat, spawned hidden; `particles` shows each in its moment.
+fn effects(commands: &mut Commands, holder: Entity, fight: &Fight, bt: &rules::Beat, v: &View) {
+    let at = |i: usize| spot(v, i.min(4));
+    let middle = |i: usize| at(i) + Vec2::new(0.0, (height(&fight.fighters[i]) * 0.5).round());
+    let mut put = |color: Color, size: f32, p: Particle| {
+        commands.spawn((
+            Sprite::from_color(color, Vec2::splat(size)),
+            Transform::from_translation(p.from.extend(8.0)),
+            Visibility::Hidden,
+            p,
+            ChildOf(holder),
+        ));
+    };
+    // eight ways out from a point, for bursts
+    let burst = |k: usize| {
+        let a = k as f32 * std::f32::consts::TAU / 8.0 + 0.3;
+        Vec2::new(a.cos(), a.sin())
+    };
+    let (Some(actor), target) = (bt.actor, bt.target) else { return };
+    let dir = facing(actor);
+    match bt.fx {
+        fx @ (Fx::Hit(_) | Fx::Big) if lands(bt) => {
+            let Some(tg) = target else { return };
+            let kind = if let Fx::Hit(k) = fx { k } else { Kind::Strike };
+            let c = middle(tg);
+            let big = fx == Fx::Big;
+            match kind {
+                Kind::Strike => {
+                    // a slash across the target, drawn in over a few frames
+                    let len = if big { 9.0 } else { 6.0 };
+                    let n = (len * 2.0) as usize;
+                    for k in 0..=n {
+                        let s = k as f32 / n as f32;
+                        let p = c + Vec2::new(-len * dir, len).lerp(Vec2::new(len * dir, -len), s);
+                        let color = if k % 3 == 0 { ui::GOLD } else { ui::BONE };
+                        put(color, if big { 3.0 } else { 2.0 }, Particle::still(IMPACT + s * 0.05, IMPACT + 0.14, p));
+                    }
+                    if big {
+                        for k in 0..=12 {
+                            let s = k as f32 / 12.0;
+                            let p = c + Vec2::new(-6.0, -6.0).lerp(Vec2::new(6.0, 6.0), s);
+                            put(ui::FLAME, 2.0, Particle::still(IMPACT + 0.04 + s * 0.05, IMPACT + 0.18, p));
+                        }
+                    }
+                }
+                Kind::Water => {
+                    // a ball of water thrown in an arc, then a splash
+                    let from = middle(actor) + Vec2::new(dir * 10.0, 4.0);
+                    for k in 0..4 {
+                        let lag = k as f32 * 0.025;
+                        let mut p = Particle::fly(0.06 + lag, IMPACT + lag * 0.5, from, c);
+                        p.arc = 22.0;
+                        put(if k == 0 { ui::BONE } else { ui::ICE }, if k == 0 { 3.0 } else { 2.0 }, p);
+                    }
+                    for k in 0..10 {
+                        let d = burst(k) * Vec2::new(14.0, 10.0) + Vec2::new(0.0, 6.0);
+                        let mut p = Particle::fly(IMPACT, IMPACT + 0.35, c, c + d);
+                        p.fall = 12.0;
+                        p.arc = 6.0;
+                        put(if k % 2 == 0 { ui::ICE } else { ui::SKY }, 2.0, p);
+                    }
+                }
+                Kind::Shock => {
+                    // a bolt from above, flickering twice
+                    let top = c + Vec2::new(0.0, 90.0);
+                    let mut points = vec![top];
+                    for k in 1..=9 {
+                        let s = k as f32 / 9.0;
+                        let jag = if k == 9 { 0.0 } else if k % 2 == 0 { 5.0 } else { -5.0 };
+                        points.push(top.lerp(c, s) + Vec2::new(jag, 0.0));
+                    }
+                    for (a, b) in points.iter().zip(points.iter().skip(1)) {
+                        for m in 0..5 {
+                            let p = a.lerp(*b, m as f32 / 5.0);
+                            for (t0, t1) in [(IMPACT - 0.05, IMPACT + 0.06), (IMPACT + 0.12, IMPACT + 0.18)] {
+                                put(ui::GOLD, 3.0, Particle::still(t0, t1, p));
+                                put(ui::BONE, 1.0, Particle::still(t0, t1, p + Vec2::new(1.0, 1.0)));
+                            }
+                        }
+                    }
+                }
+            }
+            // sparks off the blow
+            for k in 0..8 {
+                let d = burst(k) * if big { 18.0 } else { 12.0 };
+                let mut p = Particle::fly(IMPACT, IMPACT + 0.25, c, c + d);
+                p.fall = 6.0;
+                put(if k % 2 == 0 { ui::GOLD } else { ui::AMBER }, 1.0, p);
+            }
+        }
+        Fx::Guard => {
+            // a shield of light in front of them
+            let base = at(actor);
+            let x = base.x + dir * 13.0;
+            let tall = height(&fight.fighters[actor]).min(40.0);
+            let mut y = base.y + 4.0;
+            while y < base.y + tall {
+                put(ui::ICE, 2.0, Particle::still(0.1, 0.95, Vec2::new(x, y)));
+                y += 2.0;
+            }
+            for k in 1..3 {
+                let kx = x - dir * k as f32 * 2.0;
+                put(ui::ICE, 2.0, Particle::still(0.1, 0.95, Vec2::new(kx, base.y + 4.0)));
+                put(ui::ICE, 2.0, Particle::still(0.1, 0.95, Vec2::new(kx, base.y + tall)));
+            }
+            put(ui::BONE, 2.0, Particle::still(0.1, 0.35, Vec2::new(x, (base.y + tall * 0.6).round())));
+        }
+        Fx::Heal => {
+            let base = at(actor);
+            let xs = [-9.0, 6.0, -3.0, 10.0, -7.0, 2.0, 8.0, -10.0, 4.0];
+            let ys = [4.0, 12.0, 20.0, 6.0, 28.0, 16.0, 24.0, 14.0, 32.0];
+            for (k, (x, y)) in xs.iter().zip(ys).enumerate() {
+                let t0 = 0.05 + k as f32 * 0.05;
+                let from = base + Vec2::new(*x, y);
+                put(ui::GRASS, 2.0, Particle::fly(t0, t0 + 0.45, from, from + Vec2::new(0.0, 18.0)));
+                put(ui::BONE, 1.0, Particle::fly(t0, t0 + 0.3, from + Vec2::new(0.0, 2.0), from + Vec2::new(0.0, 20.0)));
+            }
+        }
+        Fx::Charge => {
+            let c = middle(actor);
+            for k in 0..12 {
+                let t0 = k as f32 * 0.05;
+                let d = burst(k % 8) * (24.0 + (k / 8) as f32 * 8.0);
+                put(if k % 2 == 0 { ui::FLAME } else { ui::AMBER }, 2.0, Particle::fly(t0, t0 + 0.3, c + d, c));
+            }
+        }
+        Fx::Reel => {
+            let top = at(actor) + Vec2::new(0.0, height(&fight.fighters[actor]) + 4.0);
+            for k in 0..3 {
+                let mut p = Particle::still(0.0, BEAT_SECONDS, top);
+                p.orbit = Some((9.0, 7.0));
+                p.to.x = k as f32 * std::f32::consts::TAU / 3.0;
+                put(ui::GOLD, 2.0, p);
+            }
+        }
+        Fx::Summon => {
+            if let Some(tg) = target {
+                let base = at(tg);
+                for k in 0..6 {
+                    let side = if k % 2 == 0 { 1.0 } else { -1.0 };
+                    let d = Vec2::new(side * (6.0 + k as f32 * 2.0), 4.0 + k as f32);
+                    let mut p = Particle::fly(0.45, 0.75, base, base + d);
+                    p.fall = 4.0;
+                    put(ui::STONE, 2.0, p);
+                }
+            }
+        }
+        _ => {}
     }
 }

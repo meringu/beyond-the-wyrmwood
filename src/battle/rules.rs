@@ -134,6 +134,30 @@ pub struct Beat {
     pub hp: Vec<i32>,
     /// Whose move it is (they step forward).
     pub actor: Option<usize>,
+    /// How the move looks.
+    pub fx: Fx,
+}
+
+/// How a beat is animated.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Fx {
+    /// Just a line of text.
+    #[default]
+    None,
+    /// The actor runs at the target and strikes (or throws water, or calls down a spark).
+    Hit(Kind),
+    /// A foe's big move: a heavier blow.
+    Big,
+    Guard,
+    Heal,
+    /// Winding up for a big move.
+    Charge,
+    /// Staggered: loses its move.
+    Reel,
+    /// A new foe arrives.
+    Summon,
+    /// The dummy wobbling, a rat sniffing: a little hop on the spot.
+    Idle,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -274,7 +298,14 @@ impl Fight {
 
     fn say(&mut self, actor: Option<usize>, target: Option<usize>, popup: Option<(i32, bool)>, text: String) {
         let hp = self.fighters.iter().map(|f| f.hp).collect();
-        self.beats.push(Beat { text, target, popup, hp, actor });
+        self.beats.push(Beat { text, target, popup, hp, actor, fx: Fx::None });
+    }
+
+    /// Set how the beat just said is animated.
+    fn fx(&mut self, fx: Fx) {
+        if let Some(b) = self.beats.last_mut() {
+            b.fx = fx;
+        }
     }
 
     /// Damage the hero would take from a hit of `power` (what an enemy's intent shows).
@@ -333,6 +364,7 @@ impl Fight {
             text.push_str(&format!(" {name} is beaten!"));
         }
         self.say(Some(0), Some(target), Some((d, false)), text);
+        self.fx(Fx::Hit(kind));
         d
     }
 
@@ -356,6 +388,7 @@ impl Fight {
                 self.fighters[0].focus = (self.fighters[0].focus + 1).min(MAX_FOCUS);
                 self.fighters[0].guard = true;
                 self.say(Some(0), Some(0), None, format!("{me} raises a guard. Hits this turn are halved."));
+                self.fx(Fx::Guard);
             }
             Action::Potion => {
                 self.potions -= 1;
@@ -363,6 +396,7 @@ impl Fight {
                 let healed = POTION_HEAL.min(h.max_hp - h.hp);
                 h.hp += healed;
                 self.say(Some(0), Some(0), Some((healed, true)), format!("{me} drinks a potion. {} left.", self.potions));
+                self.fx(Fx::Heal);
             }
             Action::Skill(s) => {
                 self.fighters[0].focus -= s.cost();
@@ -441,29 +475,39 @@ impl Fight {
                 }
                 f.step += 1;
                 self.say(Some(i), Some(i), None, format!("{name} is reeling and loses its move."));
+                self.fx(Fx::Reel);
                 continue;
             }
             let Some(m) = f.intent() else { continue };
             f.step += 1;
             match m {
-                Move::Idle(what) => self.say(Some(i), None, None, format!("{name}: {what}.")),
+                Move::Idle(what) => {
+                    self.say(Some(i), None, None, format!("{name}: {what}."));
+                    self.fx(Fx::Idle);
+                }
                 Move::Hit(what, p) | Move::Big(what, p) => {
                     let d = self.hit_on_hero(p);
                     let h = &mut self.fighters[0];
                     h.hp = (h.hp - d).max(0);
                     let guarded = if h.guard { " (guarded)" } else { "" };
                     self.say(Some(i), Some(0), Some((d, false)), format!("{name}: {what}! {d} damage{guarded}."));
+                    self.fx(if matches!(m, Move::Big(..)) { Fx::Big } else { Fx::Hit(Kind::Strike) });
                 }
-                Move::Charge(what) => self.say(Some(i), None, None, format!("{name} {}...", what.to_lowercase())),
+                Move::Charge(what) => {
+                    self.say(Some(i), None, None, format!("{name} {}...", what.to_lowercase()));
+                    self.fx(Fx::Charge);
+                }
                 Move::Guard(what) => {
                     self.fighters[i].guard = true;
                     self.say(Some(i), Some(i), None, format!("{name} {}. Hits on it are halved.", what.to_lowercase()));
+                    self.fx(Fx::Guard);
                 }
                 Move::Summon(what) => {
                     if self.foes().count() < 2 {
                         let n = self.fighters.len();
                         self.fighters.push(rat(n));
                         self.say(Some(i), Some(n), None, format!("{name} {}. Another rat arrives!", what.to_lowercase()));
+                        self.fx(Fx::Summon);
                     } else {
                         self.say(Some(i), None, None, format!("{name} {}. Nobody comes.", what.to_lowercase()));
                     }
