@@ -275,6 +275,15 @@ impl Story {
         }
     }
 
+    /// Things a quest sends you to find right now: they twinkle on the map (src/map/objects.rs), so they can't
+    /// pass for the scenery around them (Henry 2026-12-14: the sage looked like every other bush).
+    pub fn wanted(&self, who: &str) -> bool {
+        match who {
+            "sage_1" | "sage_2" | "sage_3" => self.has("herbs_quest") && !self.has(who),
+            _ => false,
+        }
+    }
+
     /// The foes still standing on a map: the map's own (in its file), and the cellar's rats once you're after them.
     pub fn foes(&self, map: &str) -> Vec<FoeSpawn> {
         let mut out: Vec<FoeSpawn> = crate::map::get(map)
@@ -847,6 +856,29 @@ mod tests {
             }
             walk(&story.pip_gate(), &story);
             assert!(crate::font::width(&story.goal()) < 300.0, "{}", story.goal());
+        }
+    }
+
+    /// What a quest sends you to find twinkles while you need it, and only then (Henry 2026-12-14: the sage
+    /// looked like every other bush). A new kind of pickup goes on `wanted`'s list and in this test.
+    #[test]
+    fn quest_finds_twinkle_while_wanted() {
+        let mut story = Story::default();
+        let pickups: Vec<String> = crate::map::MAPS
+            .values()
+            .flat_map(|m| m.people.iter())
+            .filter(|p| p.name.starts_with("sage_"))
+            .map(|p| p.name.clone())
+            .collect();
+        assert_eq!(pickups.len(), 3);
+        for p in &pickups {
+            assert!(!story.wanted(p), "{p} twinkles before the quest");
+        }
+        story.flags.insert("herbs_quest".into());
+        for p in &pickups {
+            assert!(story.wanted(p), "{p} doesn't twinkle during the quest");
+            story.flags.insert(p.clone());
+            assert!(!story.wanted(p), "{p} still twinkles once picked");
         }
     }
 

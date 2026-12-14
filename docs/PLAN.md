@@ -48,6 +48,12 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
   and New game; a new game over a saved one asks first. Enter picks the first button.
 
   ![The title backdrop at 2x](images/title-backdrop.png)
+- **Quest finds twinkle** (`Story::wanted`, `src/map/objects.rs` `twinkle`): something a quest sends you to
+  find (the sage) has a small star blinking over it while you need it, so it can't pass for scenery (Henry
+  2026-12-14). Check: `quest_finds_twinkle_while_wanted`.
+- **Pip walks** (`src/follow.rs`): a PixelLab walk cycle, 6 frames in 8 directions, packed by
+  `tools/art/walks.py`; Pip drops back rather than stop on someone's feet (Henry 2026-12-14: Pip slid, and stood
+  on the vet). Checks: `the_walk_sheet_has_every_direction`, `pip_never_stops_on_someone`.
 - **Fights move** (`src/battle.rs`, "animation"): attackers wind up, run at their target and strike; the blow
   flashes the target white, knocks it back, throws sparks and pops the number. Water arcs and splashes, Spark
   comes down as a bolt, Guard raises a shield, potions heal in rising green, a winding-up foe trembles and glows,

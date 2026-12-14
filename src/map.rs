@@ -56,7 +56,8 @@ impl Plugin for MapPlugin {
             .configure_sets(Startup, MapBuilt)
             .add_systems(Startup, first_map.before(MapBuilt))
             .add_systems(Update, (go_to, objects::recast).chain())
-            .add_systems(Update, objects::wander.run_if(in_state(crate::Mode::Explore)));
+            .add_systems(Update, objects::wander.run_if(in_state(crate::Mode::Explore)))
+            .add_systems(Update, objects::twinkle);
     }
 }
 

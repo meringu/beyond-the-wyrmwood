@@ -116,6 +116,25 @@ pub struct Body;
 #[derive(Component)]
 pub struct Cast;
 
+/// A twinkle over something a quest sends you to find, so it doesn't pass for scenery: one arm of a star (across
+/// or up), and where in the cycle it starts.
+#[derive(Component)]
+pub struct Glint {
+    phase: f32,
+    across: bool,
+}
+
+/// Twinkle: a dot, a small star, a big star, a small star, a dot, then gone for a moment; every 1.6 s.
+pub fn twinkle(time: Res<Time>, mut q: Query<(&Glint, &mut Transform, &mut Visibility)>) {
+    for (g, mut tf, mut vis) in &mut q {
+        let k = ((time.elapsed_secs() + g.phase) / 0.2) as usize % 8;
+        let arm: f32 = [0.0, 1.0, 2.0, 1.0, 0.0, -1.0, -1.0, -1.0][k];
+        *vis = if arm >= 0.0 { Visibility::Inherited } else { Visibility::Hidden };
+        let len = 2.0 * arm.max(0.0) + 1.0;
+        tf.scale = if g.across { Vec3::new(len, 1.0, 1.0) } else { Vec3::new(1.0, len, 1.0) };
+    }
+}
+
 const FEET_RADIUS: f32 = 5.0;
 
 /// Mark everything a map blocks on the walking grid; returns the solid rectangles (centre, half size).
@@ -263,6 +282,19 @@ fn cast(commands: &mut Commands, asset_server: &AssetServer, name: &str, map: &M
                     Collider::ball(FEET_RADIUS),
                 ));
             });
+        if story.wanted(&p.name) {
+            // a star over it: two one-pixel arms, stretched by `twinkle`
+            let phase = p.x * 0.013;
+            for (across, z) in [(true, 0.0), (false, 0.1)] {
+                commands.spawn((
+                    Glint { phase, across },
+                    Sprite::from_color(if across { crate::ui::GOLD } else { Color::WHITE }, Vec2::ONE),
+                    Transform::from_xyz(16.5, 19.5, 0.0),
+                    ZSync(5.0 + z),
+                    ChildOf(id),
+                ));
+            }
+        }
     }
     for f in story.foes(name) {
         let id = standing(commands, asset_server, f.sprite, f.feet - Vec2::new(16.0, 0.0));

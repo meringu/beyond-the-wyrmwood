@@ -13,6 +13,14 @@ const GAP: f32 = 18.0;
 /// How far to the side Pip stands on arriving somewhere.
 const SIDE: f32 = 14.0;
 const SPRITES: &str = "textures/hearthvale/characters/pip";
+/// Pip's walk: one row per direction in `WALK_ROWS` order, `WALK_FRAMES` 32 px frames a row (tools/art/walks.py).
+const WALK: &str = "textures/hearthvale/characters/pip_walk.png";
+const WALK_ROWS: [&str; 8] = ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"];
+const WALK_FRAMES: usize = 6;
+/// Seconds a walk frame shows.
+const FRAME: f32 = 0.1;
+/// How near Pip stops to someone's feet: no closer, so Pip never stands over them.
+const KEEP_OFF: f32 = 14.0;
 
 #[derive(Component)]
 pub struct Follower {
@@ -73,6 +81,9 @@ fn follow(
     story: Res<Story>,
     current: Res<CurrentMap>,
     player: Single<&Transform, With<Player>>,
+    people: Query<&crate::map::Npc>,
+    mut layouts: ResMut<Assets<TextureAtlasLayout>>,
+    mut walk_layout: Local<Option<Handle<TextureAtlasLayout>>>,
     mut pips: Query<(Entity, &mut Follower, &mut Transform, &mut Sprite), Without<Player>>,
 ) {
     let me = player.translation.truncate() + FEET;
@@ -109,8 +120,11 @@ fn follow(
     while f.trail.len() > 200 {
         f.trail.pop_front();
     }
-    let to = behind(&f.trail, GAP).unwrap_or(f.feet);
+    // a step behind you, or further back if that's where someone stands
+    let feet: Vec<Vec2> = people.iter().map(|n| n.feet).collect();
+    let to = clear_of(&f.trail, &feet).unwrap_or(f.feet);
     let step = to - f.feet;
+    let was_walking = f.walked > 0.0;
     if step.length() > 0.3 {
         f.dir = direction(step);
         f.walked += time.delta_secs();
@@ -118,15 +132,35 @@ fn follow(
         f.walked = 0.0;
     }
     f.feet = to;
-    // a pixel's bob as Pip walks
-    let bob = if f.walked > 0.0 && (f.walked / 0.15) as i32 % 2 == 1 { 1.0 } else { 0.0 };
-    let at = (f.feet + Vec2::new(0.0, bob)).round();
+    let at = f.feet.round();
     tf.translation.x = at.x;
     tf.translation.y = at.y;
-    if f.shown != f.dir {
+    // walking: the walk sheet's row for the way Pip goes; standing: the still sprite
+    let walking = f.walked > 0.0;
+    if walking {
+        let layout = walk_layout
+            .get_or_insert_with(|| {
+                layouts.add(TextureAtlasLayout::from_grid(UVec2::splat(32), WALK_FRAMES as u32, WALK_ROWS.len() as u32, None, None))
+            })
+            .clone();
+        let row = WALK_ROWS.iter().position(|d| *d == f.dir).unwrap_or(0);
+        let index = row * WALK_FRAMES + (f.walked / FRAME) as usize % WALK_FRAMES;
+        if !was_walking {
+            sprite.image = asset_server.load(WALK);
+        }
+        sprite.texture_atlas = Some(TextureAtlas { layout, index });
+        f.shown = "";
+    } else if f.shown != f.dir {
         f.shown = f.dir;
+        sprite.texture_atlas = None;
         sprite.image = asset_server.load(format!("{SPRITES}_{}.png", f.dir));
     }
+}
+
+/// Where Pip goes: a step behind you along your trail, or further back while that spot is on someone's feet.
+pub fn clear_of(trail: &VecDeque<Vec2>, people: &[Vec2]) -> Option<Vec2> {
+    let free = |p: Vec2| people.iter().all(|q| q.distance(p) >= KEEP_OFF);
+    (0..8).filter_map(|k| behind(trail, GAP + k as f32 * 6.0)).find(|&p| free(p)).or_else(|| behind(trail, GAP))
 }
 
 #[cfg(test)]
@@ -140,5 +174,30 @@ mod tests {
         assert!(behind(&trail, 18.0).unwrap().distance(Vec2::new(2.0, 0.0)) < 1e-4);
         assert_eq!(behind(&trail, 50.0), Some(Vec2::ZERO));
         assert_eq!(direction(Vec2::new(0.0, -1.0)), "south");
+    }
+
+    #[test]
+    fn pip_never_stops_on_someone() {
+        // you walked east past the vet, close by: Pip drops back rather than stand on the vet's feet
+        let trail: VecDeque<Vec2> = (0..=40).map(|x| Vec2::new(x as f32 * 2.0, 0.0)).collect();
+        let vet = Vec2::new(62.0, 4.0);
+        let at = clear_of(&trail, &[vet]).unwrap();
+        assert!(at.distance(vet) >= KEEP_OFF, "Pip at {at} on the vet at {vet}");
+        assert_eq!(clear_of(&trail, &[]), behind(&trail, GAP));
+    }
+
+    #[test]
+    fn the_walk_sheet_has_every_direction() {
+        // tools/art/walks.py packs it; a missing row would show Pip walking the wrong way
+        let png = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/textures/hearthvale/characters/pip_walk.png")).unwrap();
+        let size = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().unwrap());
+        assert_eq!((size(16), size(20)), (32 * WALK_FRAMES as u32, 32 * WALK_ROWS.len() as u32));
+        for d in WALK_ROWS {
+            assert!(direction_known(d), "no standing sprite for {d}");
+        }
+    }
+
+    fn direction_known(d: &str) -> bool {
+        std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/textures/hearthvale/characters")).join(format!("pip_{d}.png")).exists()
     }
 }
