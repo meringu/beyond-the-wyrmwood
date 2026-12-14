@@ -203,6 +203,11 @@ impl Acts<'_> {
     }
 }
 
+/// Whether a walk ending at `end` is a walk to the door at `door`.
+fn heads_through(door: Vec2, end: Vec2) -> bool {
+    door.distance(end) <= EXIT_RADIUS * 3.0
+}
+
 /// Walking onto a door goes through it; walking into a foe starts a fight.
 fn step_on(
     player: Single<(&Transform, &mut Route), With<Player>>,
@@ -224,8 +229,10 @@ fn step_on(
         .iter()
         .find(|x| Vec2::new(x.exit.x, x.exit.y).distance(feet) <= EXIT_RADIUS);
     let spot = here.map(|x| Vec2::new(x.exit.x, x.exit.y));
+    // a tapped walk only goes through the door it was tapped to, not one it passes on the way
+    let passing = |door: Vec2| route.points.last().is_some_and(|end| !heads_through(door, *end));
     // only on stepping in, so arriving next to a door (or being turned back) doesn't loop
-    if spot.is_some() && *inside != spot {
+    if spot.is_some() && *inside != spot && !passing(spot.unwrap()) {
         let x = here.unwrap();
         route.goal = None;
         route.points.clear();
@@ -234,4 +241,17 @@ fn step_on(
         }
     }
     *inside = spot;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_walk_past_a_door_does_not_go_in() {
+        // the inn to Pip at the east end passes the smithy door on the street
+        let smithy = Vec2::new(784.0, 336.0);
+        assert!(!heads_through(smithy, Vec2::new(896.0, 344.0)));
+        assert!(heads_through(smithy, Vec2::new(784.0, 330.0)));
+    }
 }
