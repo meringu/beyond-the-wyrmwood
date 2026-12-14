@@ -8,7 +8,7 @@ use crate::z::ZSync;
 use bevy::{ecs::system::SystemParam, prelude::*, sprite::Anchor};
 use bevy_rapier2d::prelude::*;
 
-const WALKING_SPEED: f32 = 75.0;
+pub const WALKING_SPEED: f32 = 75.0;
 /// While a finger or button is held, the route is redrawn this often as it moves.
 const REROUTE_SECONDS: f32 = 0.15;
 /// A waypoint counts as reached within this many pixels.

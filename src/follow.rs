@@ -19,9 +19,15 @@ const WALK_ROWS: [&str; 8] = ["south", "south-west", "west", "north-west", "nort
 const WALK_FRAMES: usize = 6;
 /// Seconds a walk frame shows.
 const FRAME: f32 = 0.1;
-/// How long you stand still before Pip steps up beside you, and how fast Pip walks there.
+/// How long you stand still before Pip steps up beside you.
 const STOP_SECONDS: f32 = 0.4;
-const PIP_SPEED: f32 = 60.0;
+/// Pip's walking pace: yours (so Pip's legs keep time with yours), a little quicker to keep up, and a trot
+/// when far behind.
+const PIP_SPEED: f32 = crate::player::WALKING_SPEED;
+const KEEP_UP: f32 = 1.15;
+const TROT: f32 = 1.6;
+/// How long Pip pauses before dropping the walk for the standing pose, so a frame without a step doesn't flicker.
+const PAUSE: f32 = 0.15;
 /// How near Pip stops to someone's feet: no closer, so Pip never stands over them.
 const KEEP_OFF: f32 = 14.0;
 
@@ -37,6 +43,12 @@ pub struct Follower {
     walked: f32,
     /// Seconds since you last moved.
     still: f32,
+    /// Seconds since Pip last stepped.
+    paused: f32,
+    /// Pip's recent velocity, smoothed, for the way Pip faces.
+    heading: Vec2,
+    /// Where your feet were last frame.
+    last_me: Vec2,
 }
 
 pub struct FollowPlugin;
@@ -101,7 +113,7 @@ fn follow(
         if joined {
             let feet = beside;
             commands.spawn((
-                Follower { trail: VecDeque::from([feet, me]), feet, dir: "east", shown: "east", map: current.name.clone(), walked: 0.0, still: 0.0 },
+                Follower { trail: VecDeque::from([feet, me]), feet, dir: "east", shown: "east", map: current.name.clone(), walked: 0.0, still: 0.0, paused: 0.0, heading: Vec2::ZERO, last_me: me },
                 Sprite::from_image(asset_server.load(format!("{SPRITES}_east.png"))),
                 Anchor::BOTTOM_CENTER,
                 Transform::from_translation(feet.extend(0.0)),
@@ -120,12 +132,21 @@ fn follow(
         f.trail = VecDeque::from([beside, me]);
         f.feet = beside;
     }
-    if f.trail.back().is_none_or(|b| b.distance(me) > 1.0) {
+    // the trail's newest point slides along with you, so the spot behind you moves smoothly every frame rather
+    // than in jumps each time a point is added
+    let n = f.trail.len();
+    if n >= 2 && f.trail[n - 2].distance(me) <= 2.0 {
+        f.trail[n - 1] = me;
+    } else {
         f.trail.push_back(me);
+    }
+    let dt = time.delta_secs();
+    if me.distance(f.last_me) > 0.01 {
         f.still = 0.0;
     } else {
-        f.still += time.delta_secs();
+        f.still += dt;
     }
+    f.last_me = me;
     while f.trail.len() > 200 {
         f.trail.pop_front();
     }
@@ -139,19 +160,18 @@ fn follow(
     {
         to = spot;
     }
-    // never faster than a brisk walk (a run to catch up once you set off again), so changing spots is a step, not
-    // a jump; a new map or a long way off is a jump
-    let most = if f.still > STOP_SECONDS { PIP_SPEED } else { PIP_SPEED * 2.0 } * time.delta_secs();
-    if to.distance(f.feet) > most && to.distance(f.feet) < 3.0 * GAP {
+    // Pip walks at your pace (a trot when far behind), so changing spots is a step, not a jump; a new map or a
+    // long way off is a jump
+    let far = to.distance(f.feet);
+    let most = PIP_SPEED * if far > 2.0 * GAP { TROT } else { KEEP_UP } * dt;
+    if far > most && far < 3.0 * GAP {
         to = f.feet + (to - f.feet).normalize() * most;
     }
     let step = to - f.feet;
     let was_walking = f.walked > 0.0;
-    if step.length() > 0.3 {
-        f.dir = direction(step);
-        f.walked += time.delta_secs();
-    } else {
-        f.walked = 0.0;
+    (f.walked, f.paused, f.heading) = stride(f.walked, f.paused, f.heading, step, dt);
+    if f.walked > 0.0 && f.heading.length() > 5.0 {
+        f.dir = direction(f.heading);
     }
     f.feet = to;
     let at = f.feet.round();
@@ -159,6 +179,20 @@ fn follow(
     tf.translation.y = at.y;
     let (dir, walked) = (f.dir, f.walked);
     show(SPRITES, dir, walked, was_walking, &mut f.shown, &mut sprite, &asset_server, &mut layouts, &mut walk_layout);
+}
+
+/// Pip's walk after a step of `step` over `dt` seconds: the walk clock runs by distance (one frame per tenth
+/// of a second at your pace, so Pip's legs match the ground), stopping only after a `PAUSE` with no step; the
+/// heading eases toward the step so one odd frame doesn't turn Pip around.
+fn stride(walked: f32, paused: f32, heading: Vec2, step: Vec2, dt: f32) -> (f32, f32, Vec2) {
+    if step.length() > 0.05 {
+        let v = step / dt.max(1e-3);
+        (walked + step.length() / PIP_SPEED, 0.0, heading.lerp(v, (dt * 12.0).min(1.0)))
+    } else if paused + dt > PAUSE {
+        (0.0, paused + dt, heading)
+    } else {
+        (walked, paused + dt, heading)
+    }
 }
 
 /// Draws an 8-direction character: walking, the walk sheet's frame for the way it goes (`walked` seconds in);
@@ -222,6 +256,29 @@ mod tests {
         assert!(behind(&trail, 18.0).unwrap().distance(Vec2::new(2.0, 0.0)) < 1e-4);
         assert_eq!(behind(&trail, 50.0), Some(Vec2::ZERO));
         assert_eq!(direction(Vec2::new(0.0, -1.0)), "south");
+    }
+
+    #[test]
+    fn pips_walk_keeps_time_and_does_not_flicker() {
+        // a 120 Hz phone: steps on alternate frames still read as one walk, not walk-stand-walk
+        let dt = 1.0 / 120.0;
+        let (mut walked, mut paused, mut heading) = (0.0, 0.0, Vec2::ZERO);
+        for i in 0..120 {
+            let step = if i % 2 == 0 { Vec2::new(PIP_SPEED * 2.0 * dt, 0.0) } else { Vec2::ZERO };
+            (walked, paused, heading) = stride(walked, paused, heading, step, dt);
+            assert!(i == 0 || walked > 0.0, "Pip stopped walking at frame {i}");
+        }
+        // a second at your pace is ten frames of the walk, the same as yours
+        assert!((walked / FRAME - 10.0).abs() < 0.5, "{}", walked / FRAME);
+        assert_eq!(direction(heading), "east");
+        // one stray frame the other way doesn't turn Pip round
+        (_, _, heading) = stride(walked, paused, heading, Vec2::new(-0.5, 0.0), dt);
+        assert_eq!(direction(heading), "east");
+        // really stopping goes back to standing
+        for _ in 0..30 {
+            (walked, paused, heading) = stride(walked, paused, heading, Vec2::ZERO, dt);
+        }
+        assert_eq!(walked, 0.0);
     }
 
     #[test]
