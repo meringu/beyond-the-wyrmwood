@@ -135,11 +135,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         else if (soaked && s.focus >= 2) { k = "Digit3"; soaked = false; }
       } else k = s.focus >= 2 ? "Digit3" : "Digit1";
       await key(k);
-      if (++moves === 3) await snap(`${label}-turn`);
+      ++moves;
+      if (moves <= 2 && process.env.FRAMES) {
+        // a burst through the first moves, to see the animation (FRAMES=1)
+        for (let f = 0; f < 10; f++) {
+          await page.screenshot({ path: `${out}/${label}-move${moves}-${String(f).padStart(2, "0")}.png` });
+          await sleep(60);
+        }
+      }
+      if (moves === 3) await snap(`${label}-turn`);
       await sleep(400);
     }
     throw new Error("fight never ended");
   };
+
+  // 0. the title screen: Enter picks the first button (Continue with a save, else New game)
+  await until("the title", (s) => s.mode === "Title", 90);
+  await sleep(2500);
+  await snap("title");
+  await key("Enter");
 
   let s;
   if (!from) {

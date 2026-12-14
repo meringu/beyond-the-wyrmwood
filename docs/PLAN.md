@@ -17,6 +17,7 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
 | Art direction | [`design/art-direction.md`](design/art-direction.md): palette, rules, a mock per area (§6–14) |
 | Art | Areas 1–14 drawn; to do: the Spire, walk cycles, combat frames, items, portraits, interface. Drawn as chapters need them |
 | Chapter 1: Hearthvale | Done 2026-12-13: [`design/chapter-1.md`](design/chapter-1.md). The town laid out again with room to walk, six rooms and a cellar behind its doors, talking, the prologue, Rat in the Cellar, fights, a shop, Pip joins |
+| Feedback round 2026-12-14 | Done: tighter blocking, taps on people, fight animation, a sideways notice you can dismiss, a title screen (below) |
 | Chapters 2–15 | One area each, in order |
 
 ## Phone base (chapter 1, done 2026-12-13)
@@ -24,17 +25,39 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
 - **Screen** (`src/screen.rs`): at least 480×270 virtual pixels, scaled by the largest whole number of real
   pixels that fits, with more of the world shown to fill the screen. Physics follows real time, so slow phones walk at full speed.
 - **Walking** (`src/nav.rs`, `src/player.rs`): tap or hold anywhere to walk there. The hero follows the shortest
-  path over a 16 px grid that the map fills from its objects' footprints, cutting corners where the line is clear.
-  Tapping a building walks to the nearest free spot; a small ring marks where the walk ends. Arrow keys and WASD
-  still work.
+  path over a 4 px grid, cutting corners where the line is clear. A cell is blocked where the hero's feet would
+  overlap an object's footprint, so a bed blocks what it covers and no more (until 2026-12-14 the grid was 16 px
+  and rounded every footprint up to whole tiles: Henry, "hit boxes a bit large, e.g. the bed"). Tapping a
+  building walks to the nearest free spot; tapping a person or a thing walks to the nearest spot within talking
+  distance on your side of them, even across a counter. A small ring marks where the walk ends. Arrow keys and
+  WASD still work.
 - **Saving** (`src/save.rs`): three slots in the browser's local storage (a `saves/` folder on desktop builds);
-  slot 0 until the title screen adds a slot picker. Autosaves every 5 s while walking until areas and fights
+  the game plays slot 0, which the title screen continues or starts over (the other slots are unused for now). Autosaves every 5 s while walking until areas and fights
   give it proper moments.
 - **Web** (`index.html`, `web/`): installable (manifest, icon) and playable offline (a service worker keeps the
-  last copy of every file). Held upright on a phone, the page asks to be turned sideways.
+  last copy of every file). Held upright on a phone, the page says it's best played sideways, with a Play anyway
+  button that hides the notice for good.
   A full-screen button (top right) uses the Fullscreen API and locks landscape where allowed (Android); iPhone
   Safari has no Fullscreen API, so there it explains Add to Home Screen. Hidden once full screen or installed.
 - **Checks:** `cargo test` (screen fit at common sizes, pathfinding, save round trip) now runs in CI.
+
+## Feedback round (2026-12-14)
+
+- **Title screen** (`src/title.rs`, backdrop by `tools/art/title.py`): Hearthvale at night, the Wyrmwood on the
+  hills and a faint ring across the sky; stars twinkle and wisps drift. Continue (when there is a saved game)
+  and New game; a new game over a saved one asks first. Enter picks the first button.
+
+  ![The title backdrop at 2x](images/title-backdrop.png)
+- **Fights move** (`src/battle.rs`, "animation"): attackers wind up, run at their target and strike; the blow
+  flashes the target white, knocks it back, throws sparks and pops the number. Water arcs and splashes, Spark
+  comes down as a bolt, Guard raises a shield, potions heal in rising green, a winding-up foe trembles and glows,
+  a staggered one sways under circling stars, a beaten foe blinks out, a summoned rat scurries in. All in whole
+  pixels, nothing scaled or turned. Check: `every_move_is_animated` fails if a move with a blow, a heal or a
+  foe's turn has no animation.
+- **People** (`src/interact.rs`): a tap anywhere on a person's sprite, with a few pixels to spare for a finger,
+  walks to them; when two overlap, the nearer middle wins. Things to look at are hit on their object's sprite.
+  Checks: `walking_up_to_someone_stops_on_the_near_side`, `someone_behind_a_counter_is_talked_to_across_it`,
+  `blocking_keeps_to_the_object`, and every person, thing and door on every map within reach from its spawn.
 
 ## Chapter 1 (done 2026-12-13)
 

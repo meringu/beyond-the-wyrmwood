@@ -1,0 +1,246 @@
+//! The title screen: Hearthvale at night under the name of the game, with Continue (when there is a saved game)
+//! and New game. Starting a new game over a saved one asks first. The backdrop is tools/art/title.py; stars
+//! twinkle and wisps drift over the Wyrmwood in code.
+
+use crate::Mode;
+use crate::font::{self, Font};
+use crate::map::GoTo;
+use crate::player::PointerInput;
+use crate::screen::GameCamera;
+use crate::story::Story;
+use crate::talk::StartTalk;
+use crate::ui::{self, Hit, UiRoot, View};
+use bevy::{prelude::*, sprite::Anchor};
+
+/// The backdrop's size; it stands on the bottom of the screen and the top of the sky is cut to fit.
+const BACKDROP: Vec2 = Vec2::new(640.0, 320.0);
+const BUTTON: Vec2 = Vec2::new(112.0, 22.0);
+const GLOW: Color = Color::srgb_u8(0x7a, 0xf0, 0xc8);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Choice {
+    Continue,
+    New,
+    /// New game, confirmed: the saved one is lost.
+    StartOver,
+    Back,
+}
+
+#[derive(Resource, Default)]
+pub struct Title {
+    has_save: bool,
+    confirming: bool,
+    buttons: Vec<(Hit, Choice)>,
+    dirty: bool,
+}
+
+impl Title {
+    /// The choices on screen, first is what Enter picks.
+    fn choices(&self) -> Vec<(Choice, &'static str)> {
+        if self.confirming {
+            vec![(Choice::StartOver, "Start over"), (Choice::Back, "Back")]
+        } else if self.has_save {
+            vec![(Choice::Continue, "Continue"), (Choice::New, "New game")]
+        } else {
+            vec![(Choice::New, "New game")]
+        }
+    }
+}
+
+#[derive(Component)]
+struct TitleView;
+
+/// A star that blinks: seconds per blink and where in the blink it starts.
+#[derive(Component)]
+struct Twinkle(f32, f32);
+
+/// A wisp drifting over the woods, round where it started.
+#[derive(Component)]
+struct Wisp(Vec2, f32);
+
+pub struct TitlePlugin;
+
+impl Plugin for TitlePlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(Title { has_save: crate::save::has_save(), dirty: true, ..default() })
+            .add_systems(Update, (draw, input, twinkle).chain().run_if(in_state(Mode::Title)))
+            .add_systems(OnExit(Mode::Title), clear);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw(
+    mut commands: Commands,
+    mut title: ResMut<Title>,
+    font: Res<Font>,
+    view: Res<View>,
+    asset_server: Res<AssetServer>,
+    root: Single<Entity, With<UiRoot>>,
+    old: Query<Entity, With<TitleView>>,
+    mut last_view: Local<Option<View>>,
+) {
+    if *last_view != Some(*view) {
+        *last_view = Some(*view);
+        title.dirty = true;
+    }
+    if !title.dirty {
+        return;
+    }
+    title.dirty = false;
+    for e in &old {
+        commands.entity(e).despawn();
+    }
+    let v = *view;
+    let holder = commands
+        .spawn((TitleView, Transform::from_xyz(0.0, 0.0, 40.0), Visibility::default(), ChildOf(*root)))
+        .id();
+    // ink behind, for screens wider than the backdrop; the backdrop on the bottom edge
+    commands.spawn((
+        Sprite::from_color(ui::INK, Vec2::new(v.w + 2.0, v.h + 2.0)),
+        Transform::from_xyz(0.0, 0.0, -0.1),
+        ChildOf(holder),
+    ));
+    let bottom = v.bottom();
+    commands.spawn((
+        Sprite::from_image(asset_server.load("textures/ui/title.png")),
+        Anchor::BOTTOM_CENTER,
+        Transform::from_xyz(0.0, bottom, 0.0),
+        ChildOf(holder),
+    ));
+    // a backdrop pixel (x right of its middle, y down from its top) in the interface's space
+    let at = |x: f32, y: f32| Vec2::new(x - BACKDROP.x / 2.0, bottom + BACKDROP.y - y);
+    for (i, (x, y)) in [(38.0, 140.0), (122.0, 96.0), (205.0, 168.0), (262.0, 118.0), (347.0, 152.0), (395.0, 104.0),
+        (471.0, 136.0), (566.0, 170.0), (611.0, 118.0), (84.0, 186.0), (300.0, 182.0), (430.0, 176.0), (170.0, 130.0),
+        (520.0, 158.0)]
+        .into_iter()
+        .enumerate()
+    {
+        let p = at(x, y);
+        if p.y < v.top() - 2.0 {
+            commands.spawn((
+                Sprite::from_color(if i % 3 == 0 { ui::ICE } else { ui::BONE }, Vec2::ONE),
+                Anchor::BOTTOM_LEFT,
+                Transform::from_translation(p.extend(0.5)),
+                Twinkle(1.3 + (i % 5) as f32 * 0.45, i as f32 * 0.37),
+                ChildOf(holder),
+            ));
+        }
+    }
+    for (i, x) in [60.0, 170.0, 250.0, 380.0, 470.0, 560.0].into_iter().enumerate() {
+        let p = at(x, 214.0 + (i % 3) as f32 * 7.0);
+        commands.spawn((
+            Sprite::from_color(if i % 2 == 0 { GLOW } else { ui::ICE }, Vec2::splat(2.0)),
+            Anchor::BOTTOM_LEFT,
+            Transform::from_translation(p.extend(0.6)),
+            Wisp(p, i as f32 * 1.7),
+            ChildOf(holder),
+        ));
+    }
+
+    // the name: the big word as large as fits, in whole pixels
+    let big = "WYRMWOOD";
+    let scale = [4.0, 3.0, 2.0].into_iter().find(|s| font::width(big) * s <= v.w - 24.0).unwrap_or(2.0);
+    let small = "BEYOND THE";
+    let mut y = v.top() - 22.0;
+    let word = |commands: &mut Commands, text: &str, s: f32, y: f32, color: Color| {
+        let x = (-(font::width(text) * s) / 2.0).round();
+        let p = commands
+            .spawn((Transform::from_xyz(x, y, 1.0).with_scale(Vec3::new(s, s, 1.0)), Visibility::default(), ChildOf(holder)))
+            .id();
+        font.spawn(commands, p, text, Vec2::new(1.0, -1.0), ui::INK, None);
+        font.spawn(commands, p, text, Vec2::ZERO, color, None);
+    };
+    word(&mut commands, small, 2.0, y, ui::BONE);
+    y -= 2.0 * font::line() + 4.0;
+    word(&mut commands, big, scale, y, ui::GOLD);
+    y -= scale * font::line() + 14.0;
+
+    if title.confirming {
+        let w = 220.0;
+        let p = ui::panel(&mut commands, holder, Vec2::new(-w / 2.0, y + 4.0), Vec2::new(w, 28.0), 2.0);
+        for (k, l) in font::wrap("Start a new game? The saved one will be lost.", w - 12.0).iter().enumerate() {
+            font.spawn(&mut commands, p, l, Vec2::new(6.0, -4.0 - k as f32 * font::line()), ui::BONE, None);
+        }
+        y -= 34.0;
+    }
+    title.buttons.clear();
+    for (choice, label) in title.choices() {
+        let hit = Hit { at: Vec2::new(-BUTTON.x / 2.0, y), size: BUTTON };
+        ui::button(&mut commands, &font, holder, hit, label, ui::BONE);
+        title.buttons.push((hit, choice));
+        y -= BUTTON.y + 6.0;
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn input(
+    pointer: PointerInput,
+    camera: Single<&Camera, With<GameCamera>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    view: Res<View>,
+    mut title: ResMut<Title>,
+    mut story: ResMut<Story>,
+    mut talk: ResMut<StartTalk>,
+    mut goto: MessageWriter<GoTo>,
+    mut mode: ResMut<NextState<Mode>>,
+) {
+    let tapped = ui::tapped(&pointer, &camera, &view)
+        .and_then(|p| title.buttons.iter().find(|(h, _)| h.contains(p)).map(|(_, c)| *c));
+    let key = keys
+        .any_just_pressed([KeyCode::Enter, KeyCode::Space])
+        .then(|| title.choices().first().map(|(c, _)| *c))
+        .flatten();
+    let Some(choice) = tapped.or(key) else {
+        return;
+    };
+    match choice {
+        Choice::New if title.has_save => {
+            title.confirming = true;
+            title.dirty = true;
+            return;
+        }
+        Choice::Back => {
+            title.confirming = false;
+            title.dirty = true;
+            return;
+        }
+        Choice::New | Choice::StartOver => {
+            // from the very beginning: the first map, its spawn; going there saves over the old game
+            *story = Story::default();
+            let map = story.map.clone();
+            goto.write(GoTo { feet: Vec2::from_array(crate::map::get(&map).spawn), map });
+        }
+        Choice::Continue => {}
+    }
+    // whatever the map has to say on arriving (the first morning, for a new game); talking takes it from here
+    let steps = story.arrive(&story.map);
+    if steps.is_empty() {
+        mode.set(Mode::Explore);
+    } else {
+        talk.0.extend(steps);
+    }
+}
+
+fn twinkle(
+    time: Res<Time>,
+    mut stars: Query<(&Twinkle, &mut Visibility)>,
+    mut wisps: Query<(&Wisp, &mut Transform)>,
+) {
+    let t = time.elapsed_secs();
+    for (tw, mut vis) in &mut stars {
+        let on = ((t + tw.1) / tw.0).fract() < 0.8;
+        *vis = if on { Visibility::Inherited } else { Visibility::Hidden };
+    }
+    for (w, mut tf) in &mut wisps {
+        let a = t * 0.6 + w.1;
+        let p = w.0 + Vec2::new((a.sin() * 10.0).round(), ((a * 1.7).cos() * 4.0).round());
+        tf.translation.x = p.x;
+        tf.translation.y = p.y;
+    }
+}
+
+fn clear(mut commands: Commands, old: Query<Entity, With<TitleView>>) {
+    for e in &old {
+        commands.entity(e).despawn();
+    }
+}

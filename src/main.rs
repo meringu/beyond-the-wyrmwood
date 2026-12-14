@@ -10,13 +10,15 @@ pub mod save;
 pub mod screen;
 pub mod story;
 pub mod talk;
+pub mod title;
 pub mod ui;
 pub mod z;
 
-/// What the player's taps are doing: walking about, talking, or fighting.
+/// What the player's taps are doing: choosing on the title screen, walking about, talking, or fighting.
 #[derive(States, Default, Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Mode {
     #[default]
+    Title,
     Explore,
     Talk,
     Battle,
@@ -61,9 +63,9 @@ fn main() {
             interact::InteractPlugin,
             battle::BattlePlugin,
             debug::DebugPlugin,
+            title::TitlePlugin,
         ))
         .init_state::<Mode>()
-        .add_systems(Update, opening.run_if(run_once))
         // physics follows real time, so the hero walks at the same speed on a slow phone
         .insert_resource(TimestepMode::Variable {
             max_dt: 1.0 / 15.0,
@@ -71,9 +73,4 @@ fn main() {
             substeps: 2,
         })
         .run();
-}
-
-/// A new game opens with the story's first scene; a loaded one with whatever the map has to say.
-fn opening(story: Res<story::Story>, mut talk: ResMut<talk::StartTalk>) {
-    talk.0.extend(story.arrive(&story.map));
 }

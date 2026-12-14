@@ -44,6 +44,13 @@ impl SaveData {
     }
 }
 
+/// Whether there's a game to continue: a save that has got anywhere.
+pub fn has_save() -> bool {
+    storage::read(0)
+        .and_then(|t| SaveData::from_json(&t))
+        .is_some_and(|d| d.story != Story::default())
+}
+
 /// The slot being played.
 #[derive(Resource)]
 pub struct Save {
@@ -62,7 +69,7 @@ pub struct SavePlugin;
 
 impl Plugin for SavePlugin {
     fn build(&self, app: &mut App) {
-        // the slot picker comes with the title screen; until then the game plays slot 0
+        // the game plays slot 0; the title screen continues it or starts over
         let slot = 0;
         let loaded = storage::read(slot)
             .and_then(|t| SaveData::from_json(&t))
@@ -71,7 +78,7 @@ impl Plugin for SavePlugin {
             .insert_resource(loaded.story)
             .add_message::<SaveNow>()
             .add_message::<NewGame>()
-            .add_systems(Update, (autosave, write).chain());
+            .add_systems(Update, (autosave.run_if(not(in_state(crate::Mode::Title))), write).chain());
     }
 }
 

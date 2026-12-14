@@ -669,6 +669,34 @@ mod tests {
     }
 
     #[test]
+    fn every_move_is_animated() {
+        // every blow, heal and foe's move has a look (src/battle.rs `pose`/`effects`); a new move without one
+        // would play as a line of text over two fighters standing still
+        for class in Class::ALL {
+            for id in ["dummy", "rats_1", "rats_2", "rat_king"] {
+                let mut f = Fight::new(id, &story(class));
+                let mut actions = vec![Action::Attack, Action::Guard, Action::Potion];
+                actions.extend(Skill::of(class).iter().map(|s| Action::Skill(*s)));
+                for turn in 0..24 {
+                    if f.outcome() != Outcome::Going {
+                        break;
+                    }
+                    f.fighters[0].focus = MAX_FOCUS;
+                    f.fighters[0].hp = f.fighters[0].max_hp;
+                    let target = f.foes().next().map_or(1, |(i, _)| i);
+                    f.play(actions[turn % actions.len()], target);
+                    for b in &f.beats {
+                        let foes_move = b.actor.is_some_and(|a| a != 0);
+                        if b.popup.is_some() || foes_move {
+                            assert_ne!(b.fx, Fx::None, "{class:?} vs {id}: {}", b.text);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     #[ignore]
     fn balance_report() {
         for class in Class::ALL {
