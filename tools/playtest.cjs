@@ -1,9 +1,10 @@
-// Plays chapters 1 and 2 in a phone-sized browser, tapping like a player, and saves screenshots on the way.
+// Plays chapters 1 to 3 in a phone-sized browser, tapping like a player, and saves screenshots on the way.
 //
 //   trunk build --release --dist /tmp/bw-dist
 //   node tools/playtest.cjs /tmp/bw-dist [out-dir] [class 1-3]
 //   FROM=cellar node tools/playtest.cjs ...   starts from a save in the inn with the rats job taken
 //   FROM=fields node tools/playtest.cjs ...   starts from a save at the east gate, Pip just joined (chapter 2)
+//   FROM=woods node tools/playtest.cjs ...    starts from a save in the Fields by the road east, chapter 2 done
 //   UPRIGHT=1 node tools/playtest.cjs ...     plays with the phone held upright
 //
 // A tap that doesn't start what it should (a talk, a fight) is tried again, as a player would, and logged.
@@ -57,6 +58,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const story = { map: "hearthvale", position: [880, 290], name: "Rowan", class: cls, hp, potions: 3, gold: 40,
       flags: ["intro", "bram_named", "hilde_named", "board", "dummy", "rats_quest", "cellar_seen", "rats_1", "rats_2",
         "rat_king", "rats_reported", "pip_joined"], objective: "Chapter 2, the Fields, is on its way" };
+    await page.evaluate((t) => localStorage.setItem("beyond-the-wyrmwood/slot0", t), JSON.stringify({ version: 2, story }));
+  } else if (from === "woods") {
+    // chapter 2 done, Mum has asked for the rumps; standing in the Fields by the road east
+    const story = { map: "fields", position: [900, 292], name: "Rowan", class: cls, hp, potions: 3, gold: 120,
+      flags: ["intro", "bram_named", "hilde_named", "board", "dummy", "rats_quest", "cellar_seen", "rats_1", "rats_2",
+        "rat_king", "rats_reported", "pip_joined", "herbs_quest", "bess_quest", "fields_seen", "vet_met", "sage_1",
+        "sage_2", "sage_3", "crows_road", "rats_meadow", "crows_crops", "pasture", "scarecrow", "whiskers_home",
+        "tonic", "bess_cured", "herbs_done", "ch2_done"], objective: "Find Rook's camp in Boarback Woods (east of the Fields)" };
     await page.evaluate((t) => localStorage.setItem("beyond-the-wyrmwood/slot0", t), JSON.stringify({ version: 2, story }));
   }
   await page.reload();
@@ -205,6 +214,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 60 && (await state()).mode === "Title"; i++) { await key("Enter"); await sleep(500); }
 
   let s;
+  if (from === "woods") {
+    await until("the Fields", (s) => s.map === "fields", 90);
+    await sleep(1500);
+  } else {
   if (from === "fields") {
     await until("the town", (s) => s.map === "hearthvale", 90);
     await sleep(1500);
@@ -324,6 +337,45 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   s = await state();
   console.log("end:", s.objective, `level ${s.level}`, `xp ${s.xp}`, `gold ${s.gold}`);
   if (!s.flags.includes("ch2_done")) throw new Error("chapter 2 not finished");
+  const innOut = (await map("inn")).exits.find((e) => e.to === "hearthvale");
+  await walkTo(innOut.x, innOut.y, "hearthvale");
+  const east2 = await exit("hearthvale", "east_road");
+  await tapUntil("the east road", async () => [east2.x, east2.y], (s) => s.map === "fields", 4, 40);
+  await sleep(800);
+  }
+
+  // ---- chapter 3: Boarback Woods
+  // 1. east through the Fields into the woods, then Rook's camp
+  const toWoods = await exit("fields", "woods");
+  await tapUntil("the road to the woods", async () => [toWoods.x, toWoods.y], (s) => s.map === "woods", 4, 60);
+  await sleep(800);
+  await snap("woods");
+  await talkThrough();
+  await talkTo("woods", "rook");
+  console.log("after Rook:", (await state()).objective);
+  // 2. the four herds, then the Chief (the first level-4 win asks for an upgrade: the first one)
+  for (const id of ["boars_west", "boars_camp", "boars_hollow", "boars_ridge"]) {
+    s = await fightFoe(id);
+    console.log(`  ${s.objective}`);
+  }
+  await fightFoe("boar_chief");
+  await snap("chief-won");
+  s = await state();
+  if (!s.flags.some((f) => f.startsWith("up_"))) throw new Error(`no upgrade chosen: ${s.flags}`);
+  // 3. home with the rumps
+  const back = await exit("woods", "woods");
+  await tapUntil("the path back", async () => [back.x, back.y], (s) => s.map === "fields", 4, 60);
+  await sleep(800);
+  const home2 = await exit("fields", "east_road");
+  await tapUntil("the road home", async () => [home2.x, home2.y], (s) => s.map === "hearthvale", 4, 60);
+  await sleep(800);
+  const inn3 = await exit("hearthvale", "inn");
+  await tapUntil("the inn", async () => [inn3.x, inn3.y], (s) => s.map === "inn", 4, 60);
+  await talkTo("inn", "hilde");
+  await snap("end-3");
+  s = await state();
+  console.log("end of chapter 3:", s.objective, `level ${s.level}`, `xp ${s.xp}`, `gold ${s.gold}`);
+  if (!s.flags.includes("ch3_done")) throw new Error("chapter 3 not finished");
   await browser.close();
   server.close();
 })().catch(async (e) => {
