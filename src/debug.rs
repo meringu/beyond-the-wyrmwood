@@ -41,6 +41,7 @@ fn write(
     talk: Res<crate::talk::Talk>,
     battle: Res<crate::battle::Battle>,
     foes: Query<&crate::map::Foe>,
+    tapped: Res<crate::player::LastTap>,
 ) {
     *since += time.delta_secs();
     if *since < 0.2 {
@@ -56,7 +57,7 @@ fn write(
     let c = cam.translation();
     let foes: Vec<String> = foes.iter().map(|f| format!(r#"["{}",{},{}]"#, f.id, f.feet.x, f.feet.y)).collect();
     let text = format!(
-        r#"{{"map":"{}","mode":"{:?}","feet":[{},{}],"cam":[{},{}],"view":[{},{}],"rect":[{},{},{},{}],"hp":{},"gold":{},"xp":{},"level":{},"objective":"{}","choice":{},"danger":{},"focus":{},"waiting":{},"hero":{:?},"class":"{}","heroes":{},"foes":[{}],"flags":{:?}}}"#,
+        r#"{{"map":"{}","mode":"{:?}","feet":[{},{}],"cam":[{},{}],"view":[{},{}],"rect":[{},{},{},{}],"hp":{},"gold":{},"xp":{},"level":{},"objective":"{}","choice":{},"danger":{},"focus":{},"waiting":{},"hero":{:?},"class":"{}","heroes":{},"foes":[{}],"tap":[{},{},"{}"],"flags":{:?}}}"#,
         current.name, mode.get(), feet.x, feet.y, c.x, c.y, view.w, view.h,
         rect.min.x, rect.min.y, rect.max.x, rect.max.y, story.hp, story.gold, story.xp, story.level(), story.objective,
         talk.choosing(),
@@ -67,6 +68,9 @@ fn write(
         r.class,
         r.heroes,
         foes.join(","),
+        tapped.0.x,
+        tapped.0.y,
+        tapped.1,
         story.flags.iter().collect::<Vec<_>>()
     );
     #[cfg(target_arch = "wasm32")]

@@ -142,7 +142,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         await sleep(200);
       }
       const miss = await state();
-      console.log(`tap on ${what} didn't take; tapping again (aimed at ${x},${y}; feet ${miss.feet}, mode ${miss.mode})`);
+      console.log(`tap on ${what} didn't take; tapping again (aimed at ${x},${y}; feet ${miss.feet}, mode ${miss.mode}, the tap landed at ${miss.tap})`);
       await snap(`missed-${what}`);
     }
     await page.screenshot({ path: `${out}/stuck.png` });

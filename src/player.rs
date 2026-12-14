@@ -41,7 +41,7 @@ pub struct PlayerPlugin;
 
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup.after(MapBuilt)).add_systems(
+        app.init_resource::<LastTap>().add_systems(Startup, setup.after(MapBuilt)).add_systems(
             Update,
             (
                 pointer.run_if(in_state(Mode::Explore)),
@@ -70,6 +70,11 @@ pub struct Route {
     pub goal: Option<Goal>,
     stuck: f32,
 }
+
+/// Where the last tap landed in the world and what it was taken for (a person, a foe, the ground...): the test
+/// readout shows it, so a tap that didn't take can be told from one that missed.
+#[derive(Resource, Default)]
+pub struct LastTap(pub Vec2, pub &'static str);
 
 #[derive(Component)]
 pub struct StepTimer(Timer);
@@ -171,6 +176,7 @@ impl PointerInput<'_, '_> {
 }
 
 /// Tap, click or hold somewhere to walk there. A tap on someone or something walks up to it.
+#[allow(clippy::too_many_arguments)]
 fn pointer(
     time: Res<Time>,
     input: PointerInput,
@@ -178,6 +184,7 @@ fn pointer(
     camera: Single<(&Camera, &GlobalTransform), With<GameCamera>>,
     nav: Res<NavGrid>,
     player: Single<(&Transform, &mut Route), With<Player>>,
+    mut tapped: ResMut<LastTap>,
     // seconds since the last reroute, and the cell it went to
     mut last: Local<(f32, Option<IVec2>)>,
 ) {
@@ -200,6 +207,16 @@ fn pointer(
     let (transform, mut route) = player.into_inner();
     let feet = transform.translation.truncate() + FEET;
     route.goal = if just { targets.pick(target) } else { route.goal };
+    if just {
+        // for the test readout: where the last tap landed in the world, and what it was taken for
+        let aim = route.goal.map_or("ground", |g| match g.aim {
+            crate::interact::Aim::Person(_) => "person",
+            crate::interact::Aim::Thing(_) => "thing",
+            crate::interact::Aim::Exit(_) => "exit",
+            crate::interact::Aim::Foe(_) => "foe",
+        });
+        *tapped = LastTap(target, aim);
+    }
     let walk = |nav: &NavGrid| match route.goal {
         // walk up to whoever or whatever was tapped, on the near side, even when they stand where nobody can
         // get right next to them (behind a counter)
