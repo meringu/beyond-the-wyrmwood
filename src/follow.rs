@@ -11,7 +11,7 @@ use std::collections::VecDeque;
 /// How far behind your feet Pip walks, along the way you went.
 const GAP: f32 = 18.0;
 /// How far to the side Pip stands on arriving somewhere.
-const SIDE: f32 = 14.0;
+const SIDE: f32 = 18.0;
 const SPRITES: &str = "textures/hearthvale/characters/pip";
 /// A walk sheet (`<name>_walk.png`): one row per direction in `WALK_ROWS` order, `WALK_FRAMES` 32 px frames a row
 /// (tools/art/walks.py). The still sprites are `<name>_<direction>.png`.
