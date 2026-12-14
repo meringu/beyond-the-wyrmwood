@@ -235,11 +235,11 @@ const KING: &[Move] = &[
 const CROW: &[Move] = &[Move::Hit("Pecks", 5), Move::Idle("Caws"), Move::Hit("Pecks", 5), Move::Hit("Dives", 6)];
 const FIELD_RAT: &[Move] = &[Move::Hit("Bites", 6), Move::Guard("Scurries"), Move::Hit("Bites", 6)];
 const SCARECROW: &[Move] = &[
-    Move::Hit("Swipes", 8),
+    Move::Hit("Swipes", 7),
     Move::Summon("Caws for crows"),
-    Move::Hit("Swipes", 8),
+    Move::Hit("Swipes", 7),
     Move::Charge("Spins up"),
-    Move::All("STRAW STORM", 12),
+    Move::All("STRAW STORM", 11),
 ];
 pub const RAT_SPRITE: &str = "textures/fields/field_rat.png";
 pub const CROW_SPRITE: &str = "textures/fields/crow.png";
@@ -345,9 +345,9 @@ impl Fight {
             "crows_crops" => fighters.extend([crow(0), crow(1), crow(2)]),
             "pasture" => fighters.extend([field_rat(0), crow(1)]),
             "scarecrow" => {
-                let mut boss = foe("Scarecrow", SCARECROW_SPRITE, 80, 14, None, SCARECROW);
+                let mut boss = foe("Scarecrow", SCARECROW_SPRITE, 75, 12, None, SCARECROW);
                 boss.def = 2;
-                fighters.extend([boss, crow(1), crow(3)]);
+                fighters.push(boss);
             }
             _ => fighters.push(rat(0)),
         }
@@ -1001,6 +1001,20 @@ mod tests {
                 let (out, turns, hp, pots) = sensible(&s, id);
                 println!("{class:?} L{} {id}: {out:?} in {turns} turns, {hp} hp left, {pots} potions left", s.level());
             }
+        }
+    }
+
+    /// The pasture is optional, so the scarecrow can be won at the level you have without it,
+    /// coming in hurt from the crop-field crows (the playtest lost here at level 2 on 22/31 hp).
+    #[test]
+    fn the_scarecrow_can_be_won_straight_from_the_crops() {
+        for class in Class::ALL {
+            let mut s = story_for(class, "pasture");
+            s.hp = s.max_hp() * 2 / 3;
+            s.pip_hp = s.pip_max_hp() * 2 / 3;
+            let (out, turns, hp, pots) = sensible(&s, "scarecrow");
+            println!("{class:?} L{}: {out:?} in {turns} turns, {hp} hp left, {pots} potions left", s.level());
+            assert_eq!(out, Outcome::Won, "{class:?} at level {} lost to the scarecrow", s.level());
         }
     }
 
