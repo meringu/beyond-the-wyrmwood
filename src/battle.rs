@@ -352,6 +352,9 @@ fn hero_spot(view: &View, i: usize) -> Vec2 {
     if i == 0 { Vec2::new(x(0.26), -44.0) } else { Vec2::new(x(0.13), -10.0) }
 }
 
+/// How far below the screen's top a foe's next-move label may reach: clear of the two-line log.
+const LOG_CLEAR: f32 = 34.0;
+
 /// Fighters are drawn this many times their map size, so they read on a phone.
 const SCALE: f32 = 2.0;
 
@@ -361,6 +364,8 @@ fn scale(f: &rules::Fighter) -> f32 {
         _ if f.name == "Rat King" => SCALE * 1.5,
         // a crow is a bird, not a man in a hat: smaller than the scarecrow
         rules::CROW_SPRITE => SCALE * 0.75,
+        // already drawn big: at twice its size it would fill a phone held sideways
+        rules::CHIEF_SPRITE => SCALE * 0.8,
         _ => SCALE,
     }
 }
@@ -511,7 +516,8 @@ fn draw(
                 && let Some(text) = fight.intent_text(i)
             {
                 let w = font::width(&text) + 8.0;
-                let top = feet.y + tall + 16.0;
+                // above the head, but never under the log at the top (a tall boss reaches it)
+                let top = (feet.y + tall + 16.0).min(v.top() - LOG_CLEAR);
                 let p = ui::panel(&mut commands, holder, Vec2::new((feet.x - w / 2.0).round(), top), Vec2::new(w, 13.0), 3.0);
                 let color = if fight.danger(i) { ui::FLAME } else if f.staggered { ui::GOLD } else { ui::BONE };
                 font.spawn(&mut commands, p, &text, Vec2::new(4.0, -3.0), color, None);
