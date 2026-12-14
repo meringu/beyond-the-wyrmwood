@@ -19,7 +19,7 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
 | Chapter 1: Hearthvale | Done 2026-12-13: [`design/chapter-1.md`](design/chapter-1.md). The town laid out again with room to walk, six rooms and a cellar behind its doors, talking, the prologue, Rat in the Cellar, fights, a shop, Pip joins |
 | Feedback round 2026-12-14 | Done: tighter blocking, taps on people, fight animation, a sideways notice you can dismiss, a title screen (below) |
 | Chapter 2: Hearthvale Fields | Playable 2026-12-14: [`design/chapter-2.md`](design/chapter-2.md). The Fields map, Pip fighting beside you and walking behind you, foes you can see wandering the grass, XP and levels, Herbs for Dinner, Lost Cat, Bess and the vet, the Scarecrow |
-| Chapter 3: Boarback Woods | In progress 2026-12-14: [`design/chapter-3.md`](design/chapter-3.md). The woods map, Rook's camp, Ten Boar Rumps, boars you can see, the Boar Chief, the first skill upgrade at level 4 |
+| Chapter 3: Boarback Woods | Playable 2026-12-14 (playtest passes upright and sideways): [`design/chapter-3.md`](design/chapter-3.md). The woods map, Rook's camp, Ten Boar Rumps, boars you can see, the Boar Chief, the first skill upgrade at level 4 |
 | Chapters 4–15 | One area each, in order |
 
 ## Phone base (chapter 1, done 2026-12-13)
