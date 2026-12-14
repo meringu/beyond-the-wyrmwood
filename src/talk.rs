@@ -14,6 +14,7 @@ use bevy::prelude::*;
 use std::collections::VecDeque;
 
 pub const BOX_WIDTH: f32 = 464.0;
+/// The text's width in the full-size box (story lines are checked to fit it in three lines).
 pub const TEXT_WIDTH: f32 = BOX_WIDTH - 16.0;
 pub const CHOICE_WIDTH: f32 = 220.0;
 const BOX_HEIGHT: f32 = 44.0;
@@ -174,19 +175,24 @@ fn advance(talk: &mut Talk, story: &mut Story, mode: &mut NextState<Mode>, ctx: 
     }
 }
 
-fn box_top(view: &View) -> f32 {
-    view.bottom() + 6.0 + BOX_HEIGHT
+/// The box's width on this screen: full size, or the screen's width less a margin when held upright.
+fn box_width(view: &View) -> f32 {
+    BOX_WIDTH.min((view.w - 12.0).floor())
 }
 
 fn show_line(ctx: &mut Ctx, who: &str, text: &str) -> usize {
     let view = *ctx.view;
-    let left = -(BOX_WIDTH / 2.0).floor();
-    let top = box_top(&view);
+    let width = box_width(&view);
+    let lines = font::wrap(text, width - 16.0).len().max(3) as f32;
+    // three lines fit the usual box; a narrow screen wraps to more, and the box grows to hold them
+    let height = BOX_HEIGHT + (lines - 3.0) * font::line();
+    let left = -(width / 2.0).floor();
+    let top = view.bottom() + 6.0 + height;
     let holder = ctx
         .commands
         .spawn((TalkBox, Transform::default(), Visibility::default(), ChildOf(*ctx.root)))
         .id();
-    let p = ui::panel(&mut ctx.commands, holder, Vec2::new(left, top), Vec2::new(BOX_WIDTH, BOX_HEIGHT), 0.0);
+    let p = ui::panel(&mut ctx.commands, holder, Vec2::new(left, top), Vec2::new(width, height), 0.0);
     if !who.is_empty() {
         let w = font::width(who) + 12.0;
         let tab = ui::panel(&mut ctx.commands, holder, Vec2::new(left + 6.0, top + 14.0), Vec2::new(w, 15.0), 0.5);
@@ -198,12 +204,12 @@ fn show_line(ctx: &mut Ctx, who: &str, text: &str) -> usize {
         .id();
     let n = ctx
         .font
-        .spawn(&mut ctx.commands, text_holder, text, Vec2::new(8.0, -6.0), ui::BONE, Some(TEXT_WIDTH));
+        .spawn(&mut ctx.commands, text_holder, text, Vec2::new(8.0, -6.0), ui::BONE, Some(width - 16.0));
     ctx.commands.spawn((
         More,
         Sprite::from_color(ui::GOLD, Vec2::new(5.0, 3.0)),
         bevy::sprite::Anchor::TOP_LEFT,
-        Transform::from_xyz(BOX_WIDTH - 12.0, -BOX_HEIGHT + 7.0, 0.6),
+        Transform::from_xyz(width - 12.0, -height + 7.0, 0.6),
         Visibility::Hidden,
         ChildOf(p),
     ));
@@ -218,7 +224,7 @@ fn show_choice(ctx: &mut Ctx, options: &[(String, Vec<Step>)]) -> Vec<Hit> {
         .id();
     // stacked from the bottom of the screen, big enough for a thumb
     let h = 22.0;
-    let right = (BOX_WIDTH / 2.0).floor();
+    let right = (box_width(&view) / 2.0).floor();
     let mut hits = vec![];
     let n = options.len() as f32;
     for (i, (label, _)) in options.iter().enumerate() {

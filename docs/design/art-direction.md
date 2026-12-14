@@ -74,11 +74,14 @@ Open points:
 
 ## 3. Size rules
 
-The game draws at least **480×270 virtual pixels**, scaled up by the largest whole number that fits (×2, ×3,
-×4), and shows more of the world to fill the rest of the screen: a Pixel 7 held sideways shows 755×315 at ×3, a
-20:9 phone 600×270 at ×4. The only border is the leftover of less than one scale step, in `ink`. Pixels are
-never scaled by fractions, rotated or mixed with pixels of another size. The game does this in
-`src/screen.rs`. (Until 2026-12-13 the width stopped at 600, which left wide ink bars on phones.)
+The short side of the screen shows about **240 virtual pixels** (15 rows of 16), scaled up by the whole number
+that comes closest (×3, ×4, ×5), and the long side shows as much of the world as fits, so pixels are the same size
+whichever way a phone is held: a Pixel 7 shows 566×236 sideways and 236×566 upright, an iPhone 15 511×235. The only
+border is the leftover of less than one scale step, in `ink`. Pixels are never scaled by fractions, rotated or mixed
+with pixels of another size. The game does this in `src/screen.rs`. (2026-12-13: a width cap of 600 left ink bars on
+phones, and 270+ rows felt zoomed out; 2026-12-14: held upright the old rule showed tiny pixels.) On a narrow screen
+the interface wraps: the objective line, the talk box and the fight log grow taller, fights stack the foes above the
+hero and the actions in rows.
 
 ![A mock screen at 480×270 on the 16 px grid, shown at ×2](../images/screen-mock.png)
 

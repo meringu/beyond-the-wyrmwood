@@ -263,8 +263,24 @@ fn play(time: Res<Time>, mut battle: ResMut<Battle>) {
     };
 }
 
+/// A screen taller than it is wide: fights stack up instead of across.
+fn upright(view: &View) -> bool {
+    view.h > view.w
+}
+
 /// Where each fighter stands (feet), by slot: the hero, then up to three foes.
 fn spot(view: &View, i: usize) -> Vec2 {
+    if upright(view) {
+        // a phone held upright: the hero low on the left, the foes above, staggered so their moves don't overlap
+        let x = |f: f32| (view.w * f).round();
+        return match i {
+            0 => Vec2::new(x(-0.22), -150.0),
+            1 => Vec2::new(x(0.2), 0.0),
+            2 => Vec2::new(x(-0.2), 80.0),
+            3 => Vec2::new(x(0.22), 120.0),
+            _ => Vec2::new(x(-0.05), 160.0),
+        };
+    }
     let w = view.w.min(560.0);
     let x = |f: f32| (w * f - w / 2.0).round();
     match i {
@@ -431,7 +447,6 @@ fn draw(
     // the log, top middle
     // clear of the page's full-screen button in the top-right corner
     let log_w = (v.w - 2.0 * (ui::FULLSCREEN_BUTTON + 6.0)).min(464.0);
-    let p = ui::panel(&mut commands, holder, Vec2::new(-(log_w / 2.0).floor(), v.top() - 4.0), Vec2::new(log_w, 26.0), 6.0);
     let text = match (b.phase, beat) {
         (Phase::Over, _) if fight.outcome() == Outcome::Won => format!("Victory! +{} gold. Tap to go on.", fight.reward()),
         (Phase::Over, _) => "You are beaten... Tap to go on.".to_string(),
@@ -442,16 +457,40 @@ fn draw(
         (_, Some(bt)) => bt.text.clone(),
         _ => String::new(),
     };
+    // two lines fit; a narrow screen wraps to more and the log grows to hold them
+    let log_lines = font::wrap(&text, log_w - 12.0).len().max(2) as f32;
+    let p = ui::panel(
+        &mut commands,
+        holder,
+        Vec2::new(-(log_w / 2.0).floor(), v.top() - 4.0),
+        Vec2::new(log_w, 26.0 + (log_lines - 2.0) * font::line()),
+        6.0,
+    );
     font.spawn(&mut commands, p, &text, Vec2::new(6.0, -4.0), ui::BONE, Some(log_w - 12.0));
     // help button
     let hp_ = ui::panel(&mut commands, holder, Vec2::new(v.right() - 22.0, v.top() - ui::FULLSCREEN_BUTTON - 8.0), Vec2::new(16.0, 15.0), 6.0);
     font.spawn(&mut commands, hp_, "?", Vec2::new(6.0, -4.0), ui::GOLD, None);
 
-    // the hero's card, bottom left
+    // the actions, along the bottom: one row, or as many rows as a narrow screen needs
+    let mut actions = vec![(Action::Attack, "Attack".to_string())];
+    let mut skills: Vec<Skill> = Skill::of(fight.class).to_vec();
+    skills.dedup();
+    for s in skills {
+        actions.push((Action::Skill(s), format!("{} ({})", s.name(), s.cost())));
+    }
+    actions.push((Action::Guard, "Guard".to_string()));
+    actions.push((Action::Potion, format!("Potion x{}", fight.potions)));
+    let gap = 4.0;
+    let per_row = (((v.w - 8.0 + gap) / (76.0 + gap)).floor() as usize).clamp(1, actions.len());
+    let rows = actions.len().div_ceil(per_row);
+    let bw = if rows == 1 { 76.0 } else { ((v.w - 8.0 - (per_row - 1) as f32 * gap) / per_row as f32).floor() };
+    let rows_up = (rows - 1) as f32 * 28.0;
+
+    // the hero's card, bottom left, above the actions
     let h = fight.hero();
     let card_w = 124.0;
     let bottom = v.bottom() + 4.0;
-    let card = ui::panel(&mut commands, holder, Vec2::new(v.left() + 4.0, bottom + 58.0), Vec2::new(card_w, 30.0), 6.0);
+    let card = ui::panel(&mut commands, holder, Vec2::new(v.left() + 4.0, bottom + 58.0 + rows_up), Vec2::new(card_w, 30.0), 6.0);
     font.spawn(&mut commands, card, &format!("{}  {}/{}", h.name, hp(0), h.max_hp), Vec2::new(5.0, -4.0), ui::BONE, None);
     ui::bar(&mut commands, card, Vec2::new(5.0, -14.0), 60.0, hp(0) as f32 / h.max_hp as f32, ui::GRASS);
     for k in 0..rules::MAX_FOCUS {
@@ -467,29 +506,23 @@ fn draw(
 
     // actions, along the bottom
     if b.phase == Phase::Choosing && !b.help {
-        let mut actions = vec![(Action::Attack, "Attack".to_string())];
-        let class = fight.class;
-        let mut skills: Vec<Skill> = Skill::of(class).to_vec();
-        skills.dedup();
-        for s in skills {
-            actions.push((Action::Skill(s), format!("{} ({})", s.name(), s.cost())));
-        }
-        actions.push((Action::Guard, "Guard".to_string()));
-        actions.push((Action::Potion, format!("Potion x{}", fight.potions)));
-        let bw = 76.0;
-        let gap = 4.0;
-        let total = actions.len() as f32 * (bw + gap) - gap;
-        let x0 = (v.left() + 4.0 + card_w + 6.0).max(-(total / 2.0).floor()).min(v.right() - 4.0 - total);
+        let total = per_row as f32 * (bw + gap) - gap;
+        let x0 = if rows == 1 {
+            (v.left() + 4.0 + card_w + 6.0).max(-(total / 2.0).floor()).min(v.right() - 4.0 - total)
+        } else {
+            v.left() + 4.0
+        };
         for (k, (a, label)) in actions.into_iter().enumerate() {
-            let hit = Hit { at: Vec2::new(x0 + k as f32 * (bw + gap), bottom + 26.0), size: Vec2::new(bw, 24.0) };
+            let (row, col) = (k / per_row, k % per_row);
+            let at = Vec2::new(x0 + col as f32 * (bw + gap), bottom + 26.0 + rows_up - row as f32 * 28.0);
+            let hit = Hit { at, size: Vec2::new(bw, 24.0) };
             let color = if fight.can(a) { ui::BONE } else { ui::SLATE };
             ui::button(&mut commands, &font, holder, hit, &label, color);
             b.buttons.push((hit, a));
         }
     }
     if b.help {
-        let w = (v.w - 40.0).min(420.0);
-        let p = ui::panel(&mut commands, holder, Vec2::new(-(w / 2.0).floor(), 60.0), Vec2::new(w, 118.0), 8.0);
+        let w = (v.w - 16.0).min(420.0);
         let class = fight.class;
         let mut lines = vec![
             "Each foe shows its next move above it. Plan for it.".to_string(),
@@ -501,9 +534,12 @@ fn draw(
         let mut skills = Skill::of(class).to_vec();
         skills.dedup();
         lines.extend(skills.iter().map(|s| s.help().to_string()));
+        let wrapped: Vec<String> = lines.iter().flat_map(|l| font::wrap(l, w - 12.0)).collect();
+        let tall = 12.0 + wrapped.len() as f32 * font::line();
+        let p = ui::panel(&mut commands, holder, Vec2::new(-(w / 2.0).floor(), (tall / 2.0).round()), Vec2::new(w, tall), 8.0);
         let mut y = -6.0;
-        for l in lines {
-            for wrapped in font::wrap(&l, w - 12.0) {
+        for wrapped in wrapped {
+            {
                 font.spawn(&mut commands, p, &wrapped, Vec2::new(6.0, y), ui::BONE, None);
                 y -= font::line();
             }

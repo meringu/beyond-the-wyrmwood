@@ -136,6 +136,21 @@ fn draw(
             ));
         }
     }
+    // above the backdrop (a tall screen): more sky, a few stars in it
+    let above = bottom + BACKDROP.y;
+    let mut k = 0;
+    while above + 12.0 + k as f32 * 23.0 < v.top() {
+        let y = above + 12.0 + k as f32 * 23.0;
+        let x = ((k * 97 + 31) % 220) as f32 - 110.0;
+        commands.spawn((
+            Sprite::from_color(if k % 3 == 0 { ui::ICE } else { ui::BONE }, Vec2::ONE),
+            Anchor::BOTTOM_LEFT,
+            Transform::from_xyz(x, y, 0.5),
+            Twinkle(1.4 + (k % 4) as f32 * 0.5, k as f32 * 0.29),
+            ChildOf(holder),
+        ));
+        k += 1;
+    }
     for (i, x) in [60.0, 170.0, 250.0, 380.0, 470.0, 560.0].into_iter().enumerate() {
         let p = at(x, 214.0 + (i % 3) as f32 * 7.0);
         commands.spawn((
@@ -148,7 +163,8 @@ fn draw(
     }
 
     // the name: a logo drawn by tools/art/title.py
-    let mut y = v.top() - 14.0;
+    // in the backdrop's sky, however much screen is above it (a phone held upright has plenty)
+    let mut y = (v.top() - 14.0).min(bottom + BACKDROP.y - 60.0);
     commands.spawn((
         Sprite::from_image(asset_server.load("textures/ui/logo.png")),
         Anchor::TOP_CENTER,

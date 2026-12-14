@@ -27,37 +27,6 @@
             -webkit-touch-callout: none;
         }
 
-        #rotate {
-            display: none;
-        }
-
-        /* the game is best played sideways on a phone; the player may wave this away */
-        @media (orientation: portrait) and (pointer: coarse) {
-            #rotate:not(.dismissed) {
-                display: grid;
-                place-content: center;
-                gap: 1.5rem;
-                position: fixed;
-                inset: 0;
-                background: #14101ad9;
-                color: #f2ede4;
-                font: 1.25rem/1.4 system-ui, sans-serif;
-                text-align: center;
-                padding: 2rem;
-            }
-        }
-
-        #rotate button {
-            justify-self: center;
-            min-height: 44px;
-            padding: 0.5rem 1.25rem;
-            border: 2px solid #f2ede4;
-            border-radius: 4px;
-            background: transparent;
-            color: inherit;
-            font: inherit;
-        }
-
         /* full screen: the Fullscreen API where the browser has it (Android, iPad, desktop);
            iPhone Safari has no Fullscreen API, so there the button explains Add to Home Screen */
         #fullscreen {
@@ -113,10 +82,6 @@
 </head>
 
 <body>
-    <div id="rotate">
-        <p>Best played with your phone sideways.</p>
-        <button type="button">Play anyway</button>
-    </div>
     <button id="fullscreen" type="button" aria-label="Full screen" popovertarget="home-screen">
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5"
             aria-hidden="true">
@@ -145,30 +110,13 @@
         if ("serviceWorker" in navigator) {
             navigator.serviceWorker.register("sw.js");
         }
-        // the sideways notice, once waved away, stays away
-        (() => {
-            const rotate = document.getElementById("rotate");
-            const key = "beyond-the-wyrmwood/upright-ok";
-            if (localStorage.getItem(key)) {
-                rotate.classList.add("dismissed");
-            }
-            rotate.querySelector("button").addEventListener("click", () => {
-                rotate.classList.add("dismissed");
-                localStorage.setItem(key, "1");
-            });
-        })();
-        // full screen, held sideways where the browser lets the page lock it (Android Chrome)
+        // full screen, either way up: the game fits a phone held upright or sideways
         (() => {
             const button = document.getElementById("fullscreen");
             if (document.fullscreenEnabled) {
                 button.removeAttribute("popovertarget");
                 button.addEventListener("click", async () => {
-                    try {
-                        await document.documentElement.requestFullscreen({ navigationUI: "hide" });
-                        await screen.orientation?.lock?.("landscape");
-                    } catch {
-                        // orientation lock is refused on desktops and some browsers; full screen alone is fine
-                    }
+                    await document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
                 });
             } else if (!/iPhone|iPod/.test(navigator.userAgent)) {
                 // no Fullscreen API and no Add to Home Screen advice to give

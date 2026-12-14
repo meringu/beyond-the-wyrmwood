@@ -233,25 +233,44 @@ fn hud(
             ChildOf(*root),
         ))
         .id();
-    let top = view.top() - 4.0;
-    // a dim strip behind each, so the text reads over trees and roofs
-    let backed = |commands: &mut Commands, text: &str, x: f32, color: Color| {
+    // a dim strip behind each line, so the text reads over trees and roofs
+    let backed = |commands: &mut Commands, text: &str, x: f32, y: f32, color: Color| {
         commands.spawn((
             Sprite::from_color(INK.with_alpha(0.7), Vec2::new(font::width(text) + 8.0, 14.0)),
             Anchor::TOP_LEFT,
-            Transform::from_xyz(x - 4.0, top + 2.0, -0.1),
+            Transform::from_xyz(x - 4.0, y + 2.0, -0.1),
             ChildOf(hud),
         ));
-        font.spawn_shadowed(commands, hud, text, Vec2::new(x, top), color);
+        font.spawn_shadowed(commands, hud, text, Vec2::new(x, y), color);
     };
-    if !story.objective.is_empty() {
-        backed(&mut commands, &format!("> {}", story.objective), view.left() + 5.0, GOLD);
-    }
-    if story.named() {
-        let purse = format!("{}/{} HP   {} gold", story.hp, story.max_hp(), story.gold);
-        // left of the page's full-screen button (index.html), which sits in the top-right corner
-        let x = view.right() - 5.0 - FULLSCREEN_BUTTON - font::width(&purse);
-        backed(&mut commands, &purse, x, BONE);
+    let left = view.left() + 5.0;
+    // the top row stops short of the page's full-screen button (index.html) in the top-right corner
+    let room = view.w - 10.0 - FULLSCREEN_BUTTON;
+    let objective = (!story.objective.is_empty()).then(|| format!("> {}", story.objective));
+    let purse = story
+        .named()
+        .then(|| format!("{}/{} HP   {} gold", story.hp, story.max_hp(), story.gold));
+    let width = |t: &Option<String>| t.as_deref().map_or(0.0, font::width);
+    let mut y = view.top() - 4.0;
+    if width(&objective) + 16.0 + width(&purse) <= room {
+        // side by side: the objective on the left, the purse on the right
+        if let Some(o) = &objective {
+            backed(&mut commands, o, left, y, GOLD);
+        }
+        if let Some(p) = &purse {
+            backed(&mut commands, p, left + room - font::width(p), y, BONE);
+        }
+    } else {
+        // a narrow screen (a phone held upright): the objective wraps, the purse goes under it
+        if let Some(o) = &objective {
+            for line in font::wrap(o, room - 8.0) {
+                backed(&mut commands, &line, left, y, GOLD);
+                y -= 14.0;
+            }
+        }
+        if let Some(p) = &purse {
+            backed(&mut commands, p, left, y, BONE);
+        }
     }
 }
 

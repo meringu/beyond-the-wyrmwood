@@ -3,7 +3,7 @@
   "short_name": "Wyrmwood",
   "start_url": "/",
   "display": "fullscreen",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#14101a",
   "theme_color": "#14101a",
   "icons": [

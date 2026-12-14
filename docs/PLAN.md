@@ -22,8 +22,8 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
 
 ## Phone base (chapter 1, done 2026-12-13)
 
-- **Screen** (`src/screen.rs`): at least 480×270 virtual pixels, scaled by the largest whole number of real
-  pixels that fits, with more of the world shown to fill the screen. Physics follows real time, so slow phones walk at full speed.
+- **Screen** (`src/screen.rs`): about 240 virtual pixels on the short side, scaled by the nearest whole number
+  of real pixels, with more of the world shown along the long side; sideways or upright (from 2026-12-14). Physics follows real time, so slow phones walk at full speed.
 - **Walking** (`src/nav.rs`, `src/player.rs`): tap or hold anywhere to walk there. The hero follows the shortest
   path over a 4 px grid, cutting corners where the line is clear. A cell is blocked where the hero's feet would
   overlap an object's footprint, so a bed blocks what it covers and no more (until 2026-12-14 the grid was 16 px
@@ -35,8 +35,7 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
   the game plays slot 0, which the title screen continues or starts over (the other slots are unused for now). Autosaves every 5 s while walking until areas and fights
   give it proper moments.
 - **Web** (`index.html`, `web/`): installable (manifest, icon) and playable offline (a service worker keeps the
-  last copy of every file). Held upright on a phone, the page says it's best played sideways, with a Play anyway
-  button that hides the notice for good.
+  last copy of every file). It plays held either way up (until 2026-12-14 it asked to be turned sideways).
   A full-screen button (top right, whenever the page isn't full screen: switching apps leaves it) uses the Fullscreen API and locks landscape where allowed (Android); iPhone
   Safari has no Fullscreen API, so there it explains Add to Home Screen. Hidden once full screen or installed.
 - **Checks:** `cargo test` (screen fit at common sizes, pathfinding, save round trip) now runs in CI.

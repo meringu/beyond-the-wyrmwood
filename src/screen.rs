@@ -1,6 +1,7 @@
-//! The virtual screen: the game draws at least 480 × 270 virtual pixels, scaled up by the largest whole number
-//! that fits, and fills the rest of the window with more of the world. The only border is the leftover of less
-//! than one scale step, in ink (docs/design/art-direction.md §3).
+//! The virtual screen: the short side of the window shows about 240 virtual pixels (15 rows of 16), scaled up by
+//! the whole number that comes closest, and the long side shows as much of the world as fits. So pixels are the
+//! same size whichever way a phone is held: sideways a Pixel 7 shows 566 x 236, upright 236 x 566. The only border
+//! is the leftover of less than one scale step, in ink (docs/design/art-direction.md §3).
 
 use crate::map;
 use crate::player::Player;
@@ -10,8 +11,8 @@ use bevy::{
     transform::TransformSystems,
 };
 
-pub const MIN_HEIGHT: u32 = 270;
-pub const MIN_WIDTH: u32 = 480;
+/// What the short side aims for (Henry, 2026-12-13: 270 and up felt zoomed out on a phone).
+pub const TARGET_SHORT: u32 = 240;
 /// The palette's darkest colour, used for the border around the virtual screen.
 pub const INK: Color = Color::srgb_u8(0x14, 0x10, 0x1a);
 
@@ -25,8 +26,10 @@ pub struct Fit {
 
 /// Fit the virtual screen into a window of `width` × `height` physical pixels.
 pub fn fit(width: u32, height: u32) -> Fit {
-    // the largest whole scale that still shows the narrowest screen
-    let scale = (width / MIN_WIDTH).min(height / MIN_HEIGHT).max(1);
+    // the whole scale that brings the short side closest to the target (ties round down: a 1080 px side gets
+    // x4 and 270 pixels, the size the art was drawn for)
+    let short = width.min(height);
+    let scale = ((short + TARGET_SHORT / 2 - 1) / TARGET_SHORT).max(1);
     Fit {
         scale,
         width: width / scale,
@@ -165,53 +168,24 @@ mod tests {
 
     #[test]
     fn phones_held_sideways() {
-        // 20:9 phone
-        assert_eq!(
-            fit(2400, 1080),
-            Fit {
-                scale: 4,
-                width: 600,
-                height: 270
-            }
-        );
         // Pixel 7: 863 x 360 CSS pixels at 2.625
-        assert_eq!(
-            fit(2265, 945),
-            Fit {
-                scale: 3,
-                width: 755,
-                height: 315
-            }
-        );
+        assert_eq!(fit(2265, 945), Fit { scale: 4, width: 566, height: 236 });
+        // 20:9 phone
+        assert_eq!(fit(2400, 1080), Fit { scale: 4, width: 600, height: 270 });
         // iPhone 15: 852 x 393 at 3
-        assert_eq!(
-            fit(2556, 1179),
-            Fit {
-                scale: 4,
-                width: 639,
-                height: 294
-            }
-        );
+        assert_eq!(fit(2556, 1179), Fit { scale: 5, width: 511, height: 235 });
+    }
+
+    #[test]
+    fn phones_held_upright_have_the_same_pixels() {
+        assert_eq!(fit(945, 2265), Fit { scale: 4, width: 236, height: 566 });
+        assert_eq!(fit(1179, 2556), Fit { scale: 5, width: 235, height: 511 });
     }
 
     #[test]
     fn desktop_windows_use_whole_scales() {
-        assert_eq!(
-            fit(2560, 1440),
-            Fit {
-                scale: 5,
-                width: 512,
-                height: 288
-            }
-        );
-        assert_eq!(
-            fit(1366, 768),
-            Fit {
-                scale: 2,
-                width: 683,
-                height: 384
-            }
-        );
+        assert_eq!(fit(2560, 1440), Fit { scale: 6, width: 426, height: 240 });
+        assert_eq!(fit(1366, 768), Fit { scale: 3, width: 455, height: 256 });
     }
 
     #[test]
@@ -228,15 +202,13 @@ mod tests {
 
     #[test]
     fn the_screen_fills_the_window_to_within_one_step() {
-        for w in (480..4000).step_by(37) {
-            for h in (270..2500).step_by(41) {
+        for w in (400..4000).step_by(37) {
+            for h in (400..4000).step_by(41) {
                 let f = fit(w, h);
                 let (dw, dh) = (w - f.width * f.scale, h - f.height * f.scale);
                 assert!(dw < f.scale && dh < f.scale, "{w}x{h}: {f:?}");
-                assert!(
-                    f.width >= MIN_WIDTH && f.height >= MIN_HEIGHT,
-                    "{w}x{h}: {f:?}"
-                );
+                let short = f.width.min(f.height);
+                assert!((200..=320).contains(&short), "{w}x{h}: {f:?}");
             }
         }
     }
