@@ -141,7 +141,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         if (test(s)) return s;
         await sleep(200);
       }
-      console.log(`tap on ${what} didn't take; tapping again`);
+      const miss = await state();
+      console.log(`tap on ${what} didn't take; tapping again (aimed at ${x},${y}; feet ${miss.feet}, mode ${miss.mode})`);
+      await snap(`missed-${what}`);
     }
     await page.screenshot({ path: `${out}/stuck.png` });
     throw new Error(`tapping ${what} never worked: ${JSON.stringify(await state())}`);

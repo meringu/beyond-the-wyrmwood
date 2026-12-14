@@ -345,7 +345,7 @@ impl Fight {
             "crows_crops" => fighters.extend([crow(0), crow(1), crow(2)]),
             "pasture" => fighters.extend([field_rat(0), crow(1)]),
             "scarecrow" => {
-                let mut boss = foe("Scarecrow", SCARECROW_SPRITE, 75, 12, None, SCARECROW);
+                let mut boss = foe("Scarecrow", SCARECROW_SPRITE, 70, 12, None, SCARECROW);
                 boss.def = 2;
                 fighters.push(boss);
             }
@@ -1005,13 +1005,15 @@ mod tests {
     }
 
     /// The pasture is optional, so the scarecrow can be won at the level you have without it,
-    /// coming in hurt from the crop-field crows (the playtest lost here at level 2 on 22/31 hp).
+    /// coming in hurt from the crop-field crows with a potion gone (the playtest lost here at level 2 on 22/31
+    /// and 20/34 hp, 2 potions).
     #[test]
     fn the_scarecrow_can_be_won_straight_from_the_crops() {
         for class in Class::ALL {
             let mut s = story_for(class, "pasture");
             s.hp = s.max_hp() * 2 / 3;
             s.pip_hp = s.pip_max_hp() * 2 / 3;
+            s.potions = 2;
             let (out, turns, hp, pots) = sensible(&s, "scarecrow");
             println!("{class:?} L{}: {out:?} in {turns} turns, {hp} hp left, {pots} potions left", s.level());
             assert_eq!(out, Outcome::Won, "{class:?} at level {} lost to the scarecrow", s.level());

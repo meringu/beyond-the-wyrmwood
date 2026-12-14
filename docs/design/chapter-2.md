@@ -71,14 +71,14 @@ tapping it, starts its fight. Beaten foes stay beaten.
 
 - **Crow**: 15 health, weak to lightning (Spark staggers it more). Pecks for 5, dives for 6, sometimes caws instead.
 - **Field rat**: 20 health, defence 1, weak to water, bites for 6 and scurries (guards).
-- **Scarecrow**: 75 health, defence 2. Swipes for 7, caws for crows (two at most), spins up, then STRAW STORM:
+- **Scarecrow**: 70 health, defence 2. Swipes for 7, caws for crows (two at most), spins up, then STRAW STORM:
   11 to each of you. Stagger it while it spins and the storm never comes.
 
 With two heroes doing twice the damage, chapter 2's foes are tougher than the cellar's. Playing sensibly from full
 health (`cargo test balance_report -- --ignored`), a Fields fight takes 3 to 5 turns and costs a fifth to a third of
 your health. The pasture is optional, so the Scarecrow must also be winnable at level 2, coming in on two thirds
-health from the crop-field crows: then it takes 10 to 12 turns and all three potions. At level 3 from full health it
-takes about 7 turns.
+health and two potions from the crop-field crows: then it takes 9 to 11 turns and both potions. At level 3 from full health it
+takes about 6 turns.
 
 ## Experience and levels
 
