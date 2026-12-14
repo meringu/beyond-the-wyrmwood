@@ -14,6 +14,8 @@ use bevy::{prelude::*, sprite::Anchor};
 
 /// The backdrop's size; it stands on the bottom of the screen and the top of the sky is cut to fit.
 const BACKDROP: Vec2 = Vec2::new(640.0, 320.0);
+/// Held upright the screen shows a narrow slice of the backdrop: centre it on the moon, the path and the cabin.
+const UPRIGHT_FOCUS: f32 = 470.0;
 /// The logo's height (assets/textures/ui/logo.png).
 const LOGO_HEIGHT: f32 = 54.0;
 const BUTTON: Vec2 = Vec2::new(112.0, 22.0);
@@ -111,14 +113,16 @@ fn draw(
         ChildOf(holder),
     ));
     let bottom = v.bottom();
+    let slack = ((BACKDROP.x - v.w) / 2.0).max(0.0);
+    let shift = if v.h > v.w { (BACKDROP.x / 2.0 - UPRIGHT_FOCUS).clamp(-slack, slack).round() } else { 0.0 };
     commands.spawn((
         Sprite::from_image(asset_server.load("textures/ui/title.png")),
         Anchor::BOTTOM_CENTER,
-        Transform::from_xyz(0.0, bottom, 0.0),
+        Transform::from_xyz(shift, bottom, 0.0),
         ChildOf(holder),
     ));
     // a backdrop pixel (x right of its middle, y down from its top) in the interface's space
-    let at = |x: f32, y: f32| Vec2::new(x - BACKDROP.x / 2.0, bottom + BACKDROP.y - y);
+    let at = |x: f32, y: f32| Vec2::new(x - BACKDROP.x / 2.0 + shift, bottom + BACKDROP.y - y);
     for (i, (x, y)) in [(38.0, 140.0), (122.0, 96.0), (205.0, 168.0), (262.0, 118.0), (347.0, 152.0), (395.0, 104.0),
         (471.0, 136.0), (566.0, 170.0), (611.0, 118.0), (84.0, 186.0), (300.0, 182.0), (430.0, 176.0), (170.0, 130.0),
         (520.0, 158.0)]
