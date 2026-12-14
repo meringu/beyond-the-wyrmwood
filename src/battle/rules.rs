@@ -235,9 +235,9 @@ const KING: &[Move] = &[
 const CROW: &[Move] = &[Move::Hit("Pecks", 5), Move::Idle("Caws"), Move::Hit("Pecks", 5), Move::Hit("Dives", 6)];
 const FIELD_RAT: &[Move] = &[Move::Hit("Bites", 6), Move::Guard("Scurries"), Move::Hit("Bites", 6)];
 const SCARECROW: &[Move] = &[
-    Move::Hit("Swipes", 7),
+    Move::Hit("Swipes", 8),
     Move::Summon("Caws for crows"),
-    Move::Hit("Swipes", 7),
+    Move::Hit("Swipes", 8),
     Move::Charge("Spins up"),
     Move::All("STRAW STORM", 11),
 ];
@@ -498,6 +498,20 @@ impl Fight {
         }
         if !f.alive() {
             text.push_str(&format!(" {name} is beaten!"));
+            // a boss that calls helpers takes them with it: they scatter rather than fight on
+            if f.pattern.iter().any(|m| matches!(m, Move::Summon(_))) {
+                let kind = if name == "Scarecrow" { "crows" } else { "rats" };
+                let mut fled = false;
+                for (i, other) in self.fighters.iter_mut().enumerate() {
+                    if i != target && !other.hero && other.alive() {
+                        other.hp = 0;
+                        fled = true;
+                    }
+                }
+                if fled {
+                    text.push_str(&format!(" The {kind} scatter!"));
+                }
+            }
         }
         self.say(Some(me), Some(target), Some((d, false)), text);
         self.fx(Fx::Hit(kind));
@@ -941,6 +955,84 @@ mod tests {
         }
         let left = f.heroes().map(|(_, h)| h.hp).sum();
         (f.outcome(), f.turn, left, f.potions)
+    }
+
+    /// Plays like tools/playtest.cjs: keep hitting the first foe, guard when a big move is coming at you, drink a
+    /// potion below a third of your own health, the class's combo when focus allows.
+    fn like_playtest(story: &Story, id: &str) -> (Outcome, u32, i32, i32) {
+        let mut f = Fight::new(id, story);
+        let mut target = f.foes().next().unwrap().0;
+        let mut soaked = false;
+        while f.outcome() == Outcome::Going && f.turn < 60 {
+            if !f.fighters[target].alive() {
+                target = f.foes().next().unwrap().0;
+            }
+            let me = f.active;
+            let h = f.actor();
+            let mut action = Action::Attack;
+            if h.hp * 3 < h.max_hp && f.can(Action::Potion) {
+                action = Action::Potion;
+            } else if f.danger_to(me) {
+                action = Action::Guard;
+            } else {
+                match h.class.unwrap() {
+                    Class::Fighter if h.focus >= 2 => action = Action::Skill(Skill::of(Class::Fighter)[0]),
+                    Class::Mage if !soaked && h.focus >= 1 => {
+                        action = Action::Skill(Skill::Splash);
+                        soaked = true;
+                    }
+                    Class::Mage if soaked && h.focus >= 2 => {
+                        action = Action::Skill(Skill::of(Class::Mage)[1]);
+                        soaked = false;
+                    }
+                    Class::Rogue if h.focus >= 2 => action = Action::Skill(Skill::of(Class::Rogue)[1]),
+                    _ => {}
+                }
+            }
+            if !f.can(action) {
+                action = Action::Attack;
+            }
+            f.play(action, target);
+            if std::env::var("FIGHT_LOG").is_ok() {
+                println!("-- {} {action:?} -> {target}", f.fighters[me].name);
+                for b in &f.beats {
+                    println!("   {} {:?}", b.text, b.hp);
+                }
+            }
+        }
+        let left = f.heroes().map(|(_, h)| h.hp).sum();
+        (f.outcome(), f.turn, left, f.potions)
+    }
+
+    /// The playtest's simple play wins the scarecrow from where the playtest arrives: level 2, hurt, two potions.
+    #[test]
+    fn simple_play_beats_the_scarecrow_from_the_crops() {
+        for class in Class::ALL {
+            let mut s = story_for(class, "pasture");
+            s.hp = s.max_hp() * 2 / 3;
+            s.pip_hp = s.pip_max_hp() * 3 / 5;
+            s.potions = 2;
+            let (out, turns, hp, pots) = like_playtest(&s, "scarecrow");
+            println!("{class:?} L{}: {out:?} in {turns} turns, {hp} hp left, {pots} potions left", s.level());
+            assert_eq!(out, Outcome::Won, "{class:?} at level {} lost to the scarecrow", s.level());
+        }
+    }
+
+    /// Beating a boss that calls helpers ends the fight: its helpers scatter.
+    #[test]
+    fn helpers_scatter_when_their_boss_falls() {
+        for id in ["rat_king", "scarecrow"] {
+            let mut f = Fight::new(id, &story_for(Class::Fighter, id));
+            let boss = f.foes().max_by_key(|(_, x)| x.max_hp).unwrap().0;
+            while f.foes().count() < 2 {
+                f.play(Action::Guard, boss);
+            }
+            f.fighters[boss].hp = 1;
+            while f.fighters[boss].alive() {
+                f.play(Action::Attack, boss);
+            }
+            assert_eq!(f.outcome(), Outcome::Won, "{id}: helpers fought on");
+        }
     }
 
     #[test]
