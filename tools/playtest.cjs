@@ -3,6 +3,7 @@
 //   trunk build --release --dist /tmp/bw-dist
 //   node tools/playtest.cjs /tmp/bw-dist [out-dir] [class 1-3]
 //   FROM=cellar node tools/playtest.cjs ...   starts from a save in the inn with the rats job taken
+//   UPRIGHT=1 node tools/playtest.cjs ...     plays with the phone held upright
 //
 // The game is opened with #test, which makes it write where the camera and hero are to local storage
 // (src/debug.rs); taps are aimed from that. Exits non-zero if the chapter can't be finished.
@@ -33,7 +34,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await new Promise((r) => server.listen(0, r));
   const port = server.address().port;
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true });
+  // UPRIGHT=1 holds the phone upright
+  const viewport = process.env.UPRIGHT ? { width: 390, height: 844 } : { width: 844, height: 390 };
+  const context = await browser.newContext({ viewport, deviceScaleFactor: 3, hasTouch: true });
   await context.addInitScript(() => { delete ResizeObserverEntry.prototype.devicePixelContentBoxSize; });
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("page error:", e.message));
