@@ -6,6 +6,7 @@ pub mod map;
 pub mod music;
 pub mod nav;
 pub mod player;
+pub mod preload;
 pub mod save;
 pub mod screen;
 pub mod story;
@@ -64,6 +65,7 @@ fn main() {
             battle::BattlePlugin,
             debug::DebugPlugin,
             title::TitlePlugin,
+            preload::PreloadPlugin,
         ))
         .init_state::<Mode>()
         // physics follows real time, so the hero walks at the same speed on a slow phone

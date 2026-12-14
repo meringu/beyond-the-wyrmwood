@@ -34,12 +34,20 @@ pub struct Title {
     confirming: bool,
     buttons: Vec<(Hit, Choice)>,
     dirty: bool,
+    /// Files preloaded so far, of how many (src/preload.rs); the buttons wait for all of them.
+    loaded: (usize, usize),
 }
 
 impl Title {
+    fn ready(&self) -> bool {
+        self.loaded.0 >= self.loaded.1
+    }
+
     /// The choices on screen, first is what Enter picks.
     fn choices(&self) -> Vec<(Choice, &'static str)> {
-        if self.confirming {
+        if !self.ready() {
+            vec![]
+        } else if self.confirming {
             vec![(Choice::StartOver, "Start over"), (Choice::Back, "Back")]
         } else if self.has_save {
             vec![(Choice::Continue, "Continue"), (Choice::New, "New game")]
@@ -64,8 +72,8 @@ pub struct TitlePlugin;
 
 impl Plugin for TitlePlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(Title { has_save: crate::save::has_save(), dirty: true, ..default() })
-            .add_systems(Update, (draw, input, twinkle).chain().run_if(in_state(Mode::Title)))
+        app.insert_resource(Title { has_save: crate::save::has_save(), dirty: true, loaded: (0, 1), ..default() })
+            .add_systems(Update, (track, draw, input, twinkle).chain().run_if(in_state(Mode::Title)))
             .add_systems(OnExit(Mode::Title), clear)
             .add_systems(Update, tell_page.run_if(state_changed::<Mode>));
     }
@@ -159,6 +167,15 @@ fn draw(
         y -= 34.0;
     }
     title.buttons.clear();
+    if !title.ready() {
+        // loading: a bar where the buttons will be
+        let (done, total) = title.loaded;
+        let w = BUTTON.x;
+        let p = ui::panel(&mut commands, holder, Vec2::new(-w / 2.0, y), Vec2::new(w, 22.0), 2.0);
+        font.spawn(&mut commands, p, "Loading...", Vec2::new(6.0, -3.0), ui::ASH, None);
+        ui::bar(&mut commands, p, Vec2::new(6.0, -14.0), w - 12.0, done as f32 / total.max(1) as f32, ui::GOLD);
+        return;
+    }
     for (choice, label) in title.choices() {
         let hit = Hit { at: Vec2::new(-BUTTON.x / 2.0, y), size: BUTTON };
         ui::button(&mut commands, &font, holder, hit, label, ui::BONE);
@@ -213,6 +230,15 @@ fn input(
         mode.set(Mode::Explore);
     } else {
         talk.0.extend(steps);
+    }
+}
+
+/// Follow the preloading; redraw when more is in.
+fn track(preload: Res<crate::preload::Preload>, assets: Res<AssetServer>, mut title: ResMut<Title>) {
+    let p = preload.progress(&assets);
+    if p != title.loaded {
+        title.loaded = p;
+        title.dirty = true;
     }
 }
 

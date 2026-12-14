@@ -145,7 +145,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await until("the title", (s) => s.mode === "Title", 90);
   await sleep(2500);
   await snap("title");
-  await key("Enter");
+  // Enter does nothing until everything has loaded
+  for (let i = 0; i < 60 && (await state()).mode === "Title"; i++) { await key("Enter"); await sleep(500); }
 
   let s;
   if (!from) {
