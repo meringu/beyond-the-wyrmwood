@@ -45,6 +45,48 @@
                 padding: 2rem;
             }
         }
+        /* full screen: the Fullscreen API where the browser has it (Android, iPad, desktop);
+           iPhone Safari has no Fullscreen API, so there the button explains Add to Home Screen */
+        #fullscreen {
+            position: fixed;
+            top: max(8px, env(safe-area-inset-top));
+            right: max(8px, env(safe-area-inset-right));
+            z-index: 1;
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            border: 2px solid #f2ede4;
+            border-radius: 4px;
+            background: #14101aa6;
+            color: #f2ede4;
+            opacity: 0.6;
+            touch-action: manipulation;
+        }
+
+        #fullscreen svg {
+            display: block;
+            margin: auto;
+        }
+
+        #fullscreen[hidden],
+        :fullscreen #fullscreen {
+            display: none;
+        }
+
+        @media (display-mode: fullscreen), (display-mode: standalone) {
+            #fullscreen {
+                display: none;
+            }
+        }
+
+        #home-screen {
+            max-width: 20rem;
+            border: 2px solid #f2ede4;
+            background: #14101a;
+            color: #f2ede4;
+            font: 1rem/1.4 system-ui, sans-serif;
+            padding: 1rem 1.25rem;
+        }
     </style>
     <link data-trunk rel="rust" data-wasm-opt="z" />
     <link data-trunk rel="copy-dir" href="assets" />
@@ -57,6 +99,16 @@
 
 <body>
     <div id="rotate">Turn your phone sideways to play.</div>
+    <button id="fullscreen" type="button" aria-label="Full screen" popovertarget="home-screen">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5"
+            aria-hidden="true">
+            <path d="M1 7V1h6M13 1h6v6M19 13v6h-6M7 19H1v-6" />
+        </svg>
+    </button>
+    <div id="home-screen" popover>
+        To play full screen on an iPhone, tap Share, then <b>Add to Home Screen</b>, and open the game from there.
+        Your save comes with it.
+    </div>
     <script>
         // browsers keep audio suspended until the player interacts with the page
         (() => {
@@ -75,6 +127,24 @@
         if ("serviceWorker" in navigator) {
             navigator.serviceWorker.register("sw.js");
         }
+        // full screen, held sideways where the browser lets the page lock it (Android Chrome)
+        (() => {
+            const button = document.getElementById("fullscreen");
+            if (document.fullscreenEnabled) {
+                button.removeAttribute("popovertarget");
+                button.addEventListener("click", async () => {
+                    try {
+                        await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+                        await screen.orientation?.lock?.("landscape");
+                    } catch {
+                        // orientation lock is refused on desktops and some browsers; full screen alone is fine
+                    }
+                });
+            } else if (!/iPhone|iPod/.test(navigator.userAgent)) {
+                // no Fullscreen API and no Add to Home Screen advice to give
+                button.hidden = true;
+            }
+        })();
     </script>
 </body>
 

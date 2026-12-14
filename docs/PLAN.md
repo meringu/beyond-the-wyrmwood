@@ -32,6 +32,8 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
   give it proper moments.
 - **Web** (`index.html`, `web/`): installable (manifest, icon) and playable offline (a service worker keeps the
   last copy of every file). Held upright on a phone, the page asks to be turned sideways.
+  A full-screen button (top right) uses the Fullscreen API and locks landscape where allowed (Android); iPhone
+  Safari has no Fullscreen API, so there it explains Add to Home Screen. Hidden once full screen or installed.
 - **Checks:** `cargo test` (screen fit at common sizes, pathfinding, save round trip) now runs in CI.
 
 ## Chapter 1 (done 2026-12-13)
