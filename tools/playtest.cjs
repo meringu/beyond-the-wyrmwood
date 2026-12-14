@@ -5,6 +5,7 @@
 //   FROM=cellar node tools/playtest.cjs ...   starts from a save in the inn with the rats job taken
 //   FROM=fields node tools/playtest.cjs ...   starts from a save at the east gate, Pip just joined (chapter 2)
 //   FROM=woods node tools/playtest.cjs ...    starts from a save in the Fields by the road east, chapter 2 done
+//   FROM=den node tools/playtest.cjs ...      starts in the Boar Chief's den, every boar beaten: the walk home
 //   UPRIGHT=1 node tools/playtest.cjs ...     plays with the phone held upright
 //
 // A tap that doesn't start what it should (a talk, a fight) is tried again, as a player would, and logged.
@@ -59,6 +60,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       flags: ["intro", "bram_named", "hilde_named", "board", "dummy", "rats_quest", "cellar_seen", "rats_1", "rats_2",
         "rat_king", "rats_reported", "pip_joined"], objective: "Chapter 2, the Fields, is on its way" };
     await page.evaluate((t) => localStorage.setItem("beyond-the-wyrmwood/slot0", t), JSON.stringify({ version: 2, story }));
+  } else if (from === "den") {
+    const story = { map: "woods", position: [776, 506], name: "Rowan", class: cls, hp, potions: 3, gold: 186,
+      flags: ["intro", "bram_named", "hilde_named", "board", "dummy", "rats_quest", "cellar_seen", "rats_1", "rats_2",
+        "rat_king", "rats_reported", "pip_joined", "herbs_quest", "bess_quest", "fields_seen", "vet_met", "sage_1",
+        "sage_2", "sage_3", "crows_road", "rats_meadow", "crows_crops", "pasture", "scarecrow", "whiskers_home",
+        "tonic", "bess_cured", "herbs_done", "ch2_done", "woods_seen", "rook_met", "boars_west", "boars_camp",
+        "boars_hollow", "boars_ridge", "boar_chief", "up_flood"], objective: "Take the rumps to Mum (the inn)" };
+    await page.evaluate((t) => localStorage.setItem("beyond-the-wyrmwood/slot0", t), JSON.stringify({ version: 2, story }));
   } else if (from === "woods") {
     // chapter 2 done, Mum has asked for the rumps; standing in the Fields by the road east
     const story = { map: "fields", position: [900, 292], name: "Rowan", class: cls, hp, potions: 3, gold: 120,
@@ -101,11 +110,58 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await settle();
       const s = await state();
       if (onScreen(s, x, y)) return;
-      const cx = Math.max(s.cam[0] - s.view[0] / 2 + 30, Math.min(s.cam[0] + s.view[0] / 2 - 30, x));
-      const cy = Math.max(s.cam[1] - s.view[1] / 2 + 30, Math.min(s.cam[1] + s.view[1] / 2 - 30, y));
+      // like a player following the paths: the furthest point on screen along a way there (a straight line from the
+      // Boar Chief's den to the woods' west edge runs into trees, and the hero never got there)
+      const way = waypoint(s, x, y);
+      const cx = way ? way[0] : Math.max(s.cam[0] - s.view[0] / 2 + 30, Math.min(s.cam[0] + s.view[0] / 2 - 30, x));
+      const cy = way ? way[1] : Math.max(s.cam[1] - s.view[1] / 2 + 30, Math.min(s.cam[1] + s.view[1] / 2 - 30, y));
       await rawTap(cx, cy);
       await sleep(600);
     }
+  };
+  // a way over open ground (the map file's blocked cells and the feet of what stands on it), 16 px cells
+  const grids = {};
+  const openGrid = (name) => {
+    if (grids[name]) return grids[name];
+    const m = JSON.parse(fs.readFileSync(path.join(dist, "assets/maps", name + ".json")));
+    const rows = m.blocked.map((r) => [...r].map((c) => c === "#"));
+    for (const o of m.objects) {
+      if (!o.foot) continue;
+      const [x0, y0, x1, y1] = o.foot;
+      for (let cy = Math.floor((y0 + 2) / 16); cy <= Math.floor((y1 - 2) / 16); cy++)
+        for (let cx = Math.floor((x0 + 2) / 16); cx <= Math.floor((x1 - 2) / 16); cx++)
+          if (rows[cy] && cx >= 0 && cx < rows[cy].length) rows[cy][cx] = true;
+    }
+    return (grids[name] = rows);
+  };
+  const waypoint = (s, x, y) => {
+    const g = openGrid(s.map);
+    const H = g.length, W = g[0].length;
+    const cell = (px, py) => [Math.min(W - 1, Math.max(0, Math.floor(px / 16))), Math.min(H - 1, Math.max(0, Math.floor(py / 16)))];
+    const [sx, sy] = cell(s.feet[0], s.feet[1]);
+    const [tx, ty] = cell(x, y);
+    const prev = new Map([[sy * W + sx, -1]]);
+    const queue = [[sx, sy]];
+    let best = sy * W + sx, bestD = Infinity;
+    while (queue.length) {
+      const [cx, cy] = queue.shift();
+      const d = Math.hypot(cx - tx, cy - ty);
+      if (d < bestD) { bestD = d; best = cy * W + cx; }
+      if (d === 0) break;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H || g[ny][nx] || prev.has(ny * W + nx)) continue;
+        prev.set(ny * W + nx, cy * W + cx);
+        queue.push([nx, ny]);
+      }
+    }
+    // walk back from the end to the furthest point still on screen
+    const pathCells = [];
+    for (let k = best; k !== -1; k = prev.get(k)) pathCells.push([(k % W) * 16 + 8, Math.floor(k / W) * 16 + 8]);
+    pathCells.reverse();
+    let pick = null;
+    for (const p of pathCells) if (onScreen(s, p[0], p[1], 30)) pick = p; else if (pick) break;
+    return pick && Math.hypot(pick[0] - s.feet[0], pick[1] - s.feet[1]) > 20 ? pick : null;
   };
   const tapWorld = async (x, y) => {
     await approach(x, y);
@@ -214,8 +270,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 60 && (await state()).mode === "Title"; i++) { await key("Enter"); await sleep(500); }
 
   let s;
-  if (from === "woods") {
-    await until("the Fields", (s) => s.map === "fields", 90);
+  if (from === "woods" || from === "den") {
+    const start = from === "den" ? "woods" : "fields";
+    await until(`the ${start} map`, (s) => s.map === start, 90);
     await sleep(1500);
   } else {
   if (from === "fields") {
@@ -345,6 +402,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
 
   // ---- chapter 3: Boarback Woods
+  if (from !== "den") {
   // 1. east through the Fields into the woods, then Rook's camp
   const toWoods = await exit("fields", "woods");
   await tapUntil("the road to the woods", async () => [toWoods.x, toWoods.y], (s) => s.map === "woods", 4, 60);
@@ -362,6 +420,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await snap("chief-won");
   s = await state();
   if (!s.flags.some((f) => f.startsWith("up_"))) throw new Error(`no upgrade chosen: ${s.flags}`);
+  } else {
+    await sleep(1500);
+  }
   // 3. home with the rumps
   const back = await exit("woods", "woods");
   await tapUntil("the path back", async () => [back.x, back.y], (s) => s.map === "fields", 4, 60);
