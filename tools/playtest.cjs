@@ -1,4 +1,4 @@
-// Plays chapters 1 to 3 in a phone-sized browser, tapping like a player, and saves screenshots on the way.
+// Plays chapters 1 to 4 in a phone-sized browser, tapping like a player, and saves screenshots on the way.
 //
 //   trunk build --release --dist /tmp/bw-dist
 //   node tools/playtest.cjs /tmp/bw-dist [out-dir] [class 1-3]
@@ -6,6 +6,7 @@
 //   FROM=fields node tools/playtest.cjs ...   starts from a save at the east gate, Pip just joined (chapter 2)
 //   FROM=woods node tools/playtest.cjs ...    starts from a save in the Fields by the road east, chapter 2 done
 //   FROM=den node tools/playtest.cjs ...      starts in the Boar Chief's den, every boar beaten: the walk home
+//   FROM=river node tools/playtest.cjs ...    starts in the inn at the start of chapter 4, the letter for the mill given
 //   UPRIGHT=1 node tools/playtest.cjs ...     plays with the phone held upright
 //
 // A tap that doesn't start what it should (a talk, a fight) is tried again, as a player would, and logged.
@@ -67,6 +68,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         "sage_2", "sage_3", "crows_road", "rats_meadow", "crows_crops", "pasture", "scarecrow", "whiskers_home",
         "tonic", "bess_cured", "herbs_done", "ch2_done", "woods_seen", "rook_met", "boars_west", "boars_camp",
         "boars_hollow", "boars_ridge", "boar_chief", "up_flood"], objective: "Take the rumps to Mum (the inn)" };
+    await page.evaluate((t) => localStorage.setItem("beyond-the-wyrmwood/slot0", t), JSON.stringify({ version: 2, story }));
+  } else if (from === "river") {
+    // chapter 3 done, Mum has handed over the letter for the mill (level 5, the first upgrade chosen)
+    const story = { map: "inn", position: [144, 34], name: "Rowan", class: cls, hp, potions: 3, gold: 216, xp: 317,
+      flags: ["intro", "bram_named", "hilde_named", "board", "dummy", "rats_quest", "cellar_seen", "rats_1", "rats_2",
+        "rat_king", "rats_reported", "pip_joined", "herbs_quest", "bess_quest", "fields_seen", "vet_met", "sage_1",
+        "sage_2", "sage_3", "crows_road", "rats_meadow", "crows_crops", "pasture", "scarecrow", "whiskers_home",
+        "tonic", "bess_cured", "herbs_done", "ch2_done", "woods_seen", "rook_met", "boars_west", "boars_camp",
+        "boars_hollow", "boars_ridge", "boar_chief", "up_" + { Fighter: "heavy_bash", Mage: "flood", Rogue: "deep_expose" }[cls],
+        "ch3_done", "letter"], objective: "Take the letter to the mill (east, past Rook's camp)" };
     await page.evaluate((t) => localStorage.setItem("beyond-the-wyrmwood/slot0", t), JSON.stringify({ version: 2, story }));
   } else if (from === "woods") {
     // chapter 2 done, Mum has asked for the rumps; standing in the Fields by the road east
@@ -297,6 +308,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 60 && (await state()).mode === "Title"; i++) { await key("Enter"); await sleep(500); }
 
   let s;
+  if (from !== "river") {
   if (from === "woods" || from === "den") {
     const start = from === "den" ? "woods" : "fields";
     await until(`the ${start} map`, (s) => s.map === start, 90);
@@ -464,6 +476,73 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   s = await state();
   console.log("end of chapter 3:", s.objective, `level ${s.level}`, `xp ${s.xp}`, `gold ${s.gold}`);
   if (!s.flags.includes("ch3_done")) throw new Error("chapter 3 not finished");
+  } else {
+    await until("the inn", (s) => s.map === "inn", 90);
+    await sleep(1500);
+  }
+
+  // ---- chapter 4: Millrun River
+  // 1. out of the inn, east through the Fields and the woods to the Millrun
+  const innOut4 = (await map("inn")).exits.find((e) => e.to === "hearthvale");
+  await walkTo(innOut4.x, innOut4.y, "hearthvale");
+  const west4 = await exit("hearthvale", "west");
+  await tapUntil("the west road (closed)", async () => [west4.x, west4.y], (s) => s.mode === "Talk", 4, 60);
+  await snap("west-road-closed");
+  await talkThrough();
+  const east4 = await exit("hearthvale", "east_road");
+  await tapUntil("the east road", async () => [east4.x, east4.y], (s) => s.map === "fields", 4, 60);
+  await sleep(800);
+  const toWoods4 = await exit("fields", "woods");
+  await tapUntil("the road to the woods", async () => [toWoods4.x, toWoods4.y], (s) => s.map === "woods", 4, 60);
+  await sleep(800);
+  const toRiver = await exit("woods", "river");
+  await tapUntil("the path to the river", async () => [toRiver.x, toRiver.y], (s) => s.map === "river", 4, 60);
+  await sleep(1500);
+  await snap("river");
+  await talkThrough();
+  // 2. Oswin in the mill
+  const millDoor = await exit("river", "mill");
+  await tapUntil("the mill door", async () => [millDoor.x, millDoor.y], (s) => s.map === "mill", 4, 60);
+  await sleep(800);
+  await snap("mill");
+  await talkTo("mill", "oswin");
+  console.log("after Oswin:", (await state()).objective);
+  const marks = await thing("mill", "marks");
+  await tapUntil("the marks", async () => [marks.x, marks.y], (s) => s.mode === "Talk");
+  await snap("mill-marks");
+  await talkThrough();
+  const millOut = (await map("mill")).exits[0];
+  await walkTo(millOut.x, millOut.y, "river");
+  await sleep(800);
+  // 3. the bank, then Old Snapper on the bridge (the third bank fight reaches level 6: the other upgrade)
+  for (const id of ["eels_reeds", "crabs_bank", "crabs_shallows"]) {
+    s = await fightFoe(id);
+    console.log(`  ${s.objective}`);
+  }
+  await fightFoe("snapper");
+  await snap("snapper-won");
+  s = await state();
+  if (s.flags.filter((f) => f.startsWith("up_")).length < 2) throw new Error(`no second upgrade: ${s.flags}`);
+  // 4. Oswin's flour, the eels by the pond, then home over the bridge and east
+  await tapUntil("the mill door", async () => [millDoor.x, millDoor.y], (s) => s.map === "mill", 4, 60);
+  await sleep(800);
+  await talkTo("mill", "oswin");
+  if (!(await state()).flags.includes("flour")) throw new Error("no flour");
+  await walkTo(millOut.x, millOut.y, "river");
+  await sleep(800);
+  await fightFoe("eels_pond");
+  const home4 = await exit("river", "west");
+  await tapUntil("the road east to town", async () => [home4.x, home4.y], (s) => s.map === "hearthvale", 4, 60);
+  await sleep(800);
+  await snap("town-from-the-west");
+  await talkThrough();
+  const inn4 = await exit("hearthvale", "inn");
+  await tapUntil("the inn", async () => [inn4.x, inn4.y], (s) => s.map === "inn", 4, 60);
+  await talkTo("inn", "hilde");
+  await snap("end-4");
+  s = await state();
+  console.log("end of chapter 4:", s.objective, `level ${s.level}`, `xp ${s.xp}`, `gold ${s.gold}`);
+  if (!s.flags.includes("ch4_done")) throw new Error("chapter 4 not finished");
   await browser.close();
   server.close();
 })().catch(async (e) => {

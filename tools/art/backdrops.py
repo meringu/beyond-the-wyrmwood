@@ -1,6 +1,7 @@
 """Fight backdrops, drawn from the area's own tiles and sprites: the training yard, the inn's cellar and the Fields.
 
-python3 tools/art/backdrops.py   -> assets/textures/ui/battle_yard.png, battle_cellar.png, battle_fields.png, battle_woods.png
+python3 tools/art/backdrops.py   -> assets/textures/ui/battle_yard.png, battle_cellar.png, battle_fields.png, battle_woods.png,
+                                   battle_river.png
 (800 x 400, centred on screen)
 
 The fighters stand on the lower two thirds; the top third is scenery (a tree line, a cellar wall).
@@ -121,6 +122,32 @@ def woods():
     im.save(os.path.join(OUT, "battle_woods.png"))
 
 
+def river():
+    # the Millrun's bank: the far bank's trees across the top, the river across the band a phone shows behind the
+    # foes (lily pads on it, the mill and its wheel on the far bank), reeds along the near bank; the fight is on the
+    # grass in front
+    s = Scene("grass", cols=W // 16, rows=H // 16, w=W, h=H)
+    s.areas = [("water", lambda x, y: 6 <= y <= 9)]
+    im, _ = s.ground()
+    rng = random.Random(13)
+    for row, base in enumerate([40, 62, 84]):
+        x = -20 + row * 11
+        while x < W:  # the far bank's trees, the back ones first; a gap for the mill
+            spr = T(rng.choice(["woods/pine_tree.png", "oak_tree.png", "oak_tree.png"]))
+            if not 560 < x + spr.width // 2 < 680 or row == 0:
+                im.alpha_composite(spr, (x, base + rng.randrange(-4, 4) - spr.height))
+            x += spr.width - 6 + rng.randrange(0, 12)
+    mill = T("river/mill.png")
+    im.alpha_composite(mill, (580, 96 + 5 - mill.height))  # walls on the far bank, the wheel dipping in
+    for x, y in [(80, 112), (210, 124), (330, 108), (470, 130), (720, 118), (760, 132)]:
+        im.alpha_composite(T("river/lily_pads.png"), (x, y))
+    for x, b in [(20, 168), (60, 172), (150, 166), (300, 170), (420, 168), (520, 172), (650, 166), (700, 170),
+                 (770, 168)]:
+        spr = T("river/reeds.png")
+        im.alpha_composite(spr, (x, b - spr.height))
+    im.save(os.path.join(OUT, "battle_river.png"))
+
+
 # The rows of a backdrop a phone held sideways shows behind the fighters' heads. Scenery has to be there, not above
 # it (the first woods backdrop put its trees above, and its fights looked like an empty lawn).
 SHOWN = (90, 170)
@@ -139,6 +166,7 @@ if __name__ == "__main__":
     cellar()
     fields()
     woods()
-    problems = [p for p in map(check, ["yard", "cellar", "fields", "woods"]) if p]
+    river()
+    problems = [p for p in map(check, ["yard", "cellar", "fields", "woods", "river"]) if p]
     if problems:
         raise SystemExit("\n".join(problems))

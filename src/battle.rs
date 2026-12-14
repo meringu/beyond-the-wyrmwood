@@ -374,7 +374,9 @@ fn scale(f: &rules::Fighter) -> f32 {
         // a crow is a bird, not a man in a hat: smaller than the scarecrow
         rules::CROW_SPRITE => SCALE * 0.75,
         // already drawn big: at twice its size it would fill a phone held sideways
-        rules::CHIEF_SPRITE => SCALE * 0.8,
+        rules::CHIEF_SPRITE | rules::SNAPPER_SPRITE => SCALE * 0.8,
+        // a young crab is half grown
+        rules::CRAB_SPRITE if f.name == "Young crab" => SCALE * 0.75,
         _ => SCALE,
     }
 }
@@ -389,6 +391,9 @@ fn height(f: &rules::Fighter) -> f32 {
             rules::SCARECROW_SPRITE => 38.0, // Whiskers on the hat included
             rules::BOAR_SPRITE => 24.0,
             rules::CHIEF_SPRITE => 47.0,
+            rules::CRAB_SPRITE => 17.0,
+            rules::EEL_SPRITE => 24.0,
+            rules::SNAPPER_SPRITE => 36.0,
             _ if f.hero => 26.0,
             _ => 30.0,
         }
@@ -437,6 +442,7 @@ fn draw(
     let backdrop = match b.area.as_str() {
         "fields" => "textures/ui/battle_fields.png",
         "woods" => "textures/ui/battle_woods.png",
+        "river" => "textures/ui/battle_river.png",
         "hearthvale" => "textures/ui/battle_yard.png",
         _ => "textures/ui/battle_cellar.png",
     };
@@ -593,7 +599,7 @@ fn draw(
     let class = fight.actor().class.unwrap_or(crate::story::Class::Fighter);
     for s in Skill::of(class) {
         // an upgraded skill shows a plus
-        let plus = if fight.actor().up.is_some_and(|u| u.skill() == s) { "+" } else { "" };
+        let plus = if fight.actor().upgrade_for(s).is_some() { "+" } else { "" };
         actions.push((Action::Skill(s), format!("{}{plus} ({})", s.name(), s.cost())));
     }
     actions.push((Action::Guard, "Guard".to_string()));
@@ -667,9 +673,12 @@ fn draw(
             lines.remove(0);
         }
         for (_, h) in fight.heroes() {
-            lines.extend(h.class.map(Skill::of).unwrap_or([Skill::Bash; 2]).iter().map(|s| s.help().to_string()));
-            if let Some(u) = h.up {
-                lines.push(format!("{}: {}", u.name(), u.text()));
+            // an upgraded skill's line says what the upgrade does instead, so the help stays short
+            for s in h.class.map(Skill::of).unwrap_or([Skill::Bash; 2]) {
+                lines.push(match h.upgrade_for(s) {
+                    Some(u) => format!("{}: {}", u.name(), u.text()),
+                    None => s.help().to_string(),
+                });
             }
         }
         lines.dedup();

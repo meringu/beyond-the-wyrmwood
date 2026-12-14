@@ -87,6 +87,16 @@
    {
     "style": "foe_style"
    }
+  ],
+  "old_snapper": [
+   48,
+   40,
+   "a huge old river crab, the size of a boar, with a moss-green barnacled shell, one giant claw much bigger than the other, eyes on stalks, grumpy",
+   {
+    "style": "foe_style",
+    "seed": 9,
+    "cropped_from": "48x48, rows 4-44 (the canvas trimmed to the drawing)"
+   }
   ]
  }
 }

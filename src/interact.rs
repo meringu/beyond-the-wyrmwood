@@ -186,7 +186,7 @@ impl Acts<'_> {
                 map: x.exit.to.clone(),
                 feet: Vec2::from_array(arrive),
             });
-            talk.0.extend(self.story.arrive(&x.exit.to));
+            talk.0.extend(self.story.arrive(&x.exit.to, &x.exit.door));
             None
         } else {
             // a closed road: say why and step back towards the middle of the map

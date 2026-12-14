@@ -8,7 +8,7 @@
 Run: python3 tools/art/build.py
 """
 import base64, io, json, os, shutil
-from PIL import Image
+from PIL import Image, ImageDraw
 from ground import plain_first
 from palette import NAMED, RAMPS
 from recolour import recolour, ramp_snap
@@ -385,7 +385,7 @@ def area(name):
         save(no_tech(im, f"{name}/{out_name}", opts.get("teal")), f"{name}/{out_name}.png")
     chars = os.path.join(folder, "characters")
     if os.path.isdir(chars):
-        for f in sorted(os.listdir(chars)):
+        for f in sorted(f for f in os.listdir(chars) if f.endswith(".png")):
             save(no_tech(recolour(Image.open(os.path.join(chars, f))), f"{name}/characters/{f}"), f"{name}/characters/{f}")
 
 def fences():
@@ -445,6 +445,30 @@ def lantern():
             im.putpixel((x, y), px("ink") if edge else px("slate") if y in (9, 15) else
                         px("gold") if (x == 10 and 11 <= y <= 13) else px("amber"))
     save(im, "mine/lantern.png")
+
+def millstone():
+    """The mill's grinding stones, 32x32: a round runner stone on its bedstone, seen from the front and a little
+    above, a wooden hopper over the eye. Drawn here: PixelLab's ran off its canvas twice."""
+    im = Image.new("RGBA", (32, 32))
+    d = ImageDraw.Draw(im)
+    # the bedstone's edge, then the runner stone's edge and top
+    d.rectangle((2, 22, 29, 28), fill=px("slate"), outline=px("ink"))
+    d.ellipse((2, 14, 29, 26), fill=px("stone"), outline=px("ink"))
+    d.rectangle((3, 20, 28, 24), fill=px("stone"))
+    d.line((3, 25, 28, 25), fill=px("slate"))
+    d.line((2, 20, 2, 25), fill=px("ink"))
+    d.line((29, 20, 29, 25), fill=px("ink"))
+    d.ellipse((3, 10, 28, 21), fill=px("ash"), outline=px("ink"))
+    for x0, y0, x1, y1 in ((8, 13, 12, 15), (19, 13, 23, 15), (7, 17, 11, 18), (20, 17, 24, 18)):  # grooves
+        d.line((x0, y0, x1, y1), fill=px("stone"))
+    # the hopper over the eye: a little wooden funnel on two legs
+    outlined(im, 11, 3, 20, 8)
+    outlined(im, 13, 8, 18, 12, fill="oak", hi="timber")
+    d.rectangle((11, 1, 20, 2), fill=px("bark"))
+    box = im.getchannel("A").getbbox()
+    out = Image.new("RGBA", (32, 32))
+    out.alpha_composite(im.crop(box), (box[0], 32 - (box[3] - box[1])))  # standing on the canvas's bottom row
+    save(out, "river/millstone.png")
 
 def rails():
     """A 4x4 auto-join rail sheet, top-down, index = N*1 + E*2 + S*4 + W*8 for neighbours that are rail too.
@@ -728,6 +752,7 @@ def run():
     support()
     lantern()
     rails()
+    millstone()
     derived()
     ship()
     whiskers()

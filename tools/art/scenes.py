@@ -34,6 +34,7 @@ ENTRANCES = {"barn": [(40, 0)], "gate": [(16, 0), (16, 16)], "bridge": [(6, 17),
              "mine_entrance": [(32, 0)], "iron_door": [(30, 0)], "hull_hatch": [(20, 0)]}
 WALKABLE = {"bridge", "jetty", "gate", "support", "wall_face", "glow_pipe"}            # may sit on paths and water
 IN_WATER = {"bridge", "jetty", "wharf", "lily_pads", "rowboat", "eel", "wisp", "bat", "purge_drone", "smoke"}  # bats and wisps fly
+AFLOAT = {"lily_pads", "rowboat"}  # on the water all round
 # Where a sprite meets the ground, if not along its whole bottom row: (x0, x1, rows up from the bottom, "land" or
 # "water"). The mill's walls stand 5 px up on the bank and its wheel's bottom rows hang in the river.
 BASES = {"mill": [(16, 57, 5, "land"), (58, 71, 0, "water")]}
@@ -148,6 +149,14 @@ class Scene:
                 box = s.getchannel("A").getbbox()
                 if box and not any(is_wet(px, b - 2) for px in range(x + box[0], x + box[2])):
                     problems.append(f"{n} at ({x}, {b}) doesn't reach the water")
+        # things that float (lily pads, a boat) are on the water all round, not half on the bank
+        for n, s, x, b in self.objects:
+            if n in AFLOAT:
+                box = s.getchannel("A").getbbox()
+                corners = [(x + box[0] + 1, b - s.height + box[1] + 1), (x + box[2] - 2, b - s.height + box[1] + 1),
+                           (x + box[0] + 1, b - s.height + box[3] - 2), (x + box[2] - 2, b - s.height + box[3] - 2)]
+                if not all(is_wet(*c) for c in corners):
+                    problems.append(f"{n} at ({x}, {b}) isn't all on the water")
         boxes = [(n, x, b - min(s.height, 12), x + s.width, b) for n, s, x, b in self.objects
                  if n not in IN_WATER | WALKABLE]
         for i, p in enumerate(boxes):

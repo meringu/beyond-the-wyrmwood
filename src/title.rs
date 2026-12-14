@@ -244,7 +244,7 @@ fn input(
         Choice::Continue => {}
     }
     // whatever the map has to say on arriving (the first morning, for a new game); talking takes it from here
-    let steps = story.arrive(&story.map);
+    let steps = story.arrive(&story.map, "");
     if steps.is_empty() {
         mode.set(Mode::Explore);
     } else {

@@ -86,13 +86,15 @@ maps!(
     "hearthvale",
     "fields",
     "woods",
+    "river",
     "home",
     "inn",
     "cellar",
     "hall",
     "pips_house",
     "smithy",
-    "lodge"
+    "lodge",
+    "mill"
 );
 
 pub fn get(name: &str) -> &'static MapData {

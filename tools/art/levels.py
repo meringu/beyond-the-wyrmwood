@@ -26,6 +26,8 @@ DOORS = {"cottage_blue": "home", "inn": "inn", "mayors_hall": "hall", "cottage_r
 
 def foot(n, s, x, b):
     """The ground an object blocks, in level pixels (y down): a building's lower half, a tree's trunk, a prop's base."""
+    if n in scenes.IN_WATER and n not in FLAT:  # a boat on the water: the water blocks already
+        return None
     x0, x1, _, _ = Scene.bases(n, s)[0]
     if n in {"oak_tree", "pine_tree"}:
         mid = (x0 + x1) // 2
@@ -41,7 +43,7 @@ def foot(n, s, x, b):
     return x + x0, b - depth, x + x1 + 1, b
 
 
-FLAT = {"gate", "jetty", "wharf", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole"}
+FLAT = {"gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole"}
 scenes.WALKABLE |= FLAT  # flat things lie on the floor: walked over, drawn into the ground
 FOOT_DEPTH = {"bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
               "weapon_rack": 6, "kegs": 12, "table": 14, "inn_table": 14}
@@ -221,7 +223,7 @@ def hearthvale():
     exits = [(x + ex, b - ey, DOORS[n], n) for n, spr, x, b in s.objects if n in DOORS for ex, ey in ENTRANCES[n]]
     # the roads out of town: east to the Fields (open once Pip is with you); the others are closed for now, and
     # walking to their ends says why
-    exits += [(4, st * CELL + 8, "", "west"), (TOWN_COLS * CELL - 4, st * CELL + 8, "fields", "east_road"),
+    exits += [(4, st * CELL + 8, "river", "west"), (TOWN_COLS * CELL - 4, st * CELL + 8, "fields", "east_road"),
               (33 * CELL + 8, 4, "", "north")]
     _woods(s, people, pond)
     return Level(s, people, spawn=(128, 260), exits=exits, things=things)
@@ -353,12 +355,67 @@ def woods():
     people = [("rook", "woods/characters/rook_south.png", 336, 152)]
     things = [("teepee", 292, 176), ("drying_rack", 396, 168), ("fire_pit", 360, 200), ("den", 712, 72),
               ("log", 196, 444)]
-    exits = [(4, r * CELL + 8, "fields", "woods"), (WOODS_COLS * CELL - 4, 20 * CELL + 8, "", "river")]
+    exits = [(4, r * CELL + 8, "fields", "woods"), (WOODS_COLS * CELL - 4, 20 * CELL + 8, "river", "river")]
     boar = "woods/boar.png"
     foes = [("boars_west", boar, 128, 392), ("boars_camp", boar, 480, 152), ("boars_hollow", boar, 672, 432),
             ("boars_ridge", boar, 864, 240), ("boar_chief", "woods/boar_chief.png", 808, 72)]
     _woods(s, people + foes, in_clearing, clear=(30, 18, 30, 18), seed=23)
     return Level(s, people, spawn=(40, r * CELL + 8), exits=exits, things=things, foes=foes)
+
+
+# ---------------------------------------------------------------------------------------------- the Millrun
+
+RIVER_COLS, RIVER_ROWS = 60, 36
+BRIDGE = 18  # the bridge's road row: the town's street row, since the road east of it runs on to the town's west gate
+MILLRUN = (30, 32)  # the river's vertex columns, north to south across the whole map
+
+
+def millrun_at(x, y):
+    """Water (vertex coordinates): the Millrun, the shallows it spreads into south of the mill, and the pond on the
+    far bank with its jetty."""
+    return MILLRUN[0] <= x <= MILLRUN[1] or ((x - 22) / 7.5) ** 2 + ((y - 30.5) / 3.6) ** 2 <= 1 or \
+        ((x - 46) / 6.5) ** 2 + ((y - 28.5) / 3.6) ** 2 <= 1
+
+
+def river():
+    """Millrun River: the path from Boarback Woods comes in on the west bank by the mill; the bridge (where Old
+    Snapper sits) crosses to the east bank, where the road runs on east to Hearthvale's west gate, and a short
+    path goes down to a jetty on the pond. Crabs and eels on the west bank, eels by the pond."""
+    s = Scene("grass", cols=RIVER_COLS, rows=RIVER_ROWS, w=RIVER_COLS * CELL, h=RIVER_ROWS * CELL)
+    s.min_gap = 16
+    r = BRIDGE
+    w0, w1 = MILLRUN
+    s.routes = [([(0, 20), (10, 20), (10, r), (w0 - 2, r)], 2),   # the path from the woods to the bridge
+                ([(w1 + 2, r), (RIVER_COLS, r)], 2),              # over the bridge, east to Hearthvale
+                ([(w0 - 2, r - 2), (w0 - 2, r)], 1),              # the mill door
+                ([(46, r + 1), (46, 23)], 1)]                     # down to the jetty
+    s.plazas = []
+    s.areas = [("water", millrun_at)]
+    # the mill: walls on the west bank, its wheel in the river (scenes.BASES); the bridge spans the river
+    mill_x, mill_b = (w0 - 4) * CELL, (r - 2) * CELL + 5
+    s.put("mill", "river/mill.png", mill_x, mill_b)
+    bx = (w0 - 2) * CELL
+    s.put("bridge", "river/bridge.png", bx, r * CELL + 25)
+    s.decks = [(bx, r * CELL, bx + 96, (r + 1) * CELL)]  # one cell deep, so nobody slips past Old Snapper
+    s.put("jetty", "river/jetty.png", 46 * CELL - 16, 23 * CELL + 38)  # its land end at the path, 12 px out
+    s.put("rowboat", "river/rowboat.png", 768, 440)
+    for x, b in ((488, 120), (490, 64), (488, 440), (296, 520), (704, 472), (496, 552), (376, 496)):
+        s.put("lily_pads", "river/lily_pads.png", x, b)
+    for x, b in ((440, 176), (432, 440), (560, 224), (560, 520), (232, 432), (640, 424), (824, 424), (264, 552)):
+        s.put("reeds", "river/reeds.png", x, b)
+    s.put("signpost", "hearthvale/signpost.png", 184, 272)
+    for x, b in ((232, 168), (264, 200), (664, 232), (712, 264), (360, 88), (808, 120)):
+        s.put("flowers", "hearthvale/flowers.png", x, b)
+    things = [("signpost", 192, 280), ("wheel", 476, 276), ("bridge", 528, 296), ("rowboat", 760, 396),
+              ("reeds", 440, 184)]
+    exits = [(4, 20 * CELL + 8, "woods", "river"), (RIVER_COLS * CELL - 4, r * CELL + 8, "hearthvale", "west")]
+    exits += [(mill_x + ex, mill_b - ey, "mill", "mill") for ex, ey in ENTRANCES["mill"]]
+    crab, eel = "river/river_crab.png", "river/eel.png"
+    foes = [("crabs_bank", crab, 392, 408), ("eels_reeds", eel, 408, 136), ("crabs_shallows", crab, 216, 392),
+            ("eels_pond", eel, 600, 456), ("snapper", "river/old_snapper.png", 488, 298)]
+    wet = lambda x, y: any(millrun_at(x + i, y + j) for i in (-1, 0, 1, 2) for j in (-1, 0, 1, 2))
+    _woods(s, foes, wet, clear=(7, 9, 53, 32), seed=31)
+    return Level(s, [], spawn=(40, 20 * CELL + 8), exits=exits, things=things, foes=foes)
 
 
 # ---------------------------------------------------------------------------------------------- rooms
@@ -569,5 +626,29 @@ def lodge():
                  things=[("cauldron", 124, 92), ("herb_rack", 44, 68)])
 
 
-LEVELS = {"hearthvale": hearthvale, "fields": fields, "woods": woods, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
-          "pips_house": pips_house, "smithy": smithy, "lodge": lodge}
+class MillRoom(Room):
+    """Inside the mill: Room, plus pencil marks up the back wall by the door to Oswin's corner, a T by each."""
+
+    def ground(self):
+        im, problems = super().ground()
+        d = ImageDraw.Draw(im)
+        for i, up in enumerate((10, 15, 19, 23, 26)):  # a child growing up, mark by mark, then no more
+            y = BACK - 2 - up
+            d.line((150, y, 154, y), fill=P["bark"])
+            if i % 2 == 0:
+                d.point((157, y - 1), fill=P["bark"])
+                d.line((156, y - 2, 158, y - 2), fill=P["bark"])
+        return im, problems
+
+
+def mill():
+    r = MillRoom(14, 10, "flagstone", "stone")
+    furniture(r, [("window", 56, 40), ("river/millstone.png", 88, 80), ("sacks", 36, 74),
+                  ("bed", 184, 100), ("table", 48, 132), ("hearthvale/barrel.png", 196, 136)])
+    people = [("oswin", "river/characters/oswin_south.png", 136, 92)]
+    return Level(r, people, spawn=(112, 136), exits=[room_exit(r, "river", "mill")],
+                 things=[("millstone", 88, 84), ("marks", 154, 52), ("bed", 184, 108), ("sacks", 36, 80)])
+
+
+LEVELS = {"hearthvale": hearthvale, "fields": fields, "woods": woods, "river": river, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
+          "pips_house": pips_house, "smithy": smithy, "lodge": lodge, "mill": mill}

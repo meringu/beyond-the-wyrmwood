@@ -20,7 +20,8 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
 | Feedback round 2026-12-14 | Done: tighter blocking, taps on people, fight animation, a sideways notice you can dismiss, a title screen (below) |
 | Chapter 2: Hearthvale Fields | Playable 2026-12-14: [`design/chapter-2.md`](design/chapter-2.md). The Fields map, Pip fighting beside you and walking behind you, foes you can see wandering the grass, XP and levels, Herbs for Dinner, Lost Cat, Bess and the vet, the Scarecrow |
 | Chapter 3: Boarback Woods | Playable 2026-12-14 (playtest passes upright and sideways): [`design/chapter-3.md`](design/chapter-3.md). The woods map, Rook's camp, Ten Boar Rumps, boars you can see, the Boar Chief, the first skill upgrade at level 4 |
-| Chapters 4–15 | One area each, in order |
+| Chapter 4: Millrun River | Playable 2026-12-14: [`design/chapter-4.md`](design/chapter-4.md). The river map and the mill, Oswin, the letter for Tamsin, crabs and eels, Old Snapper on the bridge, level 6 and the second upgrade, the road home east into town from the west |
+| Chapters 5–15 | One area each, in order |
 
 ## Phone base (chapter 1, done 2026-12-13)
 

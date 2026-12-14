@@ -189,15 +189,20 @@ impl Story {
         self.pip_class().base_attack() + self.level() - 1
     }
 
-    /// Your skill upgrade, if you have chosen one.
-    pub fn upgrade(&self) -> Option<crate::battle::rules::Upgrade> {
-        let class = self.class?;
-        crate::battle::rules::Upgrade::of(class).into_iter().find(|u| self.has(u.flag()))
+    /// Your skill upgrades: the one you chose at level 4, and from level 6 the other one too.
+    pub fn upgrades(&self) -> Vec<crate::battle::rules::Upgrade> {
+        let Some(class) = self.class else { return vec![] };
+        crate::battle::rules::Upgrade::of(class).into_iter().filter(|u| self.has(u.flag())).collect()
     }
 
-    /// Pip's, from level 4: the second of Pip's class, good against herds.
-    pub fn pip_upgrade(&self) -> Option<crate::battle::rules::Upgrade> {
-        (self.level() >= 4).then(|| crate::battle::rules::Upgrade::of(self.pip_class())[1])
+    /// Pip's: from level 4 the second of Pip's class (good against herds), from level 6 both.
+    pub fn pip_upgrades(&self) -> Vec<crate::battle::rules::Upgrade> {
+        let [a, b] = crate::battle::rules::Upgrade::of(self.pip_class());
+        match self.level() {
+            l if l >= 6 => vec![b, a],
+            l if l >= 4 => vec![b],
+            _ => vec![],
+        }
     }
 
     /// Full health for everyone and three potions.
@@ -233,8 +238,23 @@ impl Story {
         if !has("pip_joined") {
             return self.objective.clone();
         }
-        let line = if has("ch3_done") {
-            "Chapter 4, Millrun River, is on its way"
+        let line = if has("ch4_done") {
+            "Chapter 5, the Old Mine, is on its way"
+        } else if has("ch3_done") {
+            let bank = self.bank();
+            return if !has("letter") {
+                "Ask Mum what needs doing (the inn)".into()
+            } else if !has("oswin_met") {
+                "Take the letter to the mill (east, past Rook's camp)".into()
+            } else if bank < 3 && !has("snapper") {
+                format!("Clear the crabs off Oswin's bank ({bank} of 3)")
+            } else if !has("snapper") {
+                "Beat Old Snapper on the bridge".into()
+            } else if !has("flour") {
+                "Tell Oswin the bridge is clear (the mill)".into()
+            } else {
+                "Take the flour to Mum (the inn)".into()
+            };
         } else if has("ch2_done") {
             let rumps = self.rumps();
             return if !has("rook_met") {
@@ -271,11 +291,29 @@ impl Story {
         ["boars_west", "boars_camp", "boars_hollow", "boars_ridge", "boar_chief"].iter().filter(|f| self.has(f)).count() * 2
     }
 
-    /// The first skill upgrade, once you reach level 4: you choose; Pip says which Pip took.
+    /// The groups of crabs and eels cleared off Oswin's bank.
+    pub fn bank(&self) -> usize {
+        ["crabs_bank", "eels_reeds", "crabs_shallows"].iter().filter(|f| self.has(f)).count()
+    }
+
+    /// Skill upgrades: at level 4 you choose one of two, and Pip says which Pip took; at level 6 you both learn
+    /// the other.
     fn upgrade_choice(&self) -> Vec<Step> {
         use crate::battle::rules::Upgrade;
         let Some(class) = self.class else { return vec![] };
-        if self.level() < 4 || self.upgrade().is_some() {
+        let mine = self.upgrades();
+        if self.level() >= 6 && mine.len() == 1 {
+            let other = Upgrade::of(class).into_iter().find(|u| !mine.contains(u)).unwrap_or(mine[0]);
+            let mut s = vec![
+                Step::Set(other.flag()),
+                Step::Say("", format!("You learn your other upgrade, {}: {}", other.name(), other.text())),
+            ];
+            if let Some(p) = self.pip_upgrades().get(1) {
+                s.push(Step::Say("Pip", format!("And I've learned {}. Two upgrades each. Still a draw.", p.name())));
+            }
+            return s;
+        }
+        if self.level() < 4 || !mine.is_empty() {
             return vec![];
         }
         let [a, b] = Upgrade::of(class);
@@ -285,7 +323,7 @@ impl Story {
             Step::Say("", format!("{}: {}", b.name(), b.text())),
             Step::Choose(vec![(a.name().to_string(), vec![Step::Set(a.flag())]), (b.name().to_string(), vec![Step::Set(b.flag())])]),
         ];
-        if let Some(p) = self.pip_upgrade() {
+        if let Some(p) = self.pip_upgrades().first() {
             s.push(Step::Say("Pip", format!("I'm learning {}. {} Obviously.", p.name(), p.text())));
         }
         s
@@ -308,6 +346,20 @@ impl Story {
         ]
     }
 
+    /// Chapter 4 begins at the inn: Mum needs flour, and has a letter for someone who isn't there.
+    fn chapter_four_start(&self) -> Vec<Step> {
+        vec![
+            line("CHAPTER 4: MILLRUN RIVER"),
+            say("Hilde", "One more thing. No flour's come from the mill this week, and a feast needs bread."),
+            say("Hilde", "And this came for 'Tamsin Reed, at the mill'. There's no Tamsin. Oswin the miller lives alone."),
+            say("Hilde", "Take it to him anyway. The bridge on the west road is out, so go round: east through the woods."),
+            say("Pip", "A letter for nobody. I love a mystery. Mostly the part where I solve it."),
+            Step::Set("letter"),
+            line("You got a letter for Tamsin Reed."),
+            Step::Goal,
+        ]
+    }
+
     /// Text with the hero's name filled in.
     pub fn fill(&self, text: &str) -> String {
         let name = if self.name.is_empty() { "you" } else { &self.name };
@@ -320,6 +372,7 @@ impl Story {
             "pip" => !self.has("rats_reported"),
             "pip_gate" => self.has("rats_reported") && !self.has("pip_joined"),
             "whiskers" => self.has("whiskers_home"),
+            "oswin" => true,
             "sage_1" | "sage_2" | "sage_3" => !self.has(who),
             _ => true,
         }
@@ -344,7 +397,7 @@ impl Story {
                 id: f.name.as_str(),
                 sprite: f.sprite.as_str(),
                 feet: Vec2::new(f.x, f.y),
-                wanders: f.name != "scarecrow" && f.name != "boar_chief",
+                wanders: !matches!(f.name.as_str(), "scarecrow" | "boar_chief" | "snapper"),
             })
             .collect();
         if map == "cellar" && self.has("rats_quest") {
@@ -362,9 +415,21 @@ impl Story {
         out
     }
 
-    /// What happens on arriving on a map.
-    pub fn arrive(&self, map: &str) -> Vec<Step> {
+    /// What happens on arriving on a map, through `door` ("" when a saved game opens there).
+    pub fn arrive(&self, map: &str, door: &str) -> Vec<Step> {
         match map {
+            "river" if !self.has("river_seen") => vec![
+                Step::Set("river_seen"),
+                line("The Millrun. Wide and blue and perfectly still. Not a ripple. Rivers aren't meant to do that."),
+                say("Pip", "There's the mill. And something very big is sitting on the bridge."),
+                Step::Goal,
+            ],
+            "hearthvale" if door == "west" && !self.has("loop_seen") => vec![
+                Step::Set("loop_seen"),
+                line("Hearthvale's west gate. You set out east this morning, and kept going east."),
+                say("Pip", "East, east, east, and home from the west. It's a big valley. It probably curves."),
+                say("Pip", "Let's not think about it."),
+            ],
             "home" if !self.has("intro") => vec![
                 Step::Set("intro"),
                 say("Bram", "Up you get. Big day today."),
@@ -403,6 +468,8 @@ impl Story {
             "east_road" => vec![say("Guard", "Nobody goes to the Fields alone. Elder's orders.")],
             "north" => vec![say("Guard", "The Old Mine is closed. For your safety. Move along, small... villager.")],
             "woods" if self.has("ch2_done") => return None,
+            "river" if self.has("ch3_done") => return None,
+            "west" if self.has("snapper") => return None,
             "woods" => vec![
                 line("The road runs on into Boarback Woods. Something grunts in there. Several somethings."),
                 say("Pip", "Let's sort out Bess and Mum's sage first. The woods aren't going anywhere."),
@@ -410,6 +477,10 @@ impl Story {
             "river" => vec![
                 line("The path runs on east to the Millrun. You can hear the mill wheel, turning and grinding nothing."),
                 say("Pip", "Rumps first. (Chapter 4 is on its way.)"),
+            ],
+            "west" if self.has("letter") => vec![
+                line("The road west leads to the Millrun. The bridge is out again. It's always out."),
+                say("Pip", "Your mum said go round. East through the Fields, then the woods, past Rook's camp."),
             ],
             "west" => vec![line("The road west leads to the Millrun. The bridge is out again. It's always out.")],
             _ => return None,
@@ -432,6 +503,7 @@ impl Story {
             "farmer" => self.farmer(),
             "vet" => self.vet(),
             "rook" => self.rook(),
+            "oswin" => self.oswin(),
             "whiskers" => vec![line("Whiskers purrs. All four ears turn towards you, one pair at a time.")],
             "sage_1" => self.sage_pick("sage_1"),
             "sage_2" => self.sage_pick("sage_2"),
@@ -441,7 +513,59 @@ impl Story {
         }
     }
 
+    fn oswin(&self) -> Vec<Step> {
+        let mut s = vec![];
+        if !self.has("oswin_met") {
+            s.extend([
+                Step::Set("oswin_met"),
+                say("Oswin", "Visitors! Mind the flour. Well, there isn't any. That's rather the trouble."),
+                say("Oswin", "Three days back the river stopped. Just stopped, mid-flow, like it forgot what it was doing."),
+                say("Oswin", "No river, no wheel. No wheel, no flour. And Old Snapper's come up and sat on my bridge."),
+            ]);
+            if self.has("letter") {
+                s.extend([
+                    say("Oswin", "A letter? For Tamsin Reed? No Tamsin here. Never has been. Forty years on my own."),
+                    line("He turns it over a few times, then tucks it into his apron."),
+                ]);
+            }
+            if !self.has("snapper") {
+                s.extend([
+                    say("Oswin", "Snapper's brood are all over my bank, nipping at the sacks. Clear them off for me?"),
+                    say("Pip", "Crabs. Fine. Nobody said anything about crabs."),
+                ]);
+            }
+            s.push(Step::Goal);
+            return s;
+        }
+        if self.has("flour") {
+            s.push(say("Oswin", "Give Hilde my best. And if anyone ever asks after a Tamsin... tell me, would you?"));
+            return s;
+        }
+        if self.has("snapper") {
+            s.extend([
+                say("Oswin", "You shifted Snapper! And listen to that. River's running, wheel's turning."),
+                say("Oswin", "I opened that letter. Shouldn't have. 'Happy sixteenth, Tamsin. Your naming day. Love, Dad.'"),
+                say("Oswin", "I'm nobody's dad. ...Here. Flour for Hilde's feast, two sacks, and my thanks."),
+                Step::Set("flour"),
+                line("You got two sacks of flour."),
+                say("Oswin", "Bridge is yours now, too. The road over it runs east, to Hearthvale."),
+                say("Pip", "East? Hearthvale's back west. We've been walking east all day."),
+                say("Oswin", "East to Hearthvale. Always has been."),
+                Step::Goal,
+            ]);
+            return s;
+        }
+        match self.bank() {
+            3 => s.push(say("Oswin", "Bank's clear. That leaves Snapper. When that big claw goes up, get your guard up.")),
+            n => s.push(Step::Say("Oswin", format!("{n} of 3 lots off my bank. They're by the reeds, and down by the shallows."))),
+        }
+        s
+    }
+
     fn rook(&self) -> Vec<Step> {
+        if self.has("ch3_done") {
+            return vec![say("Rook", "Off to the Millrun? Old Snapper's up on the bridge again, I hear. Every few years. Same crab.")];
+        }
         if !self.has("rook_met") {
             return vec![
                 Step::Set("rook_met"),
@@ -710,9 +834,32 @@ impl Story {
                 line("You have dinner. Health and potions restored."),
                 say("Pip", "Five each. A draw. I demand a rematch."),
                 Step::Set("ch3_done"),
-                line("END OF CHAPTER 3. The Millrun opens in chapter 4."),
+                line("END OF CHAPTER 3."),
+                Step::Then(|st: &Story| st.chapter_four_start()),
+            ]);
+            return s;
+        }
+        if self.has("ch3_done") && !self.has("letter") {
+            s.extend(self.chapter_four_start());
+            return s;
+        }
+        if self.has("flour") && !self.has("ch4_done") {
+            s.extend([
+                say("Hilde", "Flour! Two whole sacks. Bless Oswin. Did he say anything about that letter?"),
+                say("Pip", "He said there's no Tamsin. Then he went very quiet."),
+                say("Hilde", "Tamsin Reed. I nearly said I knew her. Isn't that silly? I don't."),
+                say("Hilde", "Here, for your trouble. And sit, you two. Dinner."),
+                Step::Gold(40),
+                Step::Rest,
+                line("You have dinner. Health and potions restored."),
+                Step::Set("ch4_done"),
+                line("END OF CHAPTER 4. The Old Mine opens in chapter 5."),
                 Step::Goal,
             ]);
+            return s;
+        }
+        if self.has("letter") && !self.has("ch4_done") {
+            s.push(say("Hilde", "The mill's east, past Rook's camp in the woods. The west road's bridge is out."));
             return s;
         }
         if self.has("rat_king") && !self.has("rats_reported") {
@@ -792,6 +939,28 @@ impl Story {
             }
             ("woods", "den") => vec![line("The den. It smells of boar and, faintly, of hot metal.")],
             ("woods", "log") => vec![line("A mossy log. The moss is very green. Suspiciously evenly green.")],
+            ("river", "signpost") => vec![line("WEST: Boarback Woods. EAST: Hearthvale. Someone has scratched a '?' after both.")],
+            ("river", "wheel") if self.has("snapper") => vec![
+                line("The wheel turns. Watch it a while: the river doesn't turn the wheel. The wheel turns the river."),
+            ],
+            ("river", "wheel") => vec![line("The mill wheel, stopped dead. The water lies flat around it. Not a ripple.")],
+            ("river", "bridge") if self.has("snapper") => {
+                vec![line("The planks are numbered, 1 to 40. Number 38 is newer than the rest.")]
+            }
+            ("river", "bridge") => vec![line("Old Snapper is sitting on the bridge. He takes up all of it.")],
+            ("river", "rowboat") => vec![line("A rowboat, tied up, the oars crossed neatly inside. Look closer: the knot is painted on.")],
+            ("river", "reeds") => vec![line("Reeds. They sway with no wind, all one way together, then all back.")],
+            ("mill", "millstone") if self.has("snapper") => vec![
+                line("The stones grind away. There's no grain in the hopper, but flour comes out anyway."),
+            ],
+            ("mill", "millstone") => vec![line("The millstones sit still. No river, no wheel, no grinding.")],
+            ("mill", "marks") => vec![line("Pencil marks up the wall, a 'T' by some. The top one is about your height.")],
+            ("mill", "bed") => vec![
+                line("A small bed, made up neatly. Nobody has slept in it. You lie down for a moment."),
+                line("Health and potions restored."),
+                Step::Rest,
+            ],
+            ("mill", "sacks") => vec![line("Empty flour sacks, folded. Every one is stamped with the same number: 38.")],
             ("fields", "signpost") => vec![line("WEST: Hearthvale. EAST: Boarback Woods. SOUTH: crops. NORTH: also crops, eventually.")],
             (_, "signpost") => vec![line("WEST: Millrun. EAST: the Fields. NORTH: Old Mine. SOUTH: the Wyrmwood (DON'T).")],
             ("fields", "barn") => vec![line("Farmer Dunn's barn. The doors are shut. Inside, something hums. Probably a cow.")],
@@ -854,6 +1023,26 @@ impl Story {
 
     fn won_lines(&self, fight: &str) -> Vec<Step> {
         match fight {
+            "snapper" => vec![
+                line("Old Snapper sinks down onto the planks and goes still."),
+                line("At that very moment the river starts to flow again, all at once, like a tap turned on."),
+                say("Pip", "Did the crab just... switch the river off? Is that a thing crabs do?"),
+                Step::Goal,
+            ],
+            "crabs_bank" | "eels_reeds" | "crabs_shallows" => vec![
+                Step::Then(|st: &Story| {
+                    let n = st.bank();
+                    vec![
+                        if n < 3 {
+                            Step::Say("Pip", format!("That's {n} of 3 off the bank. Oswin's going to owe us so much flour."))
+                        } else {
+                            say("Pip", "That's the bank clear. Just the big one on the bridge now.")
+                        },
+                        Step::Goal,
+                    ]
+                }),
+            ],
+            "eels_pond" => vec![say("Pip", "Eels. On land. Lying in a neat row. I'm writing to someone about this.")],
             "boar_chief" => vec![
                 line("The Boar Chief lies down, slowly, like something switching off."),
                 line("In the straw of its den: a metal tag. \"B-07. RESTOCK: SEASONAL.\""),
@@ -935,6 +1124,11 @@ mod tests {
         &["up_flood", "boars_camp", "boars_hollow", "boars_ridge"],
         &["boar_chief"],
         &["ch3_done"],
+        &["letter"],
+        &["river_seen", "oswin_met", "crabs_bank"],
+        &["eels_reeds", "crabs_shallows"],
+        &["snapper", "flour", "loop_seen", "eels_pond"],
+        &["ch4_done"],
     ];
 
     fn walk(steps: &[Step], story: &Story) {
@@ -969,11 +1163,12 @@ mod tests {
                 story.class = Some(Class::Mage);
             }
             story.flags.extend(flags.iter().map(|f| f.to_string()));
-            for who in ["bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "vet", "whiskers", "sage_1", "rook"] {
+            for who in ["bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "vet", "whiskers", "sage_1", "rook", "oswin"] {
                 walk(&story.talk(who), &story);
             }
             for map in crate::map::MAP_NAMES {
-                walk(&story.arrive(map), &story);
+                walk(&story.arrive(map, ""), &story);
+                walk(&story.arrive(map, "west"), &story);
                 for t in &crate::map::get(map).things {
                     walk(&story.look(&t.name, map), &story);
                 }
@@ -1012,7 +1207,7 @@ mod tests {
         }
     }
 
-    /// At every point of chapters 2 and 3, the goal line names something that can be done now, and doing
+    /// At every point of chapters 2 to 4, the goal line names something that can be done now, and doing
     /// everything it names in turn finishes the chapter.
     #[test]
     fn the_goal_line_never_strands_you() {
@@ -1044,7 +1239,7 @@ mod tests {
         apply(&mut story, pip);
         for _ in 0..40 {
             let goal = story.objective.clone();
-            if goal.starts_with("Chapter 4") {
+            if goal.starts_with("Chapter 5") {
                 return;
             }
             let steps = if goal.contains("Farmer Dunn") {
@@ -1058,7 +1253,7 @@ mod tests {
             } else if goal.contains("Pick wild sage") {
                 let next = ["sage_1", "sage_2", "sage_3"].into_iter().find(|f| !story.has(f)).unwrap();
                 story.talk(next)
-            } else if goal.contains("to Mum") {
+            } else if goal.contains("to Mum") || goal.contains("Ask Mum") {
                 story.talk("hilde")
             } else if goal.contains("Rook's camp") {
                 story.talk("rook")
@@ -1066,6 +1261,15 @@ mod tests {
                 let next = ["boars_west", "boars_camp", "boars_hollow", "boars_ridge"].into_iter().find(|f| !story.has(f)).unwrap();
                 story.flags.insert(next.into());
                 story.won(next)
+            } else if goal.contains("to the mill") || goal.contains("Tell Oswin") {
+                story.talk("oswin")
+            } else if goal.contains("Oswin's bank") {
+                let next = ["crabs_bank", "eels_reeds", "crabs_shallows"].into_iter().find(|f| !story.has(f)).unwrap();
+                story.flags.insert(next.into());
+                story.won(next)
+            } else if goal.contains("Old Snapper") {
+                story.flags.insert("snapper".into());
+                story.won("snapper")
             } else if goal.contains("Boar Chief") {
                 story.flags.insert("boar_chief".into());
                 story.won("boar_chief")
@@ -1075,7 +1279,7 @@ mod tests {
             apply(&mut story, steps);
             assert!(story.objective != goal || goal.starts_with("Hunt boars"), "stuck on {goal:?}");
         }
-        panic!("chapter 3 never ended: {:?}", story.objective);
+        panic!("chapter 4 never ended: {:?}", story.objective);
     }
 
     #[test]
