@@ -5,7 +5,12 @@ use bevy::prelude::*;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
-pub const CELL: f32 = 16.0;
+/// Walking grid cells are this small, so a bed blocks about what it looks like.
+pub const CELL: f32 = 4.0;
+/// How far the middle of the hero's feet keeps from anything solid: the feet's radius, no more, so a gap one
+/// 16 px tile wide stays open. Cells are blocked where the feet would overlap something, so a route only has
+/// to keep its centre line on open cells.
+pub const CLEAR: f32 = 6.0;
 
 #[derive(Resource, Clone)]
 pub struct NavGrid {
@@ -16,6 +21,8 @@ pub struct NavGrid {
 
 pub type Cell = IVec2;
 
+const STEPS8: [(i32, i32); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
+
 impl NavGrid {
     pub fn new(width: i32, height: i32) -> Self {
         Self {
@@ -23,6 +30,11 @@ impl NavGrid {
             height,
             blocked: vec![false; (width * height) as usize],
         }
+    }
+
+    /// A grid covering a map of `size` world units.
+    pub fn for_size(size: Vec2) -> Self {
+        Self::new((size.x / CELL).ceil() as i32, (size.y / CELL).ceil() as i32)
     }
 
     pub fn cell_at(&self, pos: Vec2) -> Cell {
@@ -38,17 +50,26 @@ impl NavGrid {
             .then(|| (cell.y * self.width + cell.x) as usize)
     }
 
+    fn cell_of(&self, i: usize) -> Cell {
+        IVec2::new(i as i32 % self.width, i as i32 / self.width)
+    }
+
     pub fn walkable(&self, cell: Cell) -> bool {
         self.index(cell).is_some_and(|i| !self.blocked[i])
     }
 
-    /// Block every cell a rectangle (world units, centre and half size) touches.
+    /// Block every cell where the hero's feet would touch a solid rectangle (world units, centre and half
+    /// size): the rectangle grown by `CLEAR`, with rounded corners so the hero can step round them.
     pub fn block_rect(&mut self, centre: Vec2, half: Vec2) {
-        let min = self.cell_at(centre - half + 0.01);
-        let max = self.cell_at(centre + half - 0.01);
+        let min = self.cell_at(centre - half - CLEAR);
+        let max = self.cell_at(centre + half + CLEAR);
         for y in min.y..=max.y {
             for x in min.x..=max.x {
-                if let Some(i) = self.index(IVec2::new(x, y)) {
+                let c = IVec2::new(x, y);
+                let d = ((self.centre(c) - centre).abs() - half).max(Vec2::ZERO);
+                if d.length() < CLEAR
+                    && let Some(i) = self.index(c)
+                {
                     self.blocked[i] = true;
                 }
             }
@@ -104,22 +125,13 @@ impl NavGrid {
                 let mut at = gi;
                 while at != si {
                     at = from[at];
-                    path.push(IVec2::new(at as i32 % self.width, at as i32 / self.width));
+                    path.push(self.cell_of(at));
                 }
                 path.reverse();
                 return Some(path);
             }
-            let here = IVec2::new(i as i32 % self.width, i as i32 / self.width);
-            for (dx, dy) in [
-                (1, 0),
-                (-1, 0),
-                (0, 1),
-                (0, -1),
-                (1, 1),
-                (1, -1),
-                (-1, 1),
-                (-1, -1),
-            ] {
+            let here = self.cell_of(i);
+            for (dx, dy) in STEPS8 {
                 let next = here + IVec2::new(dx, dy);
                 if !self.walkable(next) {
                     continue;
@@ -143,49 +155,110 @@ impl NavGrid {
         None
     }
 
-    /// Whether a body of radius `radius` can walk in a straight line from `a` to `b`.
-    pub fn clear_line(&self, a: Vec2, b: Vec2, radius: f32) -> bool {
-        let steps = (a.distance(b) / 4.0).ceil().max(1.0) as i32;
-        (0..=steps).all(|s| {
-            let p = a.lerp(b, s as f32 / steps as f32);
-            [
-                Vec2::ZERO,
-                Vec2::new(radius, radius),
-                Vec2::new(-radius, radius),
-                Vec2::new(radius, -radius),
-                Vec2::new(-radius, -radius),
-            ]
-            .iter()
-            .all(|o| self.walkable(self.cell_at(p + *o)))
-        })
+    /// Whether the feet can walk in a straight line from `a` to `b` (the grid already keeps them clear).
+    pub fn clear_line(&self, a: Vec2, b: Vec2) -> bool {
+        let steps = (a.distance(b) / (CELL / 2.0)).ceil().max(1.0) as i32;
+        (0..=steps).all(|s| self.walkable(self.cell_at(a.lerp(b, s as f32 / steps as f32))))
+    }
+
+    /// The cell to start a route from: the hero's own, or the nearest open one if they're brushing something.
+    fn start(&self, from: Vec2) -> Option<Cell> {
+        self.nearest_walkable(self.cell_at(from))
     }
 
     /// World-space waypoints from `from` to the walkable spot nearest `to`, with corners cut where the
     /// straight line is clear. Empty if there is no way there.
-    pub fn route(&self, from: Vec2, to: Vec2, radius: f32) -> Vec<Vec2> {
-        let start = self.nearest_walkable(self.cell_at(from));
-        let goal = self.nearest_walkable(self.cell_at(to));
-        let (Some(start), Some(goal)) = (start, goal) else {
+    pub fn route(&self, from: Vec2, to: Vec2) -> Vec<Vec2> {
+        let (Some(start), Some(goal)) = (self.start(from), self.nearest_walkable(self.cell_at(to))) else {
             return vec![];
         };
         let Some(cells) = self.path(start, goal) else {
             return vec![];
         };
-        let end = if self.cell_at(to) == goal {
-            to
-        } else {
-            self.centre(goal)
+        let end = if self.cell_at(to) == goal { to } else { self.centre(goal) };
+        self.pull(from, cells, end)
+    }
+
+    /// The open cell nearest `from` (by walking) that is within `reach` of `to`: where to stand to talk to
+    /// someone or look at something. If nowhere in reach can be walked to, the reachable cell closest to `to`.
+    pub fn reach(&self, from: Vec2, to: Vec2, reach: f32) -> Option<(Cell, Vec<Cell>)> {
+        let start = self.start(from)?;
+        let si = self.index(start)?;
+        let mut cost = vec![i32::MAX; self.blocked.len()];
+        let mut prev = vec![usize::MAX; self.blocked.len()];
+        let mut open = BinaryHeap::new();
+        cost[si] = 0;
+        open.push(Reverse((0, si)));
+        let mut closest = (f32::MAX, si);
+        let mut found = None;
+        while let Some(Reverse((c, i))) = open.pop() {
+            if c > cost[i] {
+                continue;
+            }
+            let here = self.cell_of(i);
+            let d = self.centre(here).distance(to);
+            if d <= reach {
+                found = Some(i);
+                break;
+            }
+            if d < closest.0 {
+                closest = (d, i);
+            }
+            for (dx, dy) in STEPS8 {
+                let next = here + IVec2::new(dx, dy);
+                if !self.walkable(next) {
+                    continue;
+                }
+                let diagonal = dx != 0 && dy != 0;
+                if diagonal && !(self.walkable(here + IVec2::new(dx, 0)) && self.walkable(here + IVec2::new(0, dy))) {
+                    continue;
+                }
+                let n = self.index(next).unwrap();
+                let nc = c + if diagonal { 14 } else { 10 };
+                if nc < cost[n] {
+                    cost[n] = nc;
+                    prev[n] = i;
+                    open.push(Reverse((nc, n)));
+                }
+            }
+        }
+        let gi = found.unwrap_or(closest.1);
+        let mut cells = vec![self.cell_of(gi)];
+        let mut at = gi;
+        while at != si {
+            at = prev[at];
+            cells.push(self.cell_of(at));
+        }
+        cells.reverse();
+        Some((self.cell_of(gi), cells))
+    }
+
+    /// Waypoints to the spot nearest `from` (by walking) within `reach` of `to`.
+    pub fn route_near(&self, from: Vec2, to: Vec2, reach: f32) -> Vec<Vec2> {
+        let Some((goal, cells)) = self.reach(from, to, reach) else {
+            return vec![];
         };
+        // already there: no need to shuffle onto the cell's middle
+        if cells.len() == 1 && from.distance(to) <= reach {
+            return vec![from];
+        }
+        self.pull(from, cells, self.centre(goal))
+    }
+
+    /// String-pull a path of cells into a few straight legs: from each point, go as far along the path as a
+    /// straight line stays clear.
+    fn pull(&self, from: Vec2, cells: Vec<Cell>, end: Vec2) -> Vec<Vec2> {
         let mut points: Vec<Vec2> = cells.iter().map(|c| self.centre(*c)).collect();
         *points.last_mut().unwrap() = end;
-        // string-pull: from each point, jump to the furthest point still in a clear line
         let mut route = vec![];
         let mut at = from;
         let mut i = 0;
         while i < points.len() {
-            let mut j = points.len() - 1;
-            while j > i && !self.clear_line(at, points[j], radius) {
-                j -= 1;
+            // furthest point in a clear line, searching forward (a later point can be clear again after a
+            // blocked one, but the walk only needs to be short, not the shortest)
+            let mut j = i;
+            while j + 1 < points.len() && self.clear_line(at, points[j + 1]) {
+                j += 1;
             }
             at = points[j];
             route.push(at);
@@ -199,56 +272,69 @@ impl NavGrid {
 mod tests {
     use super::*;
 
+    const TILE: f32 = 16.0;
+
+    /// A grid from rows of 16 px tiles, written top-down ('#' solid); y grows upwards in the world.
     fn grid(rows: &[&str]) -> NavGrid {
-        // rows are written top-down; y grows upwards in the world
-        let h = rows.len() as i32;
-        let mut g = NavGrid::new(rows[0].len() as i32, h);
+        let h = rows.len() as f32;
+        let mut g = NavGrid::for_size(Vec2::new(rows[0].len() as f32 * TILE, h * TILE));
         for (r, row) in rows.iter().enumerate() {
             for (x, ch) in row.chars().enumerate() {
                 if ch == '#' {
-                    let c = IVec2::new(x as i32, h - 1 - r as i32);
-                    g.block_rect(g.centre(c), Vec2::splat(CELL / 2.0));
+                    let centre = Vec2::new(x as f32 + 0.5, h - 1.0 - r as f32 + 0.5) * TILE;
+                    g.block_rect(centre, Vec2::splat(TILE / 2.0));
                 }
             }
         }
         g
     }
 
+    fn tile(x: i32, y: i32) -> Vec2 {
+        Vec2::new(x as f32 + 0.5, y as f32 + 0.5) * TILE
+    }
+
+    fn legs_clear(g: &NavGrid, from: Vec2, route: &[Vec2]) {
+        let mut at = from;
+        for &p in route {
+            assert!(g.clear_line(at, p), "{at} -> {p}");
+            at = p;
+        }
+    }
+
+    #[test]
+    fn blocking_keeps_to_the_object() {
+        // a 32 x 24 bed blocks only the hero's clearance around it, not whole 16 px tiles
+        let mut g = NavGrid::for_size(Vec2::splat(160.0));
+        g.block_rect(Vec2::new(80.0, 80.0), Vec2::new(16.0, 12.0));
+        let open = |p: Vec2| g.walkable(g.cell_at(p));
+        assert!(!open(Vec2::new(80.0, 80.0)));
+        assert!(!open(Vec2::new(80.0, 80.0 - 12.0 - 2.0)));
+        assert!(open(Vec2::new(80.0, 80.0 - 12.0 - CLEAR - CELL)));
+        assert!(open(Vec2::new(80.0 + 16.0 + CLEAR + CELL, 80.0)));
+        // corners are rounded
+        assert!(open(Vec2::new(80.0 + 16.0 + 5.0, 80.0 + 12.0 + 5.0)));
+    }
+
     #[test]
     fn path_goes_around_a_wall() {
-        let g = grid(&["....", ".##.", ".#..", "...."]);
-        let path = g.path(IVec2::new(0, 0), IVec2::new(2, 1)).unwrap();
-        assert_eq!(path.first(), Some(&IVec2::new(0, 0)));
-        assert_eq!(path.last(), Some(&IVec2::new(2, 1)));
-        assert_eq!(path.len(), 4);
-        assert!(path.iter().all(|c| g.walkable(*c)));
-        // no step jumps more than one cell
-        assert!(
-            path.windows(2)
-                .all(|w| (w[1] - w[0]).abs().max_element() == 1)
-        );
+        let g = grid(&["......", ".####.", ".#....", "......"]);
+        let from = tile(0, 0);
+        let to = tile(3, 1);
+        let route = g.route(from, to);
+        assert_eq!(route.last(), Some(&to));
+        legs_clear(&g, from, &route);
     }
 
     #[test]
-    fn no_corner_cutting() {
+    fn no_squeezing_through_a_diagonal_gap() {
         let g = grid(&[".#", "#."]);
-        assert_eq!(g.path(IVec2::new(0, 1), IVec2::new(1, 0)), None);
-    }
-
-    #[test]
-    fn tapping_a_wall_walks_next_to_it() {
-        let g = grid(&["....", ".##.", "....", "...."]);
-        let target = g.centre(IVec2::new(1, 2));
-        let route = g.route(g.centre(IVec2::new(0, 0)), target, 6.0);
-        let end = *route.last().unwrap();
-        assert!(g.walkable(g.cell_at(end)));
-        assert!(end.distance(target) <= CELL * 1.5);
+        assert!(g.route(tile(0, 1), tile(1, 0)).is_empty());
     }
 
     #[test]
     fn open_ground_is_one_straight_line() {
-        let g = NavGrid::new(10, 10);
-        let route = g.route(Vec2::new(8.0, 8.0), Vec2::new(150.0, 100.0), 6.0);
+        let g = NavGrid::for_size(Vec2::splat(160.0));
+        let route = g.route(Vec2::new(8.0, 8.0), Vec2::new(150.0, 100.0));
         assert_eq!(route, vec![Vec2::new(150.0, 100.0)]);
     }
 
@@ -262,12 +348,49 @@ mod tests {
             "....#.....",
             "..........",
         ]);
-        let route = g.route(g.centre(IVec2::new(0, 0)), g.centre(IVec2::new(5, 3)), 6.0);
+        let from = tile(0, 0);
+        let route = g.route(from, tile(5, 2));
         assert!(!route.is_empty());
-        let mut at = g.centre(IVec2::new(0, 0));
-        for p in route {
-            assert!(g.clear_line(at, p, 6.0), "{at} -> {p}");
-            at = p;
-        }
+        legs_clear(&g, from, &route);
+    }
+
+    #[test]
+    fn walking_up_to_someone_stops_on_the_near_side() {
+        // someone in the middle of a room: the hero comes from the left and stops left of them
+        let mut g = NavGrid::for_size(Vec2::new(200.0, 100.0));
+        let them = Vec2::new(100.0, 50.0);
+        g.block_rect(them, Vec2::splat(5.0));
+        let from = Vec2::new(10.0, 50.0);
+        let route = g.route_near(from, them, 22.0);
+        let end = *route.last().unwrap();
+        assert!(end.distance(them) <= 22.0);
+        assert!(end.x < them.x);
+        legs_clear(&g, from, &route);
+    }
+
+    #[test]
+    fn someone_behind_a_counter_is_talked_to_across_it() {
+        // the counter (a wall with no way round) is between: the hero walks up to it, not around the world
+        let g = grid(&[
+            "........",
+            "........",
+            "########",
+            "........",
+        ]);
+        let them = tile(4, 2) + Vec2::new(0.0, -4.0);
+        let from = tile(0, 0);
+        let (cell, _) = g.reach(from, them, 30.0).unwrap();
+        assert!(g.centre(cell).distance(them) <= 30.0);
+        assert!(g.centre(cell).y < TILE);
+    }
+
+    #[test]
+    fn out_of_reach_walks_as_close_as_it_can() {
+        let g = grid(&["........", "########", "........", "........"]);
+        let them = tile(4, 3);
+        let route = g.route_near(tile(0, 0), them, 20.0);
+        let end = *route.last().unwrap();
+        assert!(end.y < 2.0 * TILE);
+        assert!((end.x - them.x).abs() <= CELL);
     }
 }

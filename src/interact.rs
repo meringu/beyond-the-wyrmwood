@@ -12,6 +12,8 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 
 /// How close the hero must be to talk to someone or look at something.
 pub const REACH: f32 = 30.0;
+/// How close a tap on someone or something walks the hero (well inside `REACH`).
+pub const NEAR: f32 = 22.0;
 /// Stepping this close to a door goes through it.
 pub const EXIT_RADIUS: f32 = 9.0;
 /// Touching a foe starts its fight.
@@ -41,27 +43,34 @@ pub struct Targets<'w, 's> {
 }
 
 impl Targets<'_, '_> {
-    /// What's under a tap at `p` (world), nearest first; people and foes are hit anywhere on their sprite.
+    /// What's under a tap at `p` (world), nearest first. People and foes are hit anywhere on their sprite, with
+    /// a little to spare for a finger; things on their sprite or close to their spot.
     pub fn pick(&self, p: Vec2) -> Option<Goal> {
-        let body = |feet: Vec2| Rect::new(feet.x - 9.0, feet.y - 2.0, feet.x + 9.0, feet.y + 26.0);
-        for (e, n) in &self.people {
-            if body(n.feet).contains(p) {
-                return Some(Goal { aim: Aim::Person(e), at: n.feet });
-            }
+        let body = |feet: Vec2| Rect::new(feet.x - 11.0, feet.y - 4.0, feet.x + 11.0, feet.y + 30.0);
+        let middle = |feet: Vec2| (feet + Vec2::new(0.0, 12.0)).distance(p);
+        let person = self
+            .people
+            .iter()
+            .filter(|(_, n)| body(n.feet).contains(p))
+            .min_by(|a, b| middle(a.1.feet).total_cmp(&middle(b.1.feet)));
+        if let Some((e, n)) = person {
+            return Some(Goal { aim: Aim::Person(e), at: n.feet });
         }
-        for (e, f) in &self.foes {
-            if body(f.feet).contains(p) {
-                return Some(Goal { aim: Aim::Foe(e), at: f.feet });
-            }
+        let foe = self
+            .foes
+            .iter()
+            .filter(|(_, f)| body(f.feet).contains(p))
+            .min_by(|a, b| middle(a.1.feet).total_cmp(&middle(b.1.feet)));
+        if let Some((e, f)) = foe {
+            return Some(Goal { aim: Aim::Foe(e), at: f.feet });
         }
         let thing = self
             .things
             .iter()
-            .map(|(e, t)| (e, t.at, t.at.distance(p)))
-            .filter(|&(_, _, d)| d <= 18.0)
-            .min_by(|a, b| a.2.total_cmp(&b.2));
-        if let Some((e, at, _)) = thing {
-            return Some(Goal { aim: Aim::Thing(e), at });
+            .filter(|(_, t)| t.rect.map_or(t.at.distance(p) <= 16.0, |r| r.contains(p) || t.at.distance(p) <= 10.0))
+            .min_by(|a, b| a.1.at.distance(p).total_cmp(&b.1.at.distance(p)));
+        if let Some((e, t)) = thing {
+            return Some(Goal { aim: Aim::Thing(e), at: t.at });
         }
         for (e, x) in &self.exits {
             let spot = Vec2::new(x.exit.x, x.exit.y);

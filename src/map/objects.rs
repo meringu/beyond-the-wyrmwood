@@ -2,7 +2,8 @@
 //! the foes the story puts there, and what blocks walking.
 
 use super::{CurrentMap, Exit, MapData, MapEntity, Recast};
-use crate::nav::{CELL, NavGrid};
+use super::TILE;
+use crate::nav::NavGrid;
 use crate::story::Story;
 use crate::z::ZSync;
 use bevy::{prelude::*, sprite::Anchor};
@@ -36,6 +37,8 @@ pub struct ExitSpot {
 pub struct ThingSpot {
     pub name: String,
     pub at: Vec2,
+    /// The sprite of the object it is about, if there is one by that name nearby: tapping it looks too.
+    pub rect: Option<Rect>,
 }
 
 /// A foe standing on the map: touching it starts its fight.
@@ -68,16 +71,16 @@ pub fn block(map: &MapData, nav: &mut NavGrid, present: &dyn Fn(&str) -> bool) -
     }
     // water, walls and fences: one rectangle per run of blocked cells in a row
     for (row, cells) in map.blocked.iter().enumerate() {
-        let y = (row as f32 + 0.5) * CELL;
+        let y = (row as f32 + 0.5) * TILE;
         let mut start = None;
         for (i, c) in cells.chars().chain(['.']).enumerate() {
             match (c == '#', start) {
                 (true, None) => start = Some(i),
                 (false, Some(s)) => {
-                    let half = (i - s) as f32 * CELL / 2.0;
+                    let half = (i - s) as f32 * TILE / 2.0;
                     solid.push((
-                        Vec2::new(s as f32 * CELL + half, y),
-                        Vec2::new(half, CELL / 2.0),
+                        Vec2::new(s as f32 * TILE + half, y),
+                        Vec2::new(half, TILE / 2.0),
                     ));
                     start = None;
                 }
@@ -151,6 +154,7 @@ pub fn spawn(
             ThingSpot {
                 name: t.name.clone(),
                 at: Vec2::new(t.x, t.y),
+                rect: thing_rect(map, &t.name, Vec2::new(t.x, t.y)),
             },
         ));
     }
@@ -164,6 +168,16 @@ pub fn spawn(
         ));
     }
     cast(commands, asset_server, name, map, story);
+}
+
+/// The sprite rectangle of the object a thing to look at is about: the nearest one of that name.
+fn thing_rect(map: &MapData, name: &str, at: Vec2) -> Option<Rect> {
+    map.objects
+        .iter()
+        .filter(|o| o.name == name)
+        .map(|o| Rect::new(o.x, o.y, o.x + o.w, o.y + o.h))
+        .filter(|r| r.center().distance(at) <= 48.0)
+        .min_by(|a, b| a.center().distance(at).total_cmp(&b.center().distance(at)))
 }
 
 /// The people and foes the story has on this map right now.
@@ -231,7 +245,7 @@ pub fn recast(
         commands.entity(e).despawn();
     }
     let map = super::get(&current.name);
-    *nav = NavGrid::new((map.width / CELL) as i32, (map.height / CELL) as i32);
+    *nav = NavGrid::for_size(Vec2::new(map.width, map.height));
     let present = |who: &str| story.present(&current.name, who);
     block(map, &mut nav, &present);
     cast(&mut commands, &asset_server, &current.name, map, &story);

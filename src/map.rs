@@ -6,7 +6,10 @@ mod objects;
 pub use data::{Exit, MAP_NAMES, MAPS, MapData, Thing, get};
 pub use objects::{Body, ExitSpot, Foe, Npc, ThingSpot, face_towards};
 
-use crate::nav::{CELL, NavGrid};
+use crate::nav::NavGrid;
+
+/// Maps are laid out in tiles of this many pixels (the `blocked` rows have one character per tile).
+pub const TILE: f32 = 16.0;
 use crate::player::{self, Player};
 use crate::save::SaveNow;
 use crate::story::Story;
@@ -79,7 +82,7 @@ fn load(
         name: if MAPS.contains_key(name) { name } else { "hearthvale" }.to_string(),
         size: Vec2::new(map.width, map.height),
     };
-    *nav = NavGrid::new((map.width / CELL) as i32, (map.height / CELL) as i32);
+    *nav = NavGrid::for_size(Vec2::new(map.width, map.height));
     objects::spawn(commands, asset_server, nav, &current.name, map, story);
     edges(commands, current.size);
 }
@@ -135,7 +138,7 @@ mod tests {
     use super::*;
 
     fn grid(map: &MapData) -> NavGrid {
-        let mut nav = NavGrid::new((map.width / CELL) as i32, (map.height / CELL) as i32);
+        let mut nav = NavGrid::for_size(Vec2::new(map.width, map.height));
         objects::block(map, &mut nav, &|_| true);
         nav
     }
@@ -144,11 +147,11 @@ mod tests {
     fn every_map_file_matches_its_size() {
         for name in MAP_NAMES {
             let map = get(name);
-            assert_eq!(map.blocked.len() as f32, map.height / CELL, "{name}");
+            assert_eq!(map.blocked.len() as f32, map.height / TILE, "{name}");
             assert!(
                 map.blocked
                     .iter()
-                    .all(|r| r.len() as f32 == map.width / CELL),
+                    .all(|r| r.len() as f32 == map.width / TILE),
                 "{name}"
             );
         }
@@ -213,12 +216,11 @@ mod tests {
                 .chain(map.things.iter().map(|t| (t.name.clone(), Vec2::new(t.x, t.y))))
                 .chain(map.exits.iter().map(|e| (e.door.clone(), Vec2::new(e.x, e.y))));
             for (what, at) in spots {
-                let goal = nav.nearest_walkable(nav.cell_at(at)).unwrap();
+                let (goal, _) = nav.reach(nav.centre(start), at, crate::interact::REACH).unwrap();
                 assert!(
-                    nav.centre(goal).distance(at) <= crate::interact::REACH + CELL,
-                    "{name}: {what} has no open ground within reach"
+                    nav.centre(goal).distance(at) <= crate::interact::REACH,
+                    "{name}: {what} has no open ground within reach of the spawn"
                 );
-                assert!(nav.path(start, goal).is_some(), "{name}: can't reach {what}");
             }
         }
     }
@@ -228,12 +230,12 @@ mod tests {
         // from home's path to the smithy's, the route follows the road instead of cutting over the grass
         let map = get("hearthvale");
         let nav = grid(map);
-        let road_y = map.height - 18.0 * CELL - 8.0; // the street's middle in game coordinates
-        let route = nav.route(Vec2::new(120.0, road_y), Vec2::new(900.0, road_y), 6.0);
+        let road_y = map.height - 18.0 * TILE - 8.0; // the street's middle in game coordinates
+        let route = nav.route(Vec2::new(120.0, road_y), Vec2::new(900.0, road_y));
         assert!(!route.is_empty());
         let mut at = Vec2::new(120.0, road_y);
         for p in route {
-            assert!((p.y - road_y).abs() <= CELL, "the route leaves the street at {p}");
+            assert!((p.y - road_y).abs() <= TILE, "the route leaves the street at {p}");
             at = p;
         }
         assert!(at.distance(Vec2::new(900.0, road_y)) < 1.0);

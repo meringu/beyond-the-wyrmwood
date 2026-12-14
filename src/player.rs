@@ -1,5 +1,5 @@
 use crate::Mode;
-use crate::interact::{Goal, Targets};
+use crate::interact::{Aim, Goal, Targets};
 use crate::map::{CurrentMap, MapBuilt};
 use crate::nav::NavGrid;
 use crate::screen::{self, GameCamera};
@@ -202,8 +202,13 @@ fn pointer(
     let (transform, mut route) = player.into_inner();
     let feet = transform.translation.truncate() + FEET;
     route.goal = if just { targets.pick(target) } else { route.goal };
-    let target = route.goal.map_or(target, |g| g.at);
-    route.points = nav.route(feet, target, FEET_RADIUS);
+    route.points = match route.goal {
+        // walk up to whoever or whatever was tapped, on the near side, even when they stand where nobody can
+        // get right next to them (behind a counter)
+        Some(Goal { aim: Aim::Person(_) | Aim::Thing(_), at }) => nav.route_near(feet, at, crate::interact::NEAR),
+        Some(g) => nav.route(feet, g.at),
+        None => nav.route(feet, target),
+    };
     route.target = route.points.last().copied();
     route.points.reverse();
     route.stuck = 0.0;
