@@ -40,6 +40,7 @@ fn write(
     view: Res<crate::ui::View>,
     talk: Res<crate::talk::Talk>,
     battle: Res<crate::battle::Battle>,
+    foes: Query<&crate::map::Foe>,
 ) {
     *since += time.delta_secs();
     if *since < 0.2 {
@@ -51,17 +52,21 @@ fn write(
         return;
     };
     let feet = player.translation.truncate() + FEET;
-    let (danger, focus, waiting, hero) = battle.readout();
+    let r = battle.readout();
     let c = cam.translation();
+    let foes: Vec<String> = foes.iter().map(|f| format!(r#"["{}",{},{}]"#, f.id, f.feet.x, f.feet.y)).collect();
     let text = format!(
-        r#"{{"map":"{}","mode":"{:?}","feet":[{},{}],"cam":[{},{}],"view":[{},{}],"rect":[{},{},{},{}],"hp":{},"gold":{},"objective":"{}","choice":{},"danger":{},"focus":{},"waiting":{},"hero":{:?},"flags":{:?}}}"#,
+        r#"{{"map":"{}","mode":"{:?}","feet":[{},{}],"cam":[{},{}],"view":[{},{}],"rect":[{},{},{},{}],"hp":{},"gold":{},"xp":{},"level":{},"objective":"{}","choice":{},"danger":{},"focus":{},"waiting":{},"hero":{:?},"class":"{}","heroes":{},"foes":[{}],"flags":{:?}}}"#,
         current.name, mode.get(), feet.x, feet.y, c.x, c.y, view.w, view.h,
-        rect.min.x, rect.min.y, rect.max.x, rect.max.y, story.hp, story.gold, story.objective,
+        rect.min.x, rect.min.y, rect.max.x, rect.max.y, story.hp, story.gold, story.xp, story.level(), story.objective,
         talk.choosing(),
-        danger,
-        focus,
-        waiting,
-        hero,
+        r.danger,
+        r.focus,
+        r.waiting,
+        r.hero,
+        r.class,
+        r.heroes,
+        foes.join(","),
         story.flags.iter().collect::<Vec<_>>()
     );
     #[cfg(target_arch = "wasm32")]

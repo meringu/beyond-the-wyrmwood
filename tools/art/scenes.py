@@ -30,7 +30,7 @@ BLOCKED = {"water", "rock", "bog", "dark_water", "lab_top", "ring_top", "under_t
 # Entrances in sprite pixels from the sprite's left and bottom edge (bottom = 0, up is positive).
 ENTRANCES = {"barn": [(40, 0)], "gate": [(16, 0), (16, 16)], "bridge": [(6, 17), (90, 17)],
              "jetty": [(16, 26)], "wharf": [(15, 104)], "mill": [(37, 5)], "cottage_blue": [(32, 0)], "cottage_red": [(34, 0)], "inn": [(40, 0)],
-             "mayors_hall": [(40, 0)], "smithy": [(32, 0)], "elders_lodge": [(32, 0)],
+             "mayors_hall": [(40, 0)], "vet_cottage": [(22, 0)], "smithy": [(32, 0)], "elders_lodge": [(32, 0)],
              "mine_entrance": [(32, 0)], "iron_door": [(30, 0)], "hull_hatch": [(20, 0)]}
 WALKABLE = {"bridge", "jetty", "gate", "support", "wall_face", "glow_pipe"}            # may sit on paths and water
 IN_WATER = {"bridge", "jetty", "wharf", "lily_pads", "rowboat", "eel", "wisp", "bat", "purge_drone", "smoke"}  # bats and wisps fly

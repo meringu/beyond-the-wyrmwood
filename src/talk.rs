@@ -8,7 +8,7 @@ use crate::map::Recast;
 use crate::player::PointerInput;
 use crate::save::SaveNow;
 use crate::screen::GameCamera;
-use crate::story::{MAX_POTIONS, Step, Story};
+use crate::story::{Step, Story};
 use crate::ui::{self, Hit, ShowNote, UiRoot, View};
 use bevy::prelude::*;
 use std::collections::VecDeque;
@@ -128,10 +128,14 @@ fn advance(talk: &mut Talk, story: &mut Story, mode: &mut NextState<Mode>, ctx: 
                     ctx.notes.write(ShowNote("New goal".into()));
                 }
             }
-            Step::Rest => {
-                story.hp = story.max_hp();
-                story.potions = MAX_POTIONS;
+            Step::Goal => {
+                let goal = story.goal();
+                if story.objective != goal {
+                    story.objective = goal;
+                    ctx.notes.write(ShowNote("New goal".into()));
+                }
             }
+            Step::Rest => story.rest(),
             Step::Name(n) => story.name = n.to_string(),
             Step::Lean(c) => story.lean[c as usize] += 1,
             Step::Class(c) => {

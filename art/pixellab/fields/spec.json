@@ -59,6 +59,83 @@
    {
     "style": "foe_style"
    }
+  ],
+  "vet_cottage_3": [
+   64,
+   48,
+   "a small white-washed farm cottage, the long front wall faces the viewer with a green door in the middle and a small window each side, thatched roof seen from slightly above, a wooden sign with a paw print hanging by the door",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "cottage_style",
+    "erase": [
+     [
+      0,
+      39,
+      64,
+      48
+     ],
+     [
+      0,
+      0,
+      11,
+      48
+     ],
+     [
+      55,
+      0,
+      64,
+      48
+     ]
+    ],
+    "no_strip": true
+   }
+  ],
+  "vet_cottage_11": [
+   64,
+   48,
+   "a small white-washed farm cottage, the long front wall faces the viewer with a green door in the middle and a small window each side, thatched roof seen from slightly above, a wooden sign with a paw print hanging by the door",
+   {
+    "view": "side",
+    "seed": 11,
+    "style": "cottage_style"
+   }
+  ],
+  "sage_3": [
+   16,
+   16,
+   "a round bushy clump of wild sage herb filling the picture: many soft silver-green leaves, three tiny purple flower spikes",
+   {
+    "seed": 3
+   }
+  ],
+  "sage_8": [
+   16,
+   16,
+   "a round bushy clump of wild sage herb filling the picture: many soft silver-green leaves, three tiny purple flower spikes",
+   {
+    "seed": 8
+   }
+  ],
+  "whiskers_9": [
+   16,
+   16,
+   "a small grey tabby cat sitting, front view, with four pointed ears (two pairs side by side) on top of its head, yellow eyes",
+   {
+    "seed": 9
+   }
   ]
+ },
+ "pick": {
+  "barn": "barn",
+  "scarecrow": "scarecrow",
+  "hay_bale": "hay_bale",
+  "gate": "gate",
+  "wheat": "wheat",
+  "crow": "crow",
+  "field_rat": "field_rat",
+  "vet_cottage": "vet_cottage_3",
+  "sage": "sage_3",
+  "whiskers": "whiskers_9"
  }
 }

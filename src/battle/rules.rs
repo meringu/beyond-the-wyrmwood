@@ -19,10 +19,19 @@ pub enum Move {
     /// Gets ready: the next move is a big one.
     Charge(&'static str),
     Big(&'static str, i32),
+    /// A big move that hits every hero.
+    All(&'static str, i32),
     /// Takes half damage until its next turn.
     Guard(&'static str),
-    /// Calls another rat, if there's room.
+    /// Calls another of its kind (a rat, a crow), if there's room.
     Summon(&'static str),
+}
+
+impl Move {
+    /// Hits every hero.
+    pub fn hits_all(self) -> bool {
+        matches!(self, Move::All(..))
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -30,6 +39,8 @@ pub struct Fighter {
     pub name: String,
     pub sprite: &'static str,
     pub hero: bool,
+    /// A hero's class (their skills).
+    pub class: Option<Class>,
     pub hp: i32,
     pub max_hp: i32,
     pub atk: i32,
@@ -45,6 +56,8 @@ pub struct Fighter {
     pub step: usize,
     /// Knocked off balance: skips its next move.
     pub staggered: bool,
+    /// The hero a foe's next move is aimed at.
+    pub aim: usize,
 }
 
 impl Fighter {
@@ -169,12 +182,17 @@ pub enum Outcome {
 
 pub struct Fight {
     pub id: String,
-    pub class: Class,
+    /// The heroes come first in `fighters`: you, then Pip.
+    pub party: usize,
     pub fighters: Vec<Fighter>,
     pub potions: i32,
     pub turn: u32,
     pub beats: Vec<Beat>,
     pub tips: bool,
+    /// The hero choosing a move now.
+    pub active: usize,
+    /// Which heroes have acted this turn.
+    pub acted: Vec<bool>,
 }
 
 fn foe(name: &str, sprite: &'static str, hp: i32, stagger: i32, weak: Option<Kind>, pattern: &'static [Move]) -> Fighter {
@@ -182,6 +200,7 @@ fn foe(name: &str, sprite: &'static str, hp: i32, stagger: i32, weak: Option<Kin
         name: name.to_string(),
         sprite,
         hero: false,
+        class: None,
         hp,
         max_hp: hp,
         atk: 0,
@@ -196,6 +215,7 @@ fn foe(name: &str, sprite: &'static str, hp: i32, stagger: i32, weak: Option<Kin
         pattern,
         step: 0,
         staggered: false,
+        aim: 0,
     }
 }
 
@@ -212,7 +232,18 @@ const KING: &[Move] = &[
     Move::Charge("Puffs up its crown"),
     Move::Big("ROYAL CHOMP", 12),
 ];
+const CROW: &[Move] = &[Move::Hit("Pecks", 5), Move::Idle("Caws"), Move::Hit("Pecks", 5), Move::Hit("Dives", 6)];
+const FIELD_RAT: &[Move] = &[Move::Hit("Bites", 6), Move::Guard("Scurries"), Move::Hit("Bites", 6)];
+const SCARECROW: &[Move] = &[
+    Move::Hit("Swipes", 8),
+    Move::Summon("Caws for crows"),
+    Move::Hit("Swipes", 8),
+    Move::Charge("Spins up"),
+    Move::All("STRAW STORM", 12),
+];
 pub const RAT_SPRITE: &str = "textures/fields/field_rat.png";
+pub const CROW_SPRITE: &str = "textures/fields/crow.png";
+pub const SCARECROW_SPRITE: &str = "textures/fields/scarecrow.png";
 const DUMMY_SPRITE: &str = "textures/hearthvale/training_dummy.png";
 
 fn rat(n: usize) -> Fighter {
@@ -221,15 +252,36 @@ fn rat(n: usize) -> Fighter {
     r
 }
 
-pub fn hero(story: &Story) -> Fighter {
+fn field_rat(n: usize) -> Fighter {
+    let mut r = foe("Field rat", RAT_SPRITE, 20, 6, Some(Kind::Water), FIELD_RAT);
+    r.def = 1;
+    r.step = n;
+    r
+}
+
+fn crow(n: usize) -> Fighter {
+    let mut c = foe("Crow", CROW_SPRITE, 15, 5, Some(Kind::Shock), CROW);
+    c.step = n;
+    c
+}
+
+/// A hero's fighter: you, or Pip.
+pub fn hero(story: &Story, pip: bool) -> Fighter {
+    let (name, class, hp, max_hp, atk) = if pip {
+        ("Pip".to_string(), story.pip_class(), story.pip_hp, story.pip_max_hp(), story.pip_attack())
+    } else {
+        let name = if story.name.is_empty() { "You".into() } else { story.name.clone() };
+        (name, story.class.unwrap_or(Class::Fighter), story.hp, story.max_hp(), story.attack())
+    };
     Fighter {
-        name: if story.name.is_empty() { "You".into() } else { story.name.clone() },
-        sprite: "textures/player.png",
+        name,
+        sprite: if pip { "textures/hearthvale/characters/pip_east.png" } else { "textures/player.png" },
         hero: true,
-        hp: story.hp.clamp(1, story.max_hp()),
-        max_hp: story.max_hp(),
-        atk: story.attack(),
-        def: story.defence(),
+        class: Some(class),
+        hp: hp.clamp(1, max_hp),
+        max_hp,
+        atk,
+        def: if class == Class::Fighter { 2 } else { 1 },
         focus: 2,
         wet: 0,
         exposed: 0,
@@ -240,12 +292,45 @@ pub fn hero(story: &Story) -> Fighter {
         pattern: &[],
         step: 0,
         staggered: false,
+        aim: 0,
     }
 }
 
+/// Gold and experience for winning a fight.
+pub fn reward(id: &str) -> (i32, i32) {
+    match id {
+        "dummy" => (5, 5),
+        "rats_1" => (8, 8),
+        "rats_2" => (12, 10),
+        "rat_king" => (20, 20),
+        "crows_road" | "rats_meadow" => (6, 15),
+        "crows_crops" => (8, 20),
+        "pasture" => (8, 18),
+        "scarecrow" => (20, 40),
+        _ => (3, 3),
+    }
+}
+
+/// Every fight there is, in the order a player meets them.
+pub const FIGHTS: [&str; 9] = [
+    "dummy",
+    "rats_1",
+    "rats_2",
+    "rat_king",
+    "crows_road",
+    "rats_meadow",
+    "crows_crops",
+    "pasture",
+    "scarecrow",
+];
+
 impl Fight {
     pub fn new(id: &str, story: &Story) -> Self {
-        let mut fighters = vec![hero(story)];
+        let mut fighters = vec![hero(story, false)];
+        if story.has("pip_joined") {
+            fighters.push(hero(story, true));
+        }
+        let party = fighters.len();
         match id {
             "dummy" => fighters.push(foe("Training dummy", DUMMY_SPRITE, 26, 6, None, DUMMY)),
             "rats_1" => fighters.extend([rat(0), rat(1)]),
@@ -255,17 +340,29 @@ impl Fight {
                 king.def = 1;
                 fighters.extend([king, rat(1)]);
             }
+            "crows_road" => fighters.extend([crow(0), crow(2)]),
+            "rats_meadow" => fighters.extend([field_rat(0), field_rat(1)]),
+            "crows_crops" => fighters.extend([crow(0), crow(1), crow(2)]),
+            "pasture" => fighters.extend([field_rat(0), crow(1)]),
+            "scarecrow" => {
+                let mut boss = foe("Scarecrow", SCARECROW_SPRITE, 80, 14, None, SCARECROW);
+                boss.def = 2;
+                fighters.extend([boss, crow(1), crow(3)]);
+            }
             _ => fighters.push(rat(0)),
         }
         let mut f = Fight {
             id: id.to_string(),
-            class: story.class.unwrap_or(Class::Fighter),
+            party,
             fighters,
             potions: story.potions,
             turn: 1,
             beats: vec![],
             tips: id == "dummy",
+            active: 0,
+            acted: vec![false; party],
         };
+        f.aim_foes();
         f.say(None, None, None, f.opening());
         f
     }
@@ -274,12 +371,21 @@ impl Fight {
         match self.id.as_str() {
             "dummy" => "The training dummy squares up. Its next move shows above it.".into(),
             "rat_king" => "The Rat King adjusts its crown. A rat squeaks loyally.".into(),
+            "scarecrow" => "The scarecrow turns its head. Whiskers hisses from its hat.".into(),
+            "crows_road" | "crows_crops" => "Crows! They want your lunch, and possibly your eyes.".into(),
+            "rats_meadow" => "Field rats, fat on Farmer Dunn's grain. They don't want to share.".into(),
+            "pasture" => "A rat and a crow. They seem to be working together.".into(),
             _ => "Rats! They look hungry, and slightly offended.".into(),
         }
     }
 
+    /// You: the first hero.
     pub fn hero(&self) -> &Fighter {
         &self.fighters[0]
+    }
+
+    pub fn heroes(&self) -> impl Iterator<Item = (usize, &Fighter)> {
+        self.fighters.iter().enumerate().take(self.party)
     }
 
     pub fn foes(&self) -> impl Iterator<Item = (usize, &Fighter)> {
@@ -287,7 +393,7 @@ impl Fight {
     }
 
     pub fn outcome(&self) -> Outcome {
-        if !self.hero().alive() {
+        if !self.heroes().any(|(_, h)| h.alive()) {
             Outcome::Lost
         } else if self.foes().next().is_none() {
             Outcome::Won
@@ -308,23 +414,53 @@ impl Fight {
         }
     }
 
-    /// Damage the hero would take from a hit of `power` (what an enemy's intent shows).
-    pub fn hit_on_hero(&self, power: i32) -> i32 {
-        let h = self.hero();
+    /// Damage a hero would take from a hit of `power` (what an enemy's intent shows).
+    pub fn hit_on(&self, hero: usize, power: i32) -> i32 {
+        let h = &self.fighters[hero];
         let d = (power - h.def).max(1);
         if h.guard { (d + 1) / 2 } else { d }
     }
 
+    /// Damage you would take: for the training dummy's tips and the tests.
+    pub fn hit_on_hero(&self, power: i32) -> i32 {
+        self.hit_on(0, power)
+    }
+
+    /// The hero choosing now.
+    pub fn actor(&self) -> &Fighter {
+        &self.fighters[self.active]
+    }
+
+    /// Have another hero, who hasn't acted yet, go now.
+    pub fn choose(&mut self, hero: usize) -> bool {
+        let ok = hero < self.party && self.fighters[hero].alive() && !self.acted[hero];
+        if ok {
+            self.active = hero;
+        }
+        ok
+    }
+
+    /// The hero a potion would heal: whoever is hurt most, for their size.
+    pub fn most_hurt(&self) -> usize {
+        self.heroes()
+            .filter(|(_, h)| h.alive())
+            .min_by(|a, b| (a.1.hp * b.1.max_hp).cmp(&(b.1.hp * a.1.max_hp)))
+            .map_or(0, |(i, _)| i)
+    }
+
     pub fn can(&self, action: Action) -> bool {
         match action {
-            Action::Potion => self.potions > 0 && self.hero().hp < self.hero().max_hp,
-            Action::Skill(s) => self.hero().focus >= s.cost(),
+            Action::Potion => {
+                let h = &self.fighters[self.most_hurt()];
+                self.potions > 0 && h.hp < h.max_hp
+            }
+            Action::Skill(s) => self.actor().focus >= s.cost(),
             _ => true,
         }
     }
 
-    /// Deal damage to a foe; returns the damage dealt.
-    fn strike(&mut self, target: usize, power: i32, kind: Kind, stagger: i32) -> i32 {
+    /// Deal damage to a foe from hero `me`; returns the damage dealt.
+    fn strike(&mut self, me: usize, target: usize, power: i32, kind: Kind, stagger: i32) -> i32 {
         let f = &mut self.fighters[target];
         let mut d = (power - f.def).max(1);
         let mut note = String::new();
@@ -363,52 +499,58 @@ impl Fight {
         if !f.alive() {
             text.push_str(&format!(" {name} is beaten!"));
         }
-        self.say(Some(0), Some(target), Some((d, false)), text);
+        self.say(Some(me), Some(target), Some((d, false)), text);
         self.fx(Fx::Hit(kind));
         d
     }
 
-    /// The hero acts; then, if the fight goes on, every foe does what it showed.
+    /// The hero whose turn it is acts; once every hero has, every foe does what it showed.
     pub fn play(&mut self, action: Action, target: usize) {
         self.beats.clear();
         let target = if self.fighters.get(target).is_some_and(|f| !f.hero && f.alive()) {
             target
         } else {
-            self.foes().next().map_or(1, |(i, _)| i)
+            self.foes().next().map_or(self.party, |(i, _)| i)
         };
-        let me = self.fighters[0].name.clone();
-        self.fighters[0].guard = false;
-        let atk = self.fighters[0].atk;
+        let me_i = self.active;
+        let me = self.fighters[me_i].name.clone();
+        let atk = self.fighters[me_i].atk;
         match action {
             Action::Attack => {
-                self.fighters[0].focus = (self.fighters[0].focus + 1).min(MAX_FOCUS);
-                self.strike(target, atk, Kind::Strike, 1);
+                self.fighters[me_i].focus = (self.fighters[me_i].focus + 1).min(MAX_FOCUS);
+                self.strike(me_i, target, atk, Kind::Strike, 1);
             }
             Action::Guard => {
-                self.fighters[0].focus = (self.fighters[0].focus + 1).min(MAX_FOCUS);
-                self.fighters[0].guard = true;
-                self.say(Some(0), Some(0), None, format!("{me} raises a guard. Hits this turn are halved."));
+                self.fighters[me_i].focus = (self.fighters[me_i].focus + 1).min(MAX_FOCUS);
+                self.fighters[me_i].guard = true;
+                self.say(Some(me_i), Some(me_i), None, format!("{me} raises a guard. Hits this turn are halved."));
                 self.fx(Fx::Guard);
             }
             Action::Potion => {
                 self.potions -= 1;
-                let h = &mut self.fighters[0];
+                let who = self.most_hurt();
+                let h = &mut self.fighters[who];
                 let healed = POTION_HEAL.min(h.max_hp - h.hp);
                 h.hp += healed;
-                self.say(Some(0), Some(0), Some((healed, true)), format!("{me} drinks a potion. {} left.", self.potions));
+                let text = if who == me_i {
+                    format!("{me} drinks a potion. {} left.", self.potions)
+                } else {
+                    format!("{me} hands {} a potion. {} left.", h.name, self.potions)
+                };
+                self.say(Some(who), Some(who), Some((healed, true)), text);
                 self.fx(Fx::Heal);
             }
             Action::Skill(s) => {
-                self.fighters[0].focus -= s.cost();
+                self.fighters[me_i].focus -= s.cost();
                 match s {
                     Skill::Bash => {
-                        self.strike(target, atk + 2, Kind::Strike, 3);
+                        self.strike(me_i, target, atk + 2, Kind::Strike, 3);
                     }
                     Skill::Splash => {
                         // a wave over every foe: the mage's answer to a crowd
                         let all: Vec<usize> = self.foes().map(|(i, _)| i).collect();
                         for &i in &all {
-                            self.strike(i, 2, Kind::Water, 1);
+                            self.strike(me_i, i, 2, Kind::Water, 1);
                         }
                         let wet: Vec<usize> = all.into_iter().filter(|&i| self.fighters[i].alive()).collect();
                         for &i in &wet {
@@ -416,51 +558,98 @@ impl Fight {
                         }
                         if !wet.is_empty() {
                             let who = if wet.len() == 1 { "It's" } else { "They're" };
-                            self.say(Some(0), Some(target), None, format!("{who} soaked. Now Spark!"));
+                            self.say(Some(me_i), Some(target), None, format!("{who} soaked. Now Spark!"));
                         }
                     }
                     Skill::Spark => {
-                        self.strike(target, atk + 4, Kind::Shock, 1);
+                        self.strike(me_i, target, atk + 4, Kind::Shock, 1);
                     }
                     Skill::Expose => {
-                        self.strike(target, 2, Kind::Strike, 1);
+                        self.strike(me_i, target, 2, Kind::Strike, 1);
                         if self.fighters[target].alive() {
                             self.fighters[target].exposed = 3;
                             let n = self.fighters[target].name.clone();
-                            self.say(Some(0), Some(target), None, format!("{n} is exposed: it takes half again from hits."));
+                            self.say(Some(me_i), Some(target), None, format!("{n} is exposed: it takes half again from hits."));
                         }
                     }
                     Skill::Cleave => {
                         let all: Vec<usize> = self.foes().map(|(i, _)| i).collect();
                         for i in all {
-                            self.strike(i, atk - 2, Kind::Strike, 1);
+                            self.strike(me_i, i, atk - 2, Kind::Strike, 1);
                         }
                     }
                     Skill::Twin => {
-                        self.strike(target, atk, Kind::Strike, 1);
+                        self.strike(me_i, target, atk, Kind::Strike, 1);
                         if self.fighters[target].alive() {
-                            self.strike(target, atk, Kind::Strike, 1);
+                            self.strike(me_i, target, atk, Kind::Strike, 1);
                         }
                     }
                 }
             }
         }
-        if self.outcome() == Outcome::Going {
-            self.enemy_turn();
+        self.acted[me_i] = true;
+        if self.outcome() != Outcome::Going {
+            return;
         }
+        if let Some(next) = (0..self.party).find(|&i| !self.acted[i] && self.fighters[i].alive()) {
+            self.active = next;
+            return;
+        }
+        self.enemy_turn();
         if self.outcome() == Outcome::Going {
             self.turn += 1;
+            self.acted = vec![false; self.party];
+            self.active = (0..self.party).find(|&i| self.fighters[i].alive()).unwrap_or(0);
+            self.aim_foes();
             if let Some(tip) = self.tip() {
                 self.say(None, None, None, tip);
             }
         }
     }
 
+    /// Each foe picks the hero its next move is aimed at: in turn, so both heroes have something to answer.
+    fn aim_foes(&mut self) {
+        let alive: Vec<usize> = self.heroes().filter(|(_, h)| h.alive()).map(|(i, _)| i).collect();
+        if alive.is_empty() {
+            return;
+        }
+        let turn = self.turn as usize;
+        let foes: Vec<usize> = self.foes().map(|(i, _)| i).collect();
+        for (k, i) in foes.into_iter().enumerate() {
+            self.fighters[i].aim = alive[(k + turn) % alive.len()];
+        }
+    }
+
+    /// The hero a foe will hit: the one it aims at, or another if that one is down.
+    fn victim(&self, foe: usize) -> Option<usize> {
+        let aim = self.fighters[foe].aim;
+        if aim < self.party && self.fighters[aim].alive() {
+            return Some(aim);
+        }
+        self.heroes().find(|(_, h)| h.alive()).map(|(i, _)| i)
+    }
+
+    /// One foe's blow on one hero.
+    fn hit(&mut self, foe: usize, hero: usize, what: &str, power: i32, big: bool) {
+        let d = self.hit_on(hero, power);
+        let name = self.fighters[foe].name.clone();
+        let h = &mut self.fighters[hero];
+        h.hp = (h.hp - d).max(0);
+        let guarded = if h.guard { " (guarded)" } else { "" };
+        let who = if self.party > 1 { format!(" {}", h.name) } else { String::new() };
+        let down = if h.alive() { String::new() } else { format!(" {} is down!", h.name) };
+        self.say(Some(foe), Some(hero), Some((d, false)), format!("{name}: {what}{who}! {d} damage{guarded}.{down}"));
+        self.fx(if big { Fx::Big } else { Fx::Hit(Kind::Strike) });
+    }
+
     fn enemy_turn(&mut self) {
         let order: Vec<usize> = self.foes().map(|(i, _)| i).collect();
         for i in order {
-            if !self.hero().alive() {
+            if self.outcome() != Outcome::Going {
                 return;
+            }
+            if !self.fighters[i].alive() {
+                continue;
             }
             let f = &mut self.fighters[i];
             f.guard = false;
@@ -486,12 +675,15 @@ impl Fight {
                     self.fx(Fx::Idle);
                 }
                 Move::Hit(what, p) | Move::Big(what, p) => {
-                    let d = self.hit_on_hero(p);
-                    let h = &mut self.fighters[0];
-                    h.hp = (h.hp - d).max(0);
-                    let guarded = if h.guard { " (guarded)" } else { "" };
-                    self.say(Some(i), Some(0), Some((d, false)), format!("{name}: {what}! {d} damage{guarded}."));
-                    self.fx(if matches!(m, Move::Big(..)) { Fx::Big } else { Fx::Hit(Kind::Strike) });
+                    if let Some(h) = self.victim(i) {
+                        self.hit(i, h, what, p, matches!(m, Move::Big(..)));
+                    }
+                }
+                Move::All(what, p) => {
+                    let all: Vec<usize> = self.heroes().filter(|(_, h)| h.alive()).map(|(k, _)| k).collect();
+                    for h in all {
+                        self.hit(i, h, what, p, true);
+                    }
                 }
                 Move::Charge(what) => {
                     self.say(Some(i), None, None, format!("{name} {}...", what.to_lowercase()));
@@ -503,10 +695,23 @@ impl Fight {
                     self.fx(Fx::Guard);
                 }
                 Move::Summon(what) => {
-                    if self.foes().count() < 2 {
-                        let n = self.fighters.len();
-                        self.fighters.push(rat(n));
-                        self.say(Some(i), Some(n), None, format!("{name} {}. Another rat arrives!", what.to_lowercase()));
+                    let crows = self.fighters[i].name == "Scarecrow";
+                    // a boss calls one helper at a time, two at most standing with it
+                    if self.foes().count() < 3 {
+                        let (kind, helper) = if crows { ("crow", crow(self.turn as usize)) } else { ("rat", rat(1)) };
+                        // the newcomer takes a beaten foe's place, so nobody stands where someone else does
+                        let n = match self.fighters.iter().position(|f| !f.hero && !f.alive()) {
+                            Some(slot) => {
+                                self.fighters[slot] = helper;
+                                slot
+                            }
+                            None => {
+                                self.fighters.push(helper);
+                                self.fighters.len() - 1
+                            }
+                        };
+                        self.fighters[n].aim = self.victim(i).unwrap_or(0);
+                        self.say(Some(i), Some(n), None, format!("{name} {}. Another {kind} arrives!", what.to_lowercase()));
                         self.fx(Fx::Summon);
                     } else {
                         self.say(Some(i), None, None, format!("{name} {}. Nobody comes.", what.to_lowercase()));
@@ -515,7 +720,9 @@ impl Fight {
                 }
             }
         }
-        self.fighters[0].guard = false;
+        for h in 0..self.party {
+            self.fighters[h].guard = false;
+        }
     }
 
     /// The training dummy teaches as it goes.
@@ -523,7 +730,7 @@ impl Fight {
         if !self.tips {
             return None;
         }
-        let dummy = self.fighters.get(1)?;
+        let dummy = self.fighters.get(self.party)?;
         Some(match dummy.intent()? {
             Move::Hit(..) => "Tip: attacks and Guard build Focus (the dots). Skills spend it.".into(),
             Move::Charge(..) => "Tip: it's winding up. Hit it hard to stagger it, or get ready to Guard.".into(),
@@ -533,16 +740,24 @@ impl Fight {
         })
     }
 
-    /// What an enemy's intent says, with the damage it would do.
+    /// What an enemy's intent says, with who it's aimed at (when there's a choice) and the damage it would do.
     pub fn intent_text(&self, i: usize) -> Option<String> {
         let f = &self.fighters[i];
         if f.staggered {
             return Some("Staggered!".into());
         }
+        let at = |p: i32| match self.victim(i) {
+            Some(h) if self.party > 1 => format!(" {}: {}", self.fighters[h].name, self.hit_on(h, p)),
+            Some(h) => format!(": {}", self.hit_on(h, p)),
+            None => String::new(),
+        };
         Some(match f.intent()? {
             Move::Idle(w) => w.to_string(),
-            Move::Hit(w, p) => format!("{w}: {}", self.hit_on_hero(p)),
-            Move::Big(w, p) => format!("{w}: {}", self.hit_on_hero(p)),
+            Move::Hit(w, p) | Move::Big(w, p) => format!("{w}{}", at(p)),
+            Move::All(w, p) => {
+                let worst = self.heroes().filter(|(_, h)| h.alive()).map(|(k, _)| self.hit_on(k, p)).max().unwrap_or(0);
+                if self.party > 1 { format!("{w}: {worst} to all") } else { format!("{w}: {worst}") }
+            }
             Move::Charge(w) => format!("{w}..."),
             Move::Guard(w) => w.to_string(),
             Move::Summon(w) => w.to_string(),
@@ -551,17 +766,17 @@ impl Fight {
 
     /// Whether an intent is a big one (drawn in red).
     pub fn danger(&self, i: usize) -> bool {
-        matches!(self.fighters[i].intent(), Some(Move::Big(..))) && !self.fighters[i].staggered
+        matches!(self.fighters[i].intent(), Some(Move::Big(..) | Move::All(..))) && !self.fighters[i].staggered
     }
 
-    pub fn reward(&self) -> i32 {
-        match self.id.as_str() {
-            "dummy" => 5,
-            "rats_1" => 8,
-            "rats_2" => 12,
-            "rat_king" => 20,
-            _ => 3,
-        }
+    /// Whether a big move is coming at this hero.
+    pub fn danger_to(&self, hero: usize) -> bool {
+        self.foes()
+            .any(|(i, f)| self.danger(i) && (f.intent().is_some_and(Move::hits_all) || self.victim(i) == Some(hero)))
+    }
+
+    pub fn reward(&self) -> (i32, i32) {
+        reward(&self.id)
     }
 }
 
@@ -577,6 +792,19 @@ mod tests {
             ..Default::default()
         };
         s.hp = s.max_hp();
+        s
+    }
+
+    /// The story as it stands when a fight is met: Pip along from chapter 2, and the XP a player has by then.
+    fn story_for(class: Class, id: &str) -> Story {
+        let mut s = story(class);
+        let at = FIGHTS.iter().position(|f| *f == id).unwrap();
+        s.xp = FIGHTS[..at].iter().map(|f| reward(f).1).sum();
+        if at >= 4 {
+            s.flags.insert("pip_joined".into());
+        }
+        s.hp = s.max_hp();
+        s.pip_hp = s.pip_max_hp();
         s
     }
 
@@ -619,9 +847,59 @@ mod tests {
         assert!(hp - f.fighters[2].hp >= expected.min(hp), "{hp} -> {}", f.fighters[2].hp);
     }
 
+    #[test]
+    fn both_heroes_act_then_the_foes() {
+        let mut f = Fight::new("crows_road", &story_for(Class::Mage, "crows_road"));
+        assert_eq!(f.party, 2);
+        let turn = f.turn;
+        f.play(Action::Guard, 2);
+        assert_eq!((f.turn, f.active), (turn, 1), "Pip's turn next, foes still waiting");
+        assert!(f.beats.iter().all(|b| b.actor.is_none_or(|a| a < f.party)), "no foe moved yet");
+        f.play(Action::Attack, 2);
+        assert_eq!((f.turn, f.active), (turn + 1, 0));
+        assert!(f.beats.iter().any(|b| b.actor.is_some_and(|a| a >= f.party)), "the foes moved");
+        // and Pip can go first
+        assert!(f.choose(1));
+        f.play(Action::Guard, 2);
+        assert_eq!(f.active, 0);
+    }
+
+    #[test]
+    fn a_downed_hero_sits_out_and_the_fight_goes_on() {
+        let mut f = Fight::new("crows_crops", &story_for(Class::Rogue, "crows_crops"));
+        f.fighters[1].hp = 0;
+        f.play(Action::Attack, 2);
+        assert_eq!(f.active, 0, "Pip is down: you act again");
+        assert!(f.beats.iter().all(|b| b.target != Some(1)), "nobody hits a downed hero");
+        assert_eq!(f.outcome(), Outcome::Going);
+    }
+
+    #[test]
+    fn a_potion_heals_whoever_is_hurt_most() {
+        let mut f = Fight::new("crows_road", &story_for(Class::Fighter, "crows_road"));
+        f.fighters[1].hp = 5;
+        f.play(Action::Potion, 2);
+        assert_eq!(f.fighters[1].hp, 5 + POTION_HEAL);
+        assert_eq!(f.potions, 2);
+    }
+
+    #[test]
+    fn foes_say_who_they_are_aiming_at() {
+        let f = Fight::new("crows_road", &story_for(Class::Mage, "crows_road"));
+        let aims: Vec<usize> = f.foes().map(|(i, _)| f.fighters[i].aim).collect();
+        assert!(aims.contains(&0) && aims.contains(&1), "{aims:?}");
+        for (i, _) in f.foes() {
+            let text = f.intent_text(i).unwrap();
+            if text.contains(':') {
+                assert!(text.contains("Pip") || text.contains("Rowan"), "{text}");
+            }
+        }
+    }
+
     /// Plays sensibly from a full rest: guard before big moves, drink when low, otherwise the best skill.
-    fn sensible(class: Class, id: &str) -> (Outcome, u32, i32, i32) {
-        let mut f = Fight::new(id, &story(class));
+    fn sensible(story: &Story, id: &str) -> (Outcome, u32, i32, i32) {
+        let mut f = Fight::new(id, story);
+        let mut soaked = false;
         while f.outcome() == Outcome::Going && f.turn < 40 {
             let target = f
                 .foes()
@@ -629,15 +907,17 @@ mod tests {
                 .or_else(|| f.foes().max_by_key(|(_, x)| x.max_hp))
                 .map(|(i, _)| i)
                 .unwrap();
-            let big = f.foes().any(|(i, _)| f.danger(i));
-            let h = f.hero();
-            let [a, b] = Skill::of(class);
-            let action = if h.hp * 3 < h.max_hp && f.can(Action::Potion) {
+            let me = f.active;
+            let big = f.danger_to(me);
+            let h = f.actor();
+            let hurt = &f.fighters[f.most_hurt()];
+            let [a, b] = Skill::of(h.class.unwrap());
+            let action = if hurt.hp * 3 < hurt.max_hp && f.can(Action::Potion) {
                 Action::Potion
             } else if big && f.fighters[target].stagger + 3 < f.fighters[target].stagger_max {
                 Action::Guard
             } else if f.can(Action::Skill(a))
-                && ((a == Skill::Splash && f.fighters[target].wet == 0 && !(f.fighters[target].hp <= 8 && f.foes().count() == 1))
+                && ((a == Skill::Splash && !soaked && f.fighters[target].wet == 0 && !(f.fighters[target].hp <= 8 && f.foes().count() == 1))
                     || (a == Skill::Expose && f.fighters[target].exposed == 0 && f.fighters[target].hp > 8))
             {
                 Action::Skill(a)
@@ -648,22 +928,26 @@ mod tests {
             } else {
                 Action::Attack
             };
+            if a == Skill::Splash {
+                soaked = action == Action::Skill(Skill::Splash);
+            }
             f.play(action, target);
             if std::env::var("FIGHT_LOG").is_ok() {
-                println!("-- {action:?} -> {target}");
+                println!("-- {} {action:?} -> {target}", f.fighters[me].name);
                 for b in &f.beats {
                     println!("   {} {:?}", b.text, b.hp);
                 }
             }
         }
-        (f.outcome(), f.turn, f.hero().hp, f.potions)
+        let left = f.heroes().map(|(_, h)| h.hp).sum();
+        (f.outcome(), f.turn, left, f.potions)
     }
 
     #[test]
     fn every_class_can_win_every_fight() {
         for class in Class::ALL {
-            for id in ["dummy", "rats_1", "rats_2", "rat_king"] {
-                let (out, turns, hp, _) = sensible(class, id);
+            for id in FIGHTS {
+                let (out, turns, hp, _) = sensible(&story_for(class, id), id);
                 assert_eq!(out, Outcome::Won, "{class:?} vs {id} after {turns} turns, hp {hp}");
             }
         }
@@ -672,24 +956,35 @@ mod tests {
     #[test]
     fn every_move_is_animated() {
         // every blow, heal and foe's move has a look (src/battle.rs `pose`/`effects`); a new move without one
-        // would play as a line of text over two fighters standing still
+        // would play as a line of text over fighters standing still. With one hero and with two.
         for class in Class::ALL {
-            for id in ["dummy", "rats_1", "rats_2", "rat_king"] {
-                let mut f = Fight::new(id, &story(class));
-                let mut actions = vec![Action::Attack, Action::Guard, Action::Potion];
-                actions.extend(Skill::of(class).iter().map(|s| Action::Skill(*s)));
-                for turn in 0..24 {
-                    if f.outcome() != Outcome::Going {
-                        break;
+            for id in FIGHTS {
+                for pip in [false, true] {
+                    let mut s = story_for(class, id);
+                    if pip {
+                        s.flags.insert("pip_joined".into());
+                    } else {
+                        s.flags.remove("pip_joined");
                     }
-                    f.fighters[0].focus = MAX_FOCUS;
-                    f.fighters[0].hp = f.fighters[0].max_hp;
-                    let target = f.foes().next().map_or(1, |(i, _)| i);
-                    f.play(actions[turn % actions.len()], target);
-                    for b in &f.beats {
-                        let foes_move = b.actor.is_some_and(|a| a != 0);
-                        if b.popup.is_some() || foes_move {
-                            assert_ne!(b.fx, Fx::None, "{class:?} vs {id}: {}", b.text);
+                    let mut f = Fight::new(id, &s);
+                    let mut actions = vec![Action::Attack, Action::Guard, Action::Potion];
+                    actions.extend(Skill::of(class).iter().map(|s| Action::Skill(*s)));
+                    for turn in 0..30 {
+                        if f.outcome() != Outcome::Going {
+                            break;
+                        }
+                        for h in 0..f.party {
+                            f.fighters[h].focus = MAX_FOCUS;
+                            f.fighters[h].hp = f.fighters[h].max_hp;
+                        }
+                        let target = f.foes().next().map_or(1, |(i, _)| i);
+                        f.play(actions[turn % actions.len()], target);
+                        for b in &f.beats {
+                            let foes_move = b.actor.is_some_and(|a| a >= f.party);
+                            if b.popup.is_some() || foes_move {
+                                assert_ne!(b.fx, Fx::None, "{class:?} vs {id}: {}", b.text);
+                            }
+                            assert!(b.target.is_none_or(|t| t < f.fighters.len()), "{}", b.text);
                         }
                     }
                 }
@@ -701,24 +996,27 @@ mod tests {
     #[ignore]
     fn balance_report() {
         for class in Class::ALL {
-            for id in ["dummy", "rats_1", "rats_2", "rat_king"] {
-                let (out, turns, hp, pots) = sensible(class, id);
-                println!("{class:?} {id}: {out:?} in {turns} turns, {hp} hp left, {pots} potions left");
+            for id in FIGHTS {
+                let s = story_for(class, id);
+                let (out, turns, hp, pots) = sensible(&s, id);
+                println!("{class:?} L{} {id}: {out:?} in {turns} turns, {hp} hp left, {pots} potions left", s.level());
             }
         }
     }
 
-    /// The fights are not a walkover: mashing Attack against the Rat King loses, or costs real health.
+    /// The fights are not a walkover: mashing Attack against a boss loses, or costs real health.
     #[test]
-    fn the_rat_king_punishes_button_mashing() {
+    fn bosses_punish_button_mashing() {
         for class in Class::ALL {
-            let mut f = Fight::new("rat_king", &story(class));
-            while f.outcome() == Outcome::Going {
-                let t = f.foes().next().unwrap().0;
-                f.play(Action::Attack, t);
+            for id in ["rat_king", "scarecrow"] {
+                let mut f = Fight::new(id, &story_for(class, id));
+                while f.outcome() == Outcome::Going {
+                    let t = f.foes().next().unwrap().0;
+                    f.play(Action::Attack, t);
+                }
+                let (hp, max): (i32, i32) = f.heroes().fold((0, 0), |(a, b), (_, h)| (a + h.hp, b + h.max_hp));
+                assert!(f.outcome() == Outcome::Lost || hp * 2 < max, "{class:?} won {id} easily with {hp}/{max}");
             }
-            let h = f.hero();
-            assert!(f.outcome() == Outcome::Lost || h.hp * 2 < h.max_hp, "{class:?} won easily with {}/{}", h.hp, h.max_hp);
         }
     }
 }

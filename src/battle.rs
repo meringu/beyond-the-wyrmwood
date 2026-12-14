@@ -1,7 +1,8 @@
 //! Fights: the screen, the buttons, and playing out each turn beat by beat. The rules are in `rules`.
 //!
-//! The hero stands on the left, foes on the right with their next move above them. Tap a foe to aim at it,
-//! then an action. Each turn plays out one line at a time; a tap hurries it along.
+//! The heroes stand on the left, foes on the right with their next move above them. Tap a foe to aim at it,
+//! then an action; with Pip along, each hero picks in turn (tap a hero's card to switch). Each move plays out
+//! one line at a time; a tap hurries it along.
 
 pub mod rules;
 
@@ -11,7 +12,7 @@ use crate::map::{GoTo, Recast};
 use crate::player::PointerInput;
 use crate::save::SaveNow;
 use crate::screen::GameCamera;
-use crate::story::{MAX_POTIONS, Step, Story};
+use crate::story::{Step, Story, level_for};
 use crate::talk::StartTalk;
 use crate::ui::{self, Hit, ShowNote, UiRoot, View};
 use bevy::{prelude::*, sprite::Anchor};
@@ -42,8 +43,13 @@ pub struct Battle {
     /// The buttons on screen and what they do.
     buttons: Vec<(Hit, Action)>,
     foe_hits: Vec<(Hit, usize)>,
+    hero_hits: Vec<(Hit, usize)>,
     dirty: bool,
     help: bool,
+    /// The map the fight started on: its backdrop.
+    area: String,
+    /// The party's XP when the fight began.
+    xp: i32,
 }
 
 #[derive(Component)]
@@ -63,13 +69,35 @@ struct Float(f32);
 #[derive(Resource)]
 struct HeroSheet(Handle<TextureAtlasLayout>);
 
+/// For the test readout (src/debug.rs): the fight as a player sees it.
+pub struct Readout {
+    /// A big move is coming at the hero choosing now.
+    pub danger: bool,
+    pub focus: i32,
+    /// Waiting for a move.
+    pub waiting: bool,
+    /// Health and most health of whoever a potion would heal, and the potions left.
+    pub hero: [i32; 3],
+    /// The class of the hero choosing now.
+    pub class: &'static str,
+    pub heroes: usize,
+}
+
 impl Battle {
-    /// For the test readout: whether a foe is about to do something big, the hero's Focus, and whether
-    /// the game is waiting for a move.
-    pub fn readout(&self) -> (bool, i32, bool, [i32; 3]) {
-        let Some(f) = &self.fight else { return (false, 0, false, [0; 3]) };
-        let h = f.hero();
-        (f.foes().any(|(i, _)| f.danger(i)), h.focus, self.phase == Phase::Choosing, [h.hp, h.max_hp, f.potions])
+    pub fn readout(&self) -> Readout {
+        let Some(f) = &self.fight else {
+            return Readout { danger: false, focus: 0, waiting: false, hero: [0; 3], class: "", heroes: 0 };
+        };
+        let a = f.actor();
+        let hurt = &f.fighters[f.most_hurt()];
+        Readout {
+            danger: f.danger_to(f.active),
+            focus: a.focus,
+            waiting: self.phase == Phase::Choosing,
+            hero: [hurt.hp, hurt.max_hp, f.potions],
+            class: a.class.map_or("", |c| c.name()),
+            heroes: f.party,
+        }
     }
 }
 
@@ -116,6 +144,8 @@ fn start(
         phase: Phase::Playing(0),
         fight: Some(fight),
         dirty: true,
+        area: story.map.clone(),
+        xp: story.xp,
         ..default()
     };
     mode.set(Mode::Battle);
@@ -171,6 +201,15 @@ fn input(
                 b.dirty = true;
                 return;
             }
+            // a hero's card: that hero goes now (Tab on a keyboard)
+            let card = tap.and_then(|p| b.hero_hits.iter().find(|(h, _)| h.contains(p)).map(|&(_, i)| i));
+            let tabbed = keys.just_pressed(KeyCode::Tab).then(|| (fight.active + 1) % fight.party);
+            if let Some(i) = card.or(tabbed) {
+                if fight.choose(i) {
+                    b.dirty = true;
+                }
+                return;
+            }
             if let Some(p) = tap
                 && (view.top() - ui::FULLSCREEN_BUTTON - 30.0..view.top() - ui::FULLSCREEN_BUTTON).contains(&p.y)
                 && p.x > view.right() - 30.0
@@ -215,15 +254,34 @@ impl Finish<'_> {
     fn end(&mut self, fight: &Fight, story: &mut Story) {
         story.potions = fight.potions;
         if fight.outcome() == Outcome::Won {
-            story.hp = fight.hero().hp.max(1);
+            // a hero who went down gets up with a little health
+            let up = |h: &rules::Fighter| h.hp.max(h.max_hp / 4).max(1);
+            story.hp = up(fight.hero());
+            if let Some(pip) = fight.fighters.get(1).filter(|f| f.hero) {
+                story.pip_hp = up(pip);
+            }
             story.flags.insert(fight.id.clone());
-            story.gold += fight.reward();
-            self.notes.write(ShowNote(format!("+{} gold", fight.reward())));
+            let (gold, xp) = fight.reward();
+            let before = story.level();
+            story.gold += gold;
+            story.xp += xp;
+            self.notes.write(ShowNote(format!("+{gold} gold  +{xp} XP")));
+            if story.level() > before {
+                let class = story.class.unwrap_or(rules::hero(story, false).class.unwrap());
+                story.rest();
+                self.talk.0.push(Step::Say(
+                    "",
+                    format!(
+                        "Level {}! Health +{}, attack +1. Everyone is fully healed.",
+                        story.level(),
+                        class.growth()
+                    ),
+                ));
+            }
             self.talk.0.extend(story.won(&fight.id));
         } else {
             // no game over: you wake up at home, rested, and the foe is still there
-            story.hp = story.max_hp();
-            story.potions = MAX_POTIONS;
+            story.rest();
             let home = crate::map::get("home");
             self.goto.write(GoTo {
                 map: "home".into(),
@@ -268,8 +326,12 @@ fn upright(view: &View) -> bool {
     view.h > view.w
 }
 
-/// Where each fighter stands (feet), by slot: the hero, then up to three foes.
-fn spot(view: &View, i: usize) -> Vec2 {
+/// Where each fighter stands (feet): the heroes (you, then Pip), then up to four foes.
+fn spot(view: &View, i: usize, party: usize) -> Vec2 {
+    if i < party {
+        return hero_spot(view, i);
+    }
+    let i = (i + 1 - party).min(4);
     if upright(view) {
         // a phone held upright: the hero low on the left, the foes above, staggered so their moves don't overlap
         let x = |f: f32| (view.w * f).round();
@@ -292,6 +354,17 @@ fn spot(view: &View, i: usize) -> Vec2 {
     }
 }
 
+/// Where a hero stands: you in front, Pip a step behind and to the side.
+fn hero_spot(view: &View, i: usize) -> Vec2 {
+    if upright(view) {
+        let x = |f: f32| (view.w * f).round();
+        return if i == 0 { Vec2::new(x(-0.22), -150.0) } else { Vec2::new(x(-0.04), -118.0) };
+    }
+    let w = view.w.min(560.0);
+    let x = |f: f32| (w * f - w / 2.0).round();
+    if i == 0 { Vec2::new(x(0.26), -44.0) } else { Vec2::new(x(0.13), -10.0) }
+}
+
 /// Fighters are drawn this many times their map size, so they read on a phone.
 const SCALE: f32 = 2.0;
 
@@ -306,6 +379,9 @@ fn height(f: &rules::Fighter) -> f32 {
         * match f.sprite {
             rules::RAT_SPRITE if f.name == "Rat King" => 22.0,
             rules::RAT_SPRITE => 18.0,
+            rules::CROW_SPRITE => 21.0,
+            rules::SCARECROW_SPRITE => 28.0,
+            _ if f.hero && f.name == "Pip" => 26.0,
             _ => 30.0,
         }
 }
@@ -336,6 +412,7 @@ fn draw(
     let b = &mut *battle;
     b.buttons.clear();
     b.foe_hits.clear();
+    b.hero_hits.clear();
     let Some(fight) = b.fight.as_ref() else {
         return;
     };
@@ -349,21 +426,26 @@ fn draw(
     };
     let hp = |i: usize| beat.and_then(|bt| bt.hp.get(i).copied()).unwrap_or(fight.fighters[i].hp);
 
-    // the backdrop: a cellar or the training yard
-    let cellar = fight.id != "dummy";
+    // the backdrop: the training yard, the inn's cellar or the Fields
+    let backdrop = match b.area.as_str() {
+        "fields" => "textures/ui/battle_fields.png",
+        "hearthvale" => "textures/ui/battle_yard.png",
+        _ => "textures/ui/battle_cellar.png",
+    };
     commands.spawn((
-        Sprite::from_image(asset_server.load(if cellar { "textures/ui/battle_cellar.png" } else { "textures/ui/battle_yard.png" })),
+        Sprite::from_image(asset_server.load(backdrop)),
         Transform::from_xyz(0.0, 0.0, 0.0),
         ChildOf(holder),
     ));
 
     // fighters
+    let party = fight.party;
     for (i, f) in fight.fighters.iter().enumerate() {
         if !f.hero && hp(i) <= 0 && !beat.is_some_and(|bt| bt.target == Some(i)) {
             continue;
         }
-        let feet = spot(&v, i.min(4));
-        let body = if f.hero {
+        let feet = spot(&v, i, party);
+        let body = if f.hero && i == 0 {
             commands
                 .spawn((
                     Sprite::from_atlas_image(asset_server.load(f.sprite), TextureAtlas { layout: sheet.0.clone(), index: 8 }),
@@ -373,16 +455,29 @@ fn draw(
                 ))
                 .id()
         } else {
-            let sprite = Sprite::from_image(asset_server.load(f.sprite)); // foes face left, at the hero
+            let sprite = Sprite::from_image(asset_server.load(f.sprite)); // foes face left, at the heroes
+            // Pip's sprite has three empty rows under the feet
+            let lift = if f.hero { Vec2::new(0.0, -3.0 * scale(f)) } else { Vec2::ZERO };
             commands
                 .spawn((
                     sprite,
                     Anchor::BOTTOM_CENTER,
-                    Transform::from_translation(feet.extend(1.0 + (100.0 - feet.y) / 1000.0)).with_scale(Vec3::splat(scale(f))),
+                    Transform::from_translation((feet + lift).extend(1.0 + (100.0 - feet.y) / 1000.0)).with_scale(Vec3::splat(scale(f))),
                     ChildOf(holder),
                 ))
                 .id()
         };
+        if f.hero && party > 1 && b.phase == Phase::Choosing && i == fight.active && !b.help {
+            // whose turn it is: a gold marker over their head, bobbing
+            let top = feet + Vec2::new(0.0, height(f) + 6.0);
+            for (dy, w) in [(0.0, 7.0), (-2.0, 5.0), (-4.0, 3.0), (-6.0, 1.0)] {
+                commands.spawn((
+                    Sprite::from_color(ui::GOLD, Vec2::new(w, 2.0)),
+                    Transform::from_translation((top + Vec2::new(0.0, dy)).extend(6.0)),
+                    ChildOf(holder),
+                ));
+            }
+        }
         commands.entity(body).insert(Stand { slot: i, home: feet });
         if f.name == "Rat King" {
             // a crown: well, a thimble
@@ -448,10 +543,19 @@ fn draw(
     // clear of the page's full-screen button in the top-right corner
     let log_w = (v.w - 2.0 * (ui::FULLSCREEN_BUTTON + 6.0)).min(464.0);
     let text = match (b.phase, beat) {
-        (Phase::Over, _) if fight.outcome() == Outcome::Won => format!("Victory! +{} gold. Tap to go on.", fight.reward()),
+        (Phase::Over, _) if fight.outcome() == Outcome::Won => {
+            let (gold, xp) = fight.reward();
+            let up = level_for(b.xp + xp) > level_for(b.xp);
+            let level = if up { format!(" Level {}!", level_for(b.xp + xp)) } else { String::new() };
+            format!("Victory! +{gold} gold, +{xp} XP.{level} Tap to go on.")
+        }
         (Phase::Over, _) => "You are beaten... Tap to go on.".to_string(),
         (Phase::Choosing, _) if b.help => "Tap anywhere to close.".to_string(),
         (Phase::Choosing, Some(bt)) if bt.text.starts_with("Tip") => bt.text.clone(),
+        (Phase::Choosing, _) if fight.party > 1 && fight.turn == 1 && fight.acted.iter().all(|a| !a) => {
+            format!("{}'s move. Tap a foe to aim, then an action. Tap Pip's card to let Pip go first.", fight.actor().name)
+        }
+        (Phase::Choosing, _) if fight.party > 1 => format!("{}'s move.", fight.actor().name),
         (Phase::Choosing, _) if fight.foes().count() > 1 => "Your move. Tap a foe to aim at it, then an action.".to_string(),
         (Phase::Choosing, _) => "Your move.".to_string(),
         (_, Some(bt)) => bt.text.clone(),
@@ -473,9 +577,8 @@ fn draw(
 
     // the actions, along the bottom: one row, or as many rows as a narrow screen needs
     let mut actions = vec![(Action::Attack, "Attack".to_string())];
-    let mut skills: Vec<Skill> = Skill::of(fight.class).to_vec();
-    skills.dedup();
-    for s in skills {
+    let class = fight.actor().class.unwrap_or(crate::story::Class::Fighter);
+    for s in Skill::of(class) {
         actions.push((Action::Skill(s), format!("{} ({})", s.name(), s.cost())));
     }
     actions.push((Action::Guard, "Guard".to_string()));
@@ -486,23 +589,33 @@ fn draw(
     let bw = if rows == 1 { 76.0 } else { ((v.w - 8.0 - (per_row - 1) as f32 * gap) / per_row as f32).floor() };
     let rows_up = (rows - 1) as f32 * 28.0;
 
-    // the hero's card, bottom left, above the actions
-    let h = fight.hero();
-    let card_w = 124.0;
+    // the heroes' cards, bottom left, above the actions: health, Focus, level; the one choosing now in gold
+    let card_w = if fight.party > 1 { 108.0 } else { 124.0 };
     let bottom = v.bottom() + 4.0;
-    let card = ui::panel(&mut commands, holder, Vec2::new(v.left() + 4.0, bottom + 58.0 + rows_up), Vec2::new(card_w, 30.0), 6.0);
-    font.spawn(&mut commands, card, &format!("{}  {}/{}", h.name, hp(0), h.max_hp), Vec2::new(5.0, -4.0), ui::BONE, None);
-    ui::bar(&mut commands, card, Vec2::new(5.0, -14.0), 60.0, hp(0) as f32 / h.max_hp as f32, ui::GRASS);
-    for k in 0..rules::MAX_FOCUS {
-        let lit = k < h.focus;
-        commands.spawn((
-            Sprite::from_color(if lit { ui::GOLD } else { ui::SLATE }, Vec2::new(4.0, 4.0)),
-            Anchor::TOP_LEFT,
-            Transform::from_xyz(5.0 + k as f32 * 6.0, -21.0, 0.5),
-            ChildOf(card),
-        ));
+    for (i, h) in fight.heroes() {
+        let at = Vec2::new(v.left() + 4.0 + i as f32 * (card_w + 4.0), bottom + 58.0 + rows_up);
+        let card = ui::panel(&mut commands, holder, at, Vec2::new(card_w, 30.0), 6.0);
+        let choosing = fight.party > 1 && b.phase == Phase::Choosing && i == fight.active;
+        let name_color = if hp(i) <= 0 { ui::SLATE } else if choosing { ui::GOLD } else { ui::BONE };
+        font.spawn(&mut commands, card, &format!("{}  {}/{}", h.name, hp(i).max(0), h.max_hp), Vec2::new(5.0, -4.0), name_color, None);
+        ui::bar(&mut commands, card, Vec2::new(5.0, -14.0), 60.0, hp(i).max(0) as f32 / h.max_hp as f32, ui::GRASS);
+        for k in 0..rules::MAX_FOCUS {
+            let lit = k < h.focus;
+            commands.spawn((
+                Sprite::from_color(if lit { ui::GOLD } else { ui::SLATE }, Vec2::new(4.0, 4.0)),
+                Anchor::TOP_LEFT,
+                Transform::from_xyz(5.0 + k as f32 * 6.0, -21.0, 0.5),
+                ChildOf(card),
+            ));
+        }
+        let note = if fight.party > 1 && fight.acted.get(i).copied().unwrap_or(false) && b.phase == Phase::Choosing {
+            "done".to_string()
+        } else {
+            format!("Lv {}", level_for(b.xp))
+        };
+        font.spawn(&mut commands, card, &note, Vec2::new(37.0, -19.0), ui::ASH, None);
+        b.hero_hits.push((Hit { at, size: Vec2::new(card_w, 30.0) }, i));
     }
-    font.spawn(&mut commands, card, "Focus", Vec2::new(37.0, -19.0), ui::ASH, None);
 
     // actions, along the bottom
     if b.phase == Phase::Choosing && !b.help {
@@ -523,17 +636,25 @@ fn draw(
     }
     if b.help {
         let w = (v.w - 16.0).min(420.0);
-        let class = fight.class;
         let mut lines = vec![
+            "With Pip along, each of you acts once a turn. Tap a card to pick who goes first.".to_string(),
             "Each foe shows its next move above it. Plan for it.".to_string(),
             "Attack and Guard each add a Focus dot. Skills spend dots.".to_string(),
             "Guard halves the hits you take this turn.".to_string(),
             "Hits fill a foe's orange stagger bar. Full, it loses its move.".to_string(),
-            format!("Potions heal {}. You carry {} at most.", rules::POTION_HEAL, MAX_POTIONS),
+            format!(
+                "Potions heal {} on whoever is hurt most. You carry {} at most.",
+                rules::POTION_HEAL,
+                crate::story::MAX_POTIONS
+            ),
         ];
-        let mut skills = Skill::of(class).to_vec();
-        skills.dedup();
-        lines.extend(skills.iter().map(|s| s.help().to_string()));
+        if fight.party < 2 {
+            lines.remove(0);
+        }
+        for (_, h) in fight.heroes() {
+            lines.extend(h.class.map(Skill::of).unwrap_or([Skill::Bash; 2]).iter().map(|s| s.help().to_string()));
+        }
+        lines.dedup();
         let wrapped: Vec<String> = lines.iter().flat_map(|l| font::wrap(l, w - 12.0)).collect();
         let tall = 12.0 + wrapped.len() as f32 * font::line();
         let p = ui::panel(&mut commands, holder, Vec2::new(-(w / 2.0).floor(), (tall / 2.0).round()), Vec2::new(w, tall), 8.0);
@@ -590,8 +711,8 @@ fn bump(t: f32, from: f32, to: f32) -> f32 {
 }
 
 /// Which way a fighter faces: the hero right, foes left.
-fn facing(slot: usize) -> f32 {
-    if slot == 0 { 1.0 } else { -1.0 }
+fn facing(fight: &Fight, slot: usize) -> f32 {
+    if fight.fighters.get(slot).is_some_and(|f| f.hero) { 1.0 } else { -1.0 }
 }
 
 /// A beat whose move lands a blow on its target.
@@ -609,13 +730,20 @@ struct Pose {
 
 fn pose(battle: &Battle, fight: &Fight, slot: usize, homes: &[(usize, Vec2)], clock: f32) -> Pose {
     let mut p = Pose { off: Vec2::ZERO, color: Color::WHITE, shown: true, frame: HERO_RIGHT };
-    let dir = facing(slot);
+    let dir = facing(fight, slot);
+    let is_hero = fight.fighters.get(slot).is_some_and(|f| f.hero);
     let home_of = |i: usize| homes.iter().find(|(s, _)| *s == i).map(|(_, h)| *h);
     let Phase::Playing(n) = battle.phase else {
         // between turns everyone breathes, a pixel up and down, out of step with each other
         let up = ((clock * 1.5 + slot as f32 * 0.37) % 1.0) < 0.5;
         p.off.y = if up { 1.0 } else { 0.0 };
-        if battle.phase == Phase::Over && slot == 0 {
+        let down = is_hero && fight.fighters[slot].hp <= 0;
+        if down {
+            // a hero who is down sits the fight out, greyed
+            p.off.y = 0.0;
+            p.color = Color::srgb(0.45, 0.45, 0.55);
+        }
+        if battle.phase == Phase::Over && is_hero && !down {
             if fight.outcome() == Outcome::Won {
                 p.off.y = ((clock * 7.0).sin().abs() * 6.0).round();
             } else {
@@ -656,7 +784,7 @@ fn pose(battle: &Battle, fight: &Fight, slot: usize, homes: &[(usize, Vec2)], cl
                 } else {
                     HERO_RIGHT
                 };
-                if slot != 0 && (WIND_UP..BACK_BY).contains(&t) && !(IMPACT..HOLD_UNTIL).contains(&t) {
+                if !is_hero && (WIND_UP..BACK_BY).contains(&t) && !(IMPACT..HOLD_UNTIL).contains(&t) {
                     // a rat scuttles
                     p.off.y += (step % 2) as f32;
                 }
@@ -692,7 +820,7 @@ fn pose(battle: &Battle, fight: &Fight, slot: usize, homes: &[(usize, Vec2)], cl
                     p.color = Color::srgb(1.0, 0.4, 0.4);
                 }
                 let beaten = bt.hp.get(slot).is_some_and(|&hp| hp <= 0);
-                if beaten && slot != 0 && t > HOLD_UNTIL {
+                if beaten && !is_hero && t > HOLD_UNTIL {
                     // a beaten foe blinks out
                     p.shown = t < 0.85 && (t * 20.0) as i32 % 2 == 0;
                     p.off.y -= ((t - HOLD_UNTIL) * 12.0).round();
@@ -708,7 +836,7 @@ fn pose(battle: &Battle, fight: &Fight, slot: usize, homes: &[(usize, Vec2)], cl
             _ => {}
         }
     }
-    if slot == 0 && bt.hp.first().is_some_and(|&hp| hp <= 0) && t > HOLD_UNTIL {
+    if is_hero && bt.hp.get(slot).is_some_and(|&hp| hp <= 0) && (t > HOLD_UNTIL || bt.target != Some(slot)) {
         p.color = Color::srgb(0.45, 0.45, 0.55);
     }
     p
@@ -783,7 +911,7 @@ fn particles(battle: Res<Battle>, mut q: Query<(&Particle, &mut Transform, &mut 
 
 /// The sparks, droplets and so on for a beat, spawned hidden; `particles` shows each in its moment.
 fn effects(commands: &mut Commands, holder: Entity, fight: &Fight, bt: &rules::Beat, v: &View) {
-    let at = |i: usize| spot(v, i.min(4));
+    let at = |i: usize| spot(v, i, fight.party);
     let middle = |i: usize| at(i) + Vec2::new(0.0, (height(&fight.fighters[i]) * 0.5).round());
     let mut put = |color: Color, size: f32, p: Particle| {
         commands.spawn((
@@ -800,7 +928,7 @@ fn effects(commands: &mut Commands, holder: Entity, fight: &Fight, bt: &rules::B
         Vec2::new(a.cos(), a.sin())
     };
     let (Some(actor), target) = (bt.actor, bt.target) else { return };
-    let dir = facing(actor);
+    let dir = facing(fight, actor);
     match bt.fx {
         fx @ (Fx::Hit(_) | Fx::Big) if lands(bt) => {
             let Some(tg) = target else { return };

@@ -138,9 +138,11 @@ fn arrive(
             let Ok((npc, children)) = people.get_mut(e) else {
                 return;
             };
-            for &c in children {
-                if let Ok(mut sprite) = bodies.get_mut(c) {
-                    sprite.image = asset_server.load(face_towards(npc, feet));
+            if let Some(turned) = face_towards(npc, feet) {
+                for &c in children {
+                    if let Ok(mut sprite) = bodies.get_mut(c) {
+                        sprite.image = asset_server.load(turned.clone());
+                    }
                 }
             }
             talk.0.extend(acts.story.talk(&npc.name));
@@ -178,7 +180,8 @@ pub struct Acts<'w> {
 
 impl Acts<'_> {
     fn go(&mut self, x: &ExitSpot, feet: Vec2, talk: &mut StartTalk) -> Option<Vec2> {
-        if let Some(arrive) = x.exit.arrive {
+        let closed = self.story.road_closed(&x.exit.door);
+        if let (Some(arrive), None) = (x.exit.arrive, &closed) {
             self.goto.write(GoTo {
                 map: x.exit.to.clone(),
                 feet: Vec2::from_array(arrive),
@@ -187,7 +190,7 @@ impl Acts<'_> {
             None
         } else {
             // a closed road: say why and step back towards the middle of the map
-            talk.0.extend(self.story.road_closed(&x.exit.door));
+            talk.0.extend(closed.unwrap_or_default());
             let back = (self.current.size / 2.0 - feet).normalize_or_zero() * 24.0;
             let to = feet + back;
             Some(if self.nav.walkable(self.nav.cell_at(to)) { to } else { feet })

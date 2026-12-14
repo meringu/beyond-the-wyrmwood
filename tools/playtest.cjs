@@ -1,9 +1,12 @@
-// Plays chapter 1 in a phone-sized browser, tapping like a player, and saves screenshots on the way.
+// Plays chapters 1 and 2 in a phone-sized browser, tapping like a player, and saves screenshots on the way.
 //
 //   trunk build --release --dist /tmp/bw-dist
 //   node tools/playtest.cjs /tmp/bw-dist [out-dir] [class 1-3]
 //   FROM=cellar node tools/playtest.cjs ...   starts from a save in the inn with the rats job taken
+//   FROM=fields node tools/playtest.cjs ...   starts from a save at the east gate, Pip just joined (chapter 2)
 //   UPRIGHT=1 node tools/playtest.cjs ...     plays with the phone held upright
+//
+// A tap that doesn't start what it should (a talk, a fight) is tried again, as a player would, and logged.
 //
 // The game is opened with #test, which makes it write where the camera and hero are to local storage
 // (src/debug.rs); taps are aimed from that. Exits non-zero if the chapter can't be finished.
@@ -43,11 +46,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.goto(`http://localhost:${port}/#test`);
   await page.evaluate(() => localStorage.clear());
   const from = process.env.FROM || "";
+  const cls = ["Fighter", "Mage", "Rogue"][Number(classKey) - 1];
+  const hp = { Fighter: 34, Mage: 28, Rogue: 30 }[cls];
   if (from === "cellar") {
-    const cls = ["Fighter", "Mage", "Rogue"][Number(classKey) - 1];
-    const hp = { Fighter: 34, Mage: 28, Rogue: 30 }[cls];
     const story = { map: "inn", position: [144, 34], name: "Rowan", class: cls, hp, potions: 3, gold: 5,
       flags: ["intro", "bram_named", "hilde_named", "board", "dummy", "rats_quest"], objective: "Clear the rats from the inn's cellar" };
+    await page.evaluate((t) => localStorage.setItem("beyond-the-wyrmwood/slot0", t), JSON.stringify({ version: 2, story }));
+  } else if (from === "fields") {
+    // a chapter 1 save from just after Pip joined (version 2: the game brings it up to date)
+    const story = { map: "hearthvale", position: [880, 290], name: "Rowan", class: cls, hp, potions: 3, gold: 40,
+      flags: ["intro", "bram_named", "hilde_named", "board", "dummy", "rats_quest", "cellar_seen", "rats_1", "rats_2",
+        "rat_king", "rats_reported", "pip_joined"], objective: "Chapter 2, the Fields, is on its way" };
     await page.evaluate((t) => localStorage.setItem("beyond-the-wyrmwood/slot0", t), JSON.stringify({ version: 2, story }));
   }
   await page.reload();
@@ -122,18 +131,48 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const person = async (m, name) => (await map(m)).people.find((p) => p.name === name);
   const thing = async (m, name) => (await map(m)).things.find((p) => p.name === name);
   const exit = async (m, door) => (await map(m)).exits.find((e) => e.door === door);
+  // tap until something happens (a talk, a fight, a new map), at most `tries` times
+  const tapUntil = async (what, aim, test, tries = 4, seconds = 25) => {
+    for (let k = 0; k < tries; k++) {
+      const [x, y] = await aim();
+      await tapWorld(x, y);
+      for (let i = 0; i < seconds * 5; i++) {
+        const s = await state();
+        if (test(s)) return s;
+        await sleep(200);
+      }
+      console.log(`tap on ${what} didn't take; tapping again`);
+    }
+    await page.screenshot({ path: `${out}/stuck.png` });
+    throw new Error(`tapping ${what} never worked: ${JSON.stringify(await state())}`);
+  };
   const talkTo = async (m, name, choices) => {
     const p = await person(m, name);
-    await tapWorld(p.x, p.y + 12);
-    await until(`talking to ${name}`, (s) => s.mode === "Talk", 40);
+    await tapUntil(name, async () => [p.x, p.y + 12], (s) => s.mode === "Talk");
     return talkThrough(choices);
+  };
+  // a foe on the map, where it has wandered to: tap it and fight
+  const fightFoe = async (id) => {
+    const at = async () => {
+      const f = (await state()).foes.find((f) => f[0] === id);
+      if (!f) throw new Error(`no foe ${id} here`);
+      return [f[1], f[2] + 10];
+    };
+    await tapUntil(id, at, (s) => s.mode !== "Explore");
+    await talkThrough();
+    const s = await fight(id);
+    await talkThrough();
+    const after = await state();
+    if (!after.flags.includes(id)) throw new Error(`lost to ${id}: ${JSON.stringify(after)}`);
+    console.log(`after ${id}: level ${after.level}, xp ${after.xp}, hp ${after.hp}, gold ${after.gold}`);
+    return after;
   };
   const fight = async (label) => {
     await until("a fight", (s) => s.mode === "Battle", 40);
     await sleep(2500);
     await snap(`${label}-start`);
-    // plays like someone who reads the foes' next moves: guard the big ones, otherwise the class's combo
-    // (keys: 1 attack, 2 and 3 the skills, 4 guard, 5 potion)
+    // plays like someone who reads the foes' next moves: guard the big ones, otherwise the class's combo, for
+    // whichever hero is choosing (keys: 1 attack, 2 and 3 the skills, 4 guard, 5 potion)
     let soaked = false;
     let moves = 0;
     for (let i = 0; i < 900; i++) {
@@ -144,8 +183,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const [hp, max, potions] = s.hero;
       if (hp * 3 < max && potions > 0) k = "Digit5";
       else if (s.danger) k = "Digit4";
-      else if (classKey === "1") k = s.focus >= 2 ? "Digit2" : "Digit1";
-      else if (classKey === "2") {
+      else if (s.class === "Fighter") k = s.focus >= 2 ? "Digit2" : "Digit1";
+      else if (s.class === "Mage") {
         if (!soaked && s.focus >= 1) { k = "Digit2"; soaked = true; }
         else if (soaked && s.focus >= 2) { k = "Digit3"; soaked = false; }
       } else k = s.focus >= 2 ? "Digit3" : "Digit1";
@@ -164,6 +203,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 60 && (await state()).mode === "Title"; i++) { await key("Enter"); await sleep(500); }
 
   let s;
+  if (from === "fields") {
+    await until("the town", (s) => s.map === "hearthvale", 90);
+    await sleep(1500);
+  } else {
   if (!from) {
   // 1. a new game opens at home with Dad
   await until("the game", (s) => s.map === "home", 90);
@@ -191,16 +234,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const lodgeExit = await exit("lodge", "elders_lodge");
   await walkTo(lodgeExit.x, lodgeExit.y, "hearthvale");
   const dummy = await thing("hearthvale", "training_dummy");
-  await tapWorld(dummy.x, dummy.y);
-  await until("the dummy", (s) => s.mode !== "Explore", 60);
+  await tapUntil("the dummy", async () => [dummy.x, dummy.y], (s) => s.mode !== "Explore");
   await talkThrough();
   s = await fight("dummy");
   await talkThrough();
   console.log("after the dummy:", (await state()).objective);
   // 5. the board, then Mum
   const board = await thing("hearthvale", "quest_board");
-  await tapWorld(board.x, board.y);
-  await until("the board", (s) => s.mode === "Talk", 60);
+  await tapUntil("the board", async () => [board.x, board.y], (s) => s.mode === "Talk");
   await snap("board");
   await talkThrough();
   const innDoor = await exit("hearthvale", "inn");
@@ -218,13 +259,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(500);
   await talkThrough();
   await snap("cellar");
-  for (const [id, x, y] of [["rats_1", 104, 44], ["rats_2", 184, 64], ["rat_king", 222, 88]]) {
-    await tapWorld(x, y + 10);
-    s = await fight(id);
-    await talkThrough();
-    s = await state();
+  for (const id of ["rats_1", "rats_2", "rat_king"]) {
+    s = await fightFoe(id);
     if (s.map !== "cellar") throw new Error(`lost to ${id}`);
-    console.log(`after ${id}:`, s.hp, s.gold);
   }
   // 7. tell Mum, find Pip at the east end
   const ladder = (await map("cellar")).exits[0];
@@ -233,13 +270,58 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const innExit = (await map("inn")).exits.find((e) => e.to === "hearthvale");
   await walkTo(innExit.x, innExit.y, "hearthvale");
   const pip = await person("hearthvale", "pip_gate");
-  await tapWorld(pip.x, pip.y + 12);
-  await until("Pip", (s) => s.mode === "Talk", 60);
+  await tapUntil("Pip", async () => [pip.x, pip.y + 12], (s) => s.mode === "Talk");
   await snap("pip-gate");
   s = await talkThrough();
-  await snap("end");
-  console.log("end:", s.objective, s.flags);
+  await snap("pip-joined");
+  console.log("end of chapter 1:", s.objective, s.flags);
   if (!s.flags.includes("pip_joined")) throw new Error("chapter 1 not finished");
+  }
+
+  // ---- chapter 2: the Fields
+  // 1. Farmer Dunn and Bess
+  await talkTo("hearthvale", "farmer");
+  console.log("after Dunn:", (await state()).objective);
+  // 2. out along the east road
+  const east = await exit("hearthvale", "east_road");
+  await tapUntil("the east road", async () => [east.x, east.y], (s) => s.map === "fields", 4, 40);
+  await sleep(800);
+  await snap("fields");
+  await talkThrough();
+  await snap("fields-pip");
+  // 3. crows by the road, sage in the meadow and its rats
+  await fightFoe("crows_road");
+  await talkTo("fields", "sage_1");
+  await fightFoe("rats_meadow");
+  await talkTo("fields", "sage_2");
+  // 4. the vet and his cat
+  await talkTo("fields", "vet");
+  console.log("after the vet:", (await state()).objective);
+  await fightFoe("crows_crops");
+  await fightFoe("scarecrow");
+  await snap("scarecrow-won");
+  await talkTo("fields", "vet");
+  s = await state();
+  console.log("after the cat:", s.objective);
+  if (!s.flags.includes("tonic")) throw new Error("no tonic");
+  // 5. the last sage, by the pasture and its foes
+  await fightFoe("pasture");
+  await talkTo("fields", "sage_3");
+  // 6. back to town: Bess, then Mum
+  const west = await exit("fields", "east_road");
+  await tapUntil("the road home", async () => [west.x, west.y], (s) => s.map === "hearthvale", 4, 60);
+  await sleep(800);
+  const cow = await thing("hearthvale", "cow");
+  await tapUntil("Bess", async () => [cow.x, cow.y], (s) => s.mode === "Talk");
+  s = await talkThrough();
+  console.log("after Bess:", s.objective);
+  const inn2 = await exit("hearthvale", "inn");
+  await tapUntil("the inn", async () => [inn2.x, inn2.y], (s) => s.map === "inn", 4, 60);
+  await talkTo("inn", "hilde");
+  await snap("end");
+  s = await state();
+  console.log("end:", s.objective, `level ${s.level}`, `xp ${s.xp}`, `gold ${s.gold}`);
+  if (!s.flags.includes("ch2_done")) throw new Error("chapter 2 not finished");
   await browser.close();
   server.close();
 })().catch(async (e) => {

@@ -48,6 +48,66 @@ pub struct Foe {
     pub feet: Vec2,
 }
 
+/// A foe that walks about its spot: to a point near `home`, a pause, then another.
+#[derive(Component)]
+pub struct Wander {
+    pub home: Vec2,
+    pub to: Vec2,
+    /// Seconds left to stand still.
+    pub wait: f32,
+    /// How many points it has walked to (picks the next one).
+    pub n: u32,
+}
+
+/// How far a foe strays from its spot (tools/art/levels.py keeps this much room round it).
+pub const WANDER: f32 = 12.0;
+const WANDER_SPEED: f32 = 10.0;
+
+/// The `n`th point a foe from `home` walks to: within WANDER of home, on open ground, else home.
+pub fn wander_target(home: Vec2, n: u32, seed: u32, nav: &NavGrid) -> Vec2 {
+    let h = (n.wrapping_mul(2_654_435_761) ^ seed.wrapping_mul(40_503)).rotate_left(13);
+    let angle = (h % 360) as f32 * std::f32::consts::PI / 180.0;
+    let r = WANDER * (0.4 + 0.6 * ((h / 360) % 100) as f32 / 100.0);
+    let to = (home + Vec2::new(angle.cos(), angle.sin()) * r).round();
+    if nav.walkable(nav.cell_at(to)) { to } else { home }
+}
+
+/// Foes walk about their spots while you explore.
+pub fn wander(
+    time: Res<Time>,
+    nav: Res<NavGrid>,
+    mut foes: Query<(&mut Foe, &mut Wander, &mut Transform, &Children)>,
+    mut bodies: Query<&mut Sprite, With<Body>>,
+) {
+    let dt = time.delta_secs();
+    for (mut foe, mut w, mut tf, children) in &mut foes {
+        if w.wait > 0.0 {
+            w.wait -= dt;
+            continue;
+        }
+        let d = w.to - foe.feet;
+        let step = WANDER_SPEED * dt;
+        if d.length() <= step {
+            foe.feet = w.to;
+            w.n += 1;
+            let seed = (w.home.x as u32) * 31 + w.home.y as u32;
+            w.to = wander_target(w.home, w.n, seed, &nav);
+            w.wait = 0.8 + ((w.n * 7 + seed) % 5) as f32 * 0.5;
+        } else {
+            foe.feet += d.normalize() * step;
+            // foes face left as drawn; walking right, they turn round
+            for &c in children {
+                if let Ok(mut s) = bodies.get_mut(c) {
+                    s.flip_x = d.x > 0.0;
+                }
+            }
+        }
+        let at = (foe.feet - Vec2::new(16.0, 0.0)).round();
+        tf.translation.x = at.x;
+        tf.translation.y = at.y;
+    }
+}
+
 /// The sprite of a person or foe (a child of their entity).
 #[derive(Component)]
 pub struct Body;
@@ -218,6 +278,16 @@ fn cast(commands: &mut Commands, asset_server: &AssetServer, name: &str, map: &M
                 ));
             }
         }
+        if f.id == "scarecrow" {
+            // Whiskers, stuck on its hat
+            commands.spawn((
+                Sprite::from_image(asset_server.load("textures/fields/whiskers.png")),
+                Anchor::BOTTOM_LEFT,
+                Transform::from_xyz(0.0, 25.0, 0.0),
+                ZSync(-1.0),
+                ChildOf(id),
+            ));
+        }
         commands.entity(id).insert((
             Cast,
             Foe {
@@ -225,6 +295,14 @@ fn cast(commands: &mut Commands, asset_server: &AssetServer, name: &str, map: &M
                 feet: f.feet,
             },
         ));
+        if f.wanders {
+            commands.entity(id).insert(Wander {
+                home: f.feet,
+                to: f.feet,
+                wait: (f.feet.x as u32 % 7) as f32 * 0.3,
+                n: 0,
+            });
+        }
     }
 }
 
@@ -251,8 +329,11 @@ pub fn recast(
     cast(&mut commands, &asset_server, &current.name, map, &story);
 }
 
-/// Turn a person to look at a point.
-pub fn face_towards(npc: &Npc, at: Vec2) -> String {
+/// Turn a person to look at a point: their sprite for that direction, if they have sprites by direction.
+pub fn face_towards(npc: &Npc, at: Vec2) -> Option<String> {
+    if npc.sprite.ends_with(".png") {
+        return None; // one sprite (a cat, a bush)
+    }
     let d = at - npc.feet;
     let angle = d.y.atan2(d.x).to_degrees();
     let dir = match angle {
@@ -265,6 +346,31 @@ pub fn face_towards(npc: &Npc, at: Vec2) -> String {
         a if (-157.5..-112.5).contains(&a) => "south-west",
         _ => "west",
     };
-    format!("{}_{dir}.png", npc.sprite)
+    Some(format!("{}_{dir}.png", npc.sprite))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A wandering foe stays within its patch and on open ground: it never walks onto a road's edge, a fence or
+    /// a tree, nor out of reach of where the map put it.
+    #[test]
+    fn wandering_foes_keep_to_their_patch() {
+        for name in super::super::MAP_NAMES {
+            let map = super::super::get(name);
+            let mut nav = NavGrid::for_size(Vec2::new(map.width, map.height));
+            block(map, &mut nav, &|_| true);
+            for f in &map.foes {
+                let home = Vec2::new(f.x, f.y);
+                assert!(nav.walkable(nav.cell_at(home)), "{name}: {} stands on a blocked cell", f.name);
+                for n in 0..200 {
+                    let to = wander_target(home, n, (home.x as u32) * 31 + home.y as u32, &nav);
+                    assert!(to.distance(home) <= WANDER + 0.8, "{name}: {} wanders to {to}", f.name);
+                    assert!(nav.walkable(nav.cell_at(to)), "{name}: {} wanders onto a blocked cell", f.name);
+                }
+            }
+        }
+    }
 }
 

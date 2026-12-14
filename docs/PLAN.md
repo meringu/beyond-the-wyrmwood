@@ -18,7 +18,8 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
 | Art | Areas 1–14 drawn; to do: the Spire, walk cycles, combat frames, items, portraits, interface. Drawn as chapters need them |
 | Chapter 1: Hearthvale | Done 2026-12-13: [`design/chapter-1.md`](design/chapter-1.md). The town laid out again with room to walk, six rooms and a cellar behind its doors, talking, the prologue, Rat in the Cellar, fights, a shop, Pip joins |
 | Feedback round 2026-12-14 | Done: tighter blocking, taps on people, fight animation, a sideways notice you can dismiss, a title screen (below) |
-| Chapters 2–15 | One area each, in order |
+| Chapter 2: Hearthvale Fields | Playable 2026-12-14: [`design/chapter-2.md`](design/chapter-2.md). The Fields map, Pip fighting beside you and walking behind you, foes you can see wandering the grass, XP and levels, Herbs for Dinner, Lost Cat, Bess and the vet, the Scarecrow |
+| Chapters 3–15 | One area each, in order |
 
 ## Phone base (chapter 1, done 2026-12-13)
 

@@ -20,6 +20,10 @@ pub struct MapData {
     pub exits: Vec<Exit>,
     #[serde(default)]
     pub things: Vec<Thing>,
+    /// Foes standing on the map: their fight's id, a sprite, where their feet are. The story says which are
+    /// still there.
+    #[serde(default)]
+    pub foes: Vec<Person>,
 }
 
 #[derive(Deserialize)]
@@ -80,6 +84,7 @@ macro_rules! maps {
 
 maps!(
     "hearthvale",
+    "fields",
     "home",
     "inn",
     "cellar",

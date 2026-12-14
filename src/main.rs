@@ -1,5 +1,6 @@
 pub mod battle;
 pub mod debug;
+pub mod follow;
 pub mod font;
 pub mod interact;
 pub mod map;
@@ -64,6 +65,7 @@ fn main() {
             interact::InteractPlugin,
             battle::BattlePlugin,
             debug::DebugPlugin,
+            follow::FollowPlugin,
             title::TitlePlugin,
             preload::PreloadPlugin,
         ))

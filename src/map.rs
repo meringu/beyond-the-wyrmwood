@@ -4,7 +4,7 @@ mod data;
 mod objects;
 
 pub use data::{Exit, MAP_NAMES, MAPS, MapData, Thing, get};
-pub use objects::{Body, ExitSpot, Foe, Npc, ThingSpot, face_towards};
+pub use objects::{Body, ExitSpot, Foe, Npc, ThingSpot, WANDER, face_towards};
 
 use crate::nav::NavGrid;
 
@@ -55,7 +55,8 @@ impl Plugin for MapPlugin {
             .add_message::<Recast>()
             .configure_sets(Startup, MapBuilt)
             .add_systems(Startup, first_map.before(MapBuilt))
-            .add_systems(Update, (go_to, objects::recast).chain());
+            .add_systems(Update, (go_to, objects::recast).chain())
+            .add_systems(Update, objects::wander.run_if(in_state(crate::Mode::Explore)));
     }
 }
 

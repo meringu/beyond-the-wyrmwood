@@ -17,7 +17,7 @@ from sheets import ROOT, OUT, scale
 def build(name):
     level = LEVELS[name]()
     s = level.scene
-    im, problems = s.render(people=level.people)
+    im, problems = s.render(people=level.people + level.foes)
     problems += layout_problems(level)
     return level, im, problems
 
@@ -27,7 +27,12 @@ def arrival(levels, to, door):
     front of a building's door in town."""
     target = levels[to]
     for x, y, t, d in target.exits:
-        if d == door:  # the matching exit back: step off it, up from a room's front gap, else down
+        if d == door:  # the matching exit back: step off it, in from a map's side edge, up from a room's front gap,
+            # else down
+            if x < 24:
+                return (x + 20, y)
+            if x > target.scene.w - 24:
+                return (x - 20, y)
             front_gap = y > target.scene.h - 24
             return (x, y - 20) if front_gap else (x, y + 18)
     raise SystemExit(f"{to} has no way back through {door}")
@@ -65,7 +70,8 @@ def export(name, level, levels):
     data = {"width": s.w, "height": H, "ground": f"maps/{name}/ground.png",
             "spawn": [level.spawn[0], H - level.spawn[1]], "blocked": blocked, "objects": objects,
             "people": [{"name": n, "sprite": "textures/" + p, "x": x, "y": H - y} for n, p, x, y in level.people],
-            "exits": exits, "things": [{"name": n, "x": x, "y": H - y} for n, x, y in level.things]}
+            "exits": exits, "things": [{"name": n, "x": x, "y": H - y} for n, x, y in level.things],
+            "foes": [{"name": n, "sprite": "textures/" + p, "x": x, "y": H - y} for n, p, x, y in level.foes]}
     d = os.path.join(ROOT, "assets", "maps")
     os.makedirs(os.path.join(d, name), exist_ok=True)
     ground.save(os.path.join(d, name, "ground.png"))

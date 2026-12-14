@@ -7,8 +7,9 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 pub const SLOTS: usize = 3;
-/// 2: the story (chapter 1). Older saves were a position on a map that has since changed; they start afresh.
-const VERSION: u32 = 2;
+/// 2: the story (chapter 1). 3: XP, Pip's health, chapter 2 (a version 2 save is brought up to date). Older
+/// saves were a position on a map that has since changed; they start afresh.
+const VERSION: u32 = 3;
 const AUTOSAVE_SECONDS: f32 = 5.0;
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -35,9 +36,14 @@ impl SaveData {
     /// Reads a save, refusing ones from a newer version of the game or that don't parse. Saves from before
     /// the story start a new game.
     pub fn from_json(text: &str) -> Option<Self> {
-        let data: Self = serde_json::from_str(text).ok()?;
+        let mut data: Self = serde_json::from_str(text).ok()?;
         match data.version {
             v if v > VERSION => None,
+            2 => {
+                data.story.from_chapter_one();
+                data.version = VERSION;
+                Some(data)
+            }
             v if v < VERSION => Some(Self::default()),
             _ => Some(data),
         }
@@ -179,6 +185,16 @@ mod tests {
             ..default()
         };
         assert_eq!(SaveData::from_json(&newer.to_json()), None);
+    }
+
+    #[test]
+    fn a_chapter_one_save_carries_on_into_chapter_two() {
+        let old = r#"{"version":2,"story":{"map":"hearthvale","position":[900.0,300.0],"name":"Wren","class":"Mage","hp":20,"potions":2,"gold":40,"flags":["dummy","rats_1","rats_2","rat_king","rats_reported","pip_joined"],"objective":"Chapter 2, the Fields, is on its way"}}"#;
+        let s = SaveData::from_json(old).unwrap().story;
+        assert_eq!(s.xp, 43);
+        assert_eq!(s.pip_hp, s.pip_max_hp());
+        assert!(s.has("herbs_quest"));
+        assert_eq!(s.objective, "Ask Farmer Dunn about Bess (by the paddock)");
     }
 
     #[test]

@@ -18,6 +18,7 @@ from palette import NAMED as P
 
 TREES = {"oak_tree", "pine_tree", "bush"}
 CELL = 16
+WANDER = 12  # how far a foe strays from its spot: the same as src/map/objects.rs
 # where a door leads: building -> room
 DOORS = {"cottage_blue": "home", "inn": "inn", "mayors_hall": "hall", "cottage_red": "pips_house",
          "smithy": "smithy", "elders_lodge": "lodge"}
@@ -49,8 +50,9 @@ FOOT_DEPTH = {"bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "d
 class Level:
     """A playable map: a Scene for the ground and objects, plus people, exits and things to look at."""
 
-    def __init__(self, scene, people, spawn, exits=(), things=()):
+    def __init__(self, scene, people, spawn, exits=(), things=(), foes=()):
         self.scene, self.people, self.spawn = scene, people, spawn
+        self.foes = list(foes)      # (fight id, sprite, x, y): foes standing on the map; the story says which are left
         self.exits = list(exits)    # (x, y, to, door name) spots that lead to another map
         self.things = list(things)  # (name, x, y) spots to tap and look at
 
@@ -111,8 +113,8 @@ def layout_problems(level):
         ends = {r[0], r[-1]}
         lanes.append((verts, ends))
     lane_cells = {(x + i, y + j) for verts, _ in lanes for x, y in verts for i in (-1, 0) for j in (-1, 0)}
-    # people stand off the roads, a cell clear
-    for n, _, x, y in level.people:
+    # people and foes stand off the roads, a cell clear
+    for n, _, x, y in level.people + level.foes:
         cx, cy = x // CELL, (y - 4) // CELL
         near = {(cx + i, cy + j) for i in (-1, 0, 1) for j in (-1, 0, 1)}
         if near & lane_cells:
@@ -131,6 +133,9 @@ def layout_problems(level):
         if f and n not in TREES:
             feet.append((n, f))
     feet += [(n, (x - 5, y - 9, x + 5, y + 1)) for n, _, x, y in level.people]
+    # a foe wanders up to WANDER px round its spot (src/map/objects.rs): keep that much room round it
+    W = WANDER
+    feet += [(n, (x - 5 - W, y - 9 - W, x + 5 + W, y + 1 + W)) for n, _, x, y in level.foes]
     buildings = set(DOORS) | {"teepee_blue", "teepee_red"}
     for i, (n, a) in enumerate(feet):
         for m, c in feet[i + 1:]:
@@ -146,7 +151,7 @@ def layout_problems(level):
     near = lambda x, y: {((x + dx) // CELL, (y + dy) // CELL) for dx in (-16, 0, 16) for dy in (-16, 0, 16)}
     targets = [(f"door of {n}", x, y + 8) for x, y, n in s.entrances()] + \
               [(f"exit to {to}", x, y) for x, y, to, _ in level.exits] + \
-              [(n, x, y) for n, _, x, y in level.people] + [(n, x, y) for n, x, y in level.things]
+              [(n, x, y) for n, _, x, y in level.people + level.foes] + [(n, x, y) for n, x, y in level.things]
     for what, x, y in targets:
         if not near(x, y) & seen:
             problems.append(f"{what} at ({x}, {y}) can't be reached")
@@ -214,18 +219,20 @@ def hearthvale():
     things = [("quest_board", 600, 268), ("well", 480, 280), ("training_dummy", 352, 424),
               ("signpost", 576, 348), ("cow", 504, 436), ("market_stall", 384, 284), ("fire_pit", 680, 428)]
     exits = [(x + ex, b - ey, DOORS[n], n) for n, spr, x, b in s.objects if n in DOORS for ex, ey in ENTRANCES[n]]
-    # the roads out of town are closed in chapter 1: walking to their ends says why
-    exits += [(4, st * CELL + 8, "", "west"), (TOWN_COLS * CELL - 4, st * CELL + 8, "", "east"),
+    # the roads out of town: east to the Fields (open once Pip is with you); the others are closed for now, and
+    # walking to their ends says why
+    exits += [(4, st * CELL + 8, "", "west"), (TOWN_COLS * CELL - 4, st * CELL + 8, "fields", "east_road"),
               (33 * CELL + 8, 4, "", "north")]
     _woods(s, people, pond)
     return Level(s, people, spawn=(128, 260), exits=exits, things=things)
 
 
-def _woods(s, people, pond):
-    """Trees thicken towards the map's edge; the town and its roads stay clear."""
-    rng = random.Random(7)
+def _woods(s, people, pond, clear=(3, 8, 57, 33), seed=7):
+    """Trees thicken towards the map's edge; the town and its roads stay clear. `clear` is the rectangle of tiles
+    kept free of trees, besides the roads' own margins; `pond(x, y)` is true on tiles to keep clear too."""
+    rng = random.Random(seed)
     sprites = {"oak_tree": "oak_tree.png", "pine_tree": "woods/pine_tree.png", "bush": "hearthvale/bush.png"}
-    clear = [(3, 8, 57, 33)]  # tiles kept free of trees, besides the roads' own margins
+    clear = [clear]
     road = {v for r, w in s.routes for v in route_vertices(r, w)}
     road |= {(x, y) for a in s.plazas for x in range(a[0], a[2] + 1) for y in range(a[1], a[3] + 1)}
     road |= s.fence | s.gates
@@ -248,6 +255,63 @@ def _woods(s, people, pond):
             continue
         s.put(n, sprites[n], x, b)
         taken.append((x, b - min(spr.height, 12), x + spr.width, b))
+
+
+# ---------------------------------------------------------------------------------------------- the Fields
+
+FIELDS_COLS, FIELDS_ROWS = 60, 36
+ROAD = 18  # the road's top vertex row: the same row as the town's street, so the two meet
+
+
+def crops_at(x, y):
+    return 3 <= x <= 22 and 22 <= y <= 32
+
+
+def pasture_at(x, y):
+    return 36 <= x <= 50 and 22 <= y <= 30
+
+
+def fields():
+    """Hearthvale Fields: the road from town east to Boarback Woods; the barn, the vet's cottage and a meadow north
+    of it; the crop field with its scarecrow and the fenced pasture with the herd south of it."""
+    s = Scene("grass", cols=FIELDS_COLS, rows=FIELDS_ROWS, w=FIELDS_COLS * CELL, h=FIELDS_ROWS * CELL)
+    s.min_gap = 16
+    r = ROAD
+    s.routes = [([(0, r), (FIELDS_COLS, r)], 2),   # the road: west to Hearthvale, east to Boarback Woods
+                ([(16, 15), (16, r)], 2),           # the barn's doors
+                ([(44, 15), (44, r)], 1),           # the vet's cottage
+                ([(42, r + 1), (42, 22)], 2)]       # the pasture gate
+    s.areas = [("crops", crops_at)]
+    s.plazas = []
+    s.put("barn", "fields/barn.png", 224, 240)
+    s.put("vet_cottage", "fields/vet_cottage.png", 682, 240)
+    for x, b in [(176, 236), (324, 236), (360, 168)]:
+        s.put("hay_bale", "fields/hay_bale.png", x, b)
+    s.put("signpost", "hearthvale/signpost.png", 56, 264)
+    # the crop field: wheat among the crops (the scarecrow is a foe, put there by the story)
+    for x, b in [(72, 404), (280, 410), (120, 500), (248, 492), (40, 452)]:
+        s.put("wheat", "fields/wheat.png", x, b)
+    # the pasture and its herd
+    s.fence = {(x, 22) for x in range(36, 51) if x not in (42, 43)} | {(36, y) for y in range(23, 31)} | \
+              {(50, y) for y in range(23, 31)} | {(x, 30) for x in range(37, 50)}
+    s.gates = {(42, 22), (43, 22)}
+    s.put("gate", "fields/gate.png", 672, 368)
+    for x, b in [(600, 420), (712, 444), (760, 404), (640, 470)]:
+        s.put("cow", "hearthvale/cow.png", x, b)
+    people = [("vet", "fields/characters/vet_south.png", 760, 236),
+              ("whiskers", "fields/whiskers.png", 648, 244),
+              ("sage_1", "fields/sage.png", 120, 150),
+              ("sage_2", "fields/sage.png", 440, 120),
+              ("sage_3", "fields/sage.png", 856, 476)]
+    things = [("signpost", 64, 272), ("barn", 264, 236), ("cow", 616, 428), ("vet_cottage", 704, 236),
+              ("hay_bale", 376, 172)]
+    exits = [(4, r * CELL + 8, "hearthvale", "east_road"), (FIELDS_COLS * CELL - 4, r * CELL + 8, "", "woods")]
+    crow, rat = "fields/crow.png", "fields/field_rat.png"
+    foes = [("crows_road", crow, 480, 356), ("rats_meadow", rat, 488, 160), ("crows_crops", crow, 352, 432),
+            ("pasture", rat, 880, 404), ("scarecrow", "fields/scarecrow.png", 192, 440)]
+    keep = lambda x, y: crops_at(x, y) or pasture_at(x, y)
+    _woods(s, people + foes, keep, clear=(3, 5, 57, 33), seed=11)
+    return Level(s, people, spawn=(40, 300), exits=exits, things=things, foes=foes)
 
 
 # ---------------------------------------------------------------------------------------------- rooms
@@ -458,5 +522,5 @@ def lodge():
                  things=[("cauldron", 124, 92), ("herb_rack", 44, 68)])
 
 
-LEVELS = {"hearthvale": hearthvale, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
+LEVELS = {"hearthvale": hearthvale, "fields": fields, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
           "pips_house": pips_house, "smithy": smithy, "lodge": lodge}

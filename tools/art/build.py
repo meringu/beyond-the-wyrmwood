@@ -371,7 +371,7 @@ def area(name):
             for x0, y0, x1, y1 in opts["erase"]:
                 im.paste((0, 0, 0, 0), (x0, y0, x1, y1))
         im = im.crop(im.getchannel("A").getbbox())
-        if opts.get("style", "").endswith("_style"):
+        if opts.get("style", "").endswith("_style") and not opts.get("no_strip"):  # no_strip: a green door
             im = strip_edge_greens(im, bottom=8, side=0)
         if "trim" in opts:  # [left, bottom, green rows]: drawn-in ground and clutter to cut away
             left, bottom, greens = opts["trim"]
@@ -693,6 +693,27 @@ def shelves():
                     d(x + 1, top + 9, "ink"); d(x + 2, top + 10, "ink")
         save(im, f"archive/{name}.png")
 
+def whiskers():
+    """The vet's cat has four ears (PixelLab drew two): a second, smaller pair between them. Whiskers and the sage
+    stand on the map as people, whose sprites are 32 px wide with the feet in the middle: pad them to that."""
+    path = os.path.join(OUT, "fields", "whiskers.png")
+    cat = Image.open(path).convert("RGBA")
+    box = cat.getchannel("A").getbbox()
+    out = Image.new("RGBA", (cat.width, cat.height + 1))
+    out.alpha_composite(cat, (0, 1))
+    mid = (box[0] + box[2]) // 2
+    line, fur = NAMED["ink"] + (255,), out.getpixel((box[0] + 2, box[1] + 3))
+    for dx in (-2, 1):  # two small ears either side of the middle, on top of the head
+        x = mid + dx
+        out.putpixel((x, box[1]), line)
+        out.putpixel((x, box[1] + 1), line)
+        out.putpixel((x + (1 if dx < 0 else -1), box[1] + 1), fur)
+    out = out.crop(out.getchannel("A").getbbox())
+    for name, im in (("whiskers", out), ("sage", Image.open(os.path.join(OUT, "fields", "sage.png")).convert("RGBA"))):
+        padded = Image.new("RGBA", (32, im.height))
+        padded.alpha_composite(im, ((32 - im.width) // 2, 0))
+        save(padded, f"fields/{name}.png")
+
 def run():
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
@@ -709,6 +730,7 @@ def run():
     rails()
     derived()
     ship()
+    whiskers()
 
 if __name__ == "__main__":
     run()

@@ -1,6 +1,7 @@
-"""Fight backdrops, drawn from the area's own tiles and sprites: the training yard and the inn's cellar.
+"""Fight backdrops, drawn from the area's own tiles and sprites: the training yard, the inn's cellar and the Fields.
 
-python3 tools/art/backdrops.py   -> assets/textures/ui/battle_yard.png, battle_cellar.png (800 x 400, centred on screen)
+python3 tools/art/backdrops.py   -> assets/textures/ui/battle_yard.png, battle_cellar.png, battle_fields.png
+(800 x 400, centred on screen)
 
 The fighters stand on the lower two thirds; the top third is scenery (a tree line, a cellar wall).
 """
@@ -66,7 +67,38 @@ def cellar():
     im.save(os.path.join(OUT, "battle_cellar.png"))
 
 
+def fields():
+    # the crop field's edge across the top third (the part a phone shows): trees and the barn far off, crops with
+    # wheat standing in them, a fence along their edge; the fight happens on the grass in front
+    s = Scene("grass", cols=W // 16, rows=H // 16, w=W, h=H)
+    s.areas = [("crops", lambda x, y: 6 <= y <= 9)]
+    im, _ = s.ground()
+    rng = random.Random(5)
+    x = -10
+    while x < W:  # a tree line behind the crops
+        n = rng.choice(["oak_tree.png", "woods/pine_tree.png", "oak_tree.png"])
+        spr = T(n)
+        if not 40 < x < 150:
+            im.alpha_composite(spr, (x, 92 - spr.height + rng.randrange(-4, 3)))
+        x += spr.width - 4 + rng.randrange(0, 16)
+    barn = T("fields/barn.png")
+    im.alpha_composite(barn, (60, 94 - barn.height))
+    x = 30
+    while x < W:
+        spr = T("fields/wheat.png")
+        im.alpha_composite(spr, (x, 140 - spr.height + rng.randrange(-8, 6)))
+        x += 40 + rng.randrange(0, 50)
+    rail = T("fields/fence.png").crop((32, 32, 48, 48))  # the run with neighbours east and west
+    for x in range(0, W, 16):
+        im.alpha_composite(rail, (x, 146))
+    for n, x, b in [("fields/hay_bale.png", 610, 180), ("hearthvale/bush.png", 150, 178), ("hearthvale/bush.png", 700, 186)]:
+        spr = T(n)
+        im.alpha_composite(spr, (x, b - spr.height))
+    im.save(os.path.join(OUT, "battle_fields.png"))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     yard()
     cellar()
+    fields()
