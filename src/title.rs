@@ -74,8 +74,7 @@ impl Plugin for TitlePlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Title { has_save: crate::save::has_save(), dirty: true, loaded: (0, 1), ..default() })
             .add_systems(Update, (track, draw, input, twinkle).chain().run_if(in_state(Mode::Title)))
-            .add_systems(OnExit(Mode::Title), clear)
-            .add_systems(Update, tell_page.run_if(state_changed::<Mode>));
+            .add_systems(OnExit(Mode::Title), clear);
     }
 }
 
@@ -264,15 +263,4 @@ fn clear(mut commands: Commands, old: Query<Entity, With<TitleView>>) {
     for e in &old {
         commands.entity(e).despawn();
     }
-}
-
-/// Let the page know when the title screen is up: index.html shows its full-screen button only then, so it never
-/// covers the purse or a fight's buttons.
-fn tell_page(mode: Res<State<Mode>>) {
-    let title = *mode.get() == Mode::Title;
-    #[cfg(target_arch = "wasm32")]
-    if let Some(root) = web_sys::window().and_then(|w| w.document()).and_then(|d| d.document_element()) {
-        let _ = if title { root.set_attribute("data-title", "") } else { root.remove_attribute("data-title") };
-    }
-    let _ = title;
 }

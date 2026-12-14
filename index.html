@@ -72,7 +72,7 @@
             border-radius: 4px;
             background: #14101aa6;
             color: #f2ede4;
-            opacity: 0.6;
+            opacity: 0.45;
             touch-action: manipulation;
         }
 
@@ -81,9 +81,9 @@
             margin: auto;
         }
 
-        /* only on the title screen (the game sets data-title), so it never covers the purse or fight buttons */
+        /* back whenever the page isn't full screen (switching apps on a phone leaves full screen); the game keeps
+           the top-right corner free for it */
         #fullscreen[hidden],
-        :root:not([data-title]) #fullscreen,
         :fullscreen #fullscreen {
             display: none;
         }

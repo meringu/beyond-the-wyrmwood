@@ -46,7 +46,6 @@ impl Plugin for PlayerPlugin {
                 pointer.run_if(in_state(Mode::Explore)),
                 walk,
                 animate,
-                show_target.run_if(in_state(Mode::Explore)),
             )
                 .chain()
                 .in_set(Walked),
@@ -66,8 +65,6 @@ pub struct Player;
 #[derive(Component, Default)]
 pub struct Route {
     pub points: Vec<Vec2>,
-    /// Where the walk ends, marked on the ground.
-    pub target: Option<Vec2>,
     /// What the walk is for: someone to talk to, a door...
     pub goal: Option<Goal>,
     stuck: f32,
@@ -216,7 +213,6 @@ fn pointer(
         points = walk(&nav);
     }
     route.points = points;
-    route.target = route.points.last().copied();
     route.points.reverse();
     route.stuck = 0.0;
 }
@@ -319,14 +315,5 @@ fn animate(
             };
         }
         atlas.index = base + step;
-    }
-}
-
-/// A small ring where the walk will end, so a tap shows where it landed.
-fn show_target(mut gizmos: Gizmos, route: Single<&Route, With<Player>>) {
-    if let (Some(target), false) = (route.target, route.points.is_empty()) {
-        gizmos
-            .circle_2d(target, 3.0, Color::srgb_u8(0xf2, 0xed, 0xe4))
-            .resolution(8);
     }
 }

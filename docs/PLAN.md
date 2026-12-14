@@ -29,15 +29,15 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
   overlap an object's footprint, so a bed blocks what it covers and no more (until 2026-12-14 the grid was 16 px
   and rounded every footprint up to whole tiles: Henry, "hit boxes a bit large, e.g. the bed"). Tapping a
   building walks to the nearest free spot; tapping a person or a thing walks to the nearest spot within talking
-  distance on your side of them, even across a counter. A small ring marks where the walk ends. Arrow keys and
-  WASD still work.
+  distance on your side of them, even across a counter. Arrow keys and WASD still work. (The ring that marked
+  where a walk ends is gone: Henry 2026-12-14, not needed now that taps land.)
 - **Saving** (`src/save.rs`): three slots in the browser's local storage (a `saves/` folder on desktop builds);
   the game plays slot 0, which the title screen continues or starts over (the other slots are unused for now). Autosaves every 5 s while walking until areas and fights
   give it proper moments.
 - **Web** (`index.html`, `web/`): installable (manifest, icon) and playable offline (a service worker keeps the
   last copy of every file). Held upright on a phone, the page says it's best played sideways, with a Play anyway
   button that hides the notice for good.
-  A full-screen button (top right of the title screen) uses the Fullscreen API and locks landscape where allowed (Android); iPhone
+  A full-screen button (top right, whenever the page isn't full screen: switching apps leaves it) uses the Fullscreen API and locks landscape where allowed (Android); iPhone
   Safari has no Fullscreen API, so there it explains Add to Home Screen. Hidden once full screen or installed.
 - **Checks:** `cargo test` (screen fit at common sizes, pathfinding, save round trip) now runs in CI.
 
@@ -66,7 +66,13 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
   letters, which made the objective line hard to read.
 - **Doorways** out of rooms (`tools/art/levels.py` `Room.doorway`): a wooden frame, a stone sill, the path and
   grass outside, daylight on the floor and a woven mat, in place of a white block and a red bar.
-- **The full-screen button** shows on the title screen only, so it never covers the purse or a fight's buttons.
+- **The full-screen button** comes back whenever the page leaves full screen (switching apps on a phone does);
+  the purse, the fight log and the fight's help button keep clear of the top-right corner for it
+  (`ui::FULLSCREEN_BUTTON`).
+- **Loading**: every image and sound the game can use (about 120 files, 0.8 MB; listed by `build.rs` from the
+  code and the map files) loads behind the title screen, with a bar; the buttons wait for it, so nothing pops in.
+- **Download size**: Bevy trimmed to the features the game uses (no scenes, picking, Bevy text, gamepads,
+  post-processing or gizmos; physics without its debug drawing).
 
 ## Chapter 1 (done 2026-12-13)
 

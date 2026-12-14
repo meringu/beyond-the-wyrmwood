@@ -172,7 +172,7 @@ fn input(
                 return;
             }
             if let Some(p) = tap
-                && p.y > view.top() - 30.0
+                && (view.top() - ui::FULLSCREEN_BUTTON - 30.0..view.top() - ui::FULLSCREEN_BUTTON).contains(&p.y)
                 && p.x > view.right() - 30.0
             {
                 b.help = true;
@@ -429,7 +429,8 @@ fn draw(
     }
 
     // the log, top middle
-    let log_w = (v.w - 16.0).min(464.0);
+    // clear of the page's full-screen button in the top-right corner
+    let log_w = (v.w - 2.0 * (ui::FULLSCREEN_BUTTON + 6.0)).min(464.0);
     let p = ui::panel(&mut commands, holder, Vec2::new(-(log_w / 2.0).floor(), v.top() - 4.0), Vec2::new(log_w, 26.0), 6.0);
     let text = match (b.phase, beat) {
         (Phase::Over, _) if fight.outcome() == Outcome::Won => format!("Victory! +{} gold. Tap to go on.", fight.reward()),
@@ -443,7 +444,7 @@ fn draw(
     };
     font.spawn(&mut commands, p, &text, Vec2::new(6.0, -4.0), ui::BONE, Some(log_w - 12.0));
     // help button
-    let hp_ = ui::panel(&mut commands, holder, Vec2::new(v.right() - 22.0, v.top() - 34.0), Vec2::new(16.0, 15.0), 6.0);
+    let hp_ = ui::panel(&mut commands, holder, Vec2::new(v.right() - 22.0, v.top() - ui::FULLSCREEN_BUTTON - 8.0), Vec2::new(16.0, 15.0), 6.0);
     font.spawn(&mut commands, hp_, "?", Vec2::new(6.0, -4.0), ui::GOLD, None);
 
     // the hero's card, bottom left

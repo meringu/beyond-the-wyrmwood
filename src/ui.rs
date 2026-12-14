@@ -25,6 +25,9 @@ pub const SKY: Color = rgb(0x3f, 0x7f, 0xc4);
 pub const ICE: Color = rgb(0x6c, 0xc0, 0xe5);
 pub const ORCHID: Color = rgb(0xb0, 0x6b, 0xc4);
 
+/// Room the page's full-screen button takes in the top-right corner (44 CSS px, about 30 virtual px on a phone).
+pub const FULLSCREEN_BUTTON: f32 = 34.0;
+
 /// The visible area in virtual pixels.
 #[derive(Resource, Clone, Copy, PartialEq, Debug)]
 pub struct View {
@@ -246,7 +249,8 @@ fn hud(
     }
     if story.named() {
         let purse = format!("{}/{} HP   {} gold", story.hp, story.max_hp(), story.gold);
-        let x = view.right() - 5.0 - font::width(&purse);
+        // left of the page's full-screen button (index.html), which sits in the top-right corner
+        let x = view.right() - 5.0 - FULLSCREEN_BUTTON - font::width(&purse);
         backed(&mut commands, &purse, x, BONE);
     }
 }

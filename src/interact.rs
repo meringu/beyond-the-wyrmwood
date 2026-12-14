@@ -228,7 +228,6 @@ fn step_on(
         route.points.clear();
         if let Some(back) = acts.go(x, feet, &mut talk) {
             route.points = vec![back];
-            route.target = None;
         }
     }
     *inside = spot;
