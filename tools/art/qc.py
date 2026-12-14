@@ -8,6 +8,9 @@ python3 tools/art/qc.py art/pixellab/hearthvale   (run on the raw PixelLab image
   Checked on built textures: python3 tools/art/qc.py --tech
 - ground: a drawn-in ground patch: the bottom rows of a big sprite are mostly grass, dirt or sand colours, or
   spread wider than the body above them (a slab). Run it on the built textures too (assets/textures/<area>).
+- floating: a line under a sprite cut off from it by an empty row (the elf's old drawn shadow, Henry 2026-12-14:
+  "floating extra black lines under his feet"). Checked on every built texture, the hero's frames one by one:
+  python3 tools/art/qc.py --floating
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -72,7 +75,39 @@ def tech(tex):
                         out.append(f"{rel}: tech: {n} teal pixels in Act 1 art")
     return out
 
+def floating(im, box):
+    """Pixels in the bottom rows with an empty row between them and the body."""
+    a = im.getchannel("A").crop(box)
+    rows = [any(a.getpixel((x, y)) for x in range(a.width)) for y in range(a.height)]
+    filled = [y for y, r in enumerate(rows) if r]
+    if not filled:
+        return False
+    last = filled[-1]
+    gap = any(not rows[y] for y in range(max(0, last - 3), last))
+    return gap and any(rows[y] for y in range(max(0, last - 8), max(0, last - 3)))
+
+
+def floating_all(tex):
+    found = []
+    for root, _, files in os.walk(tex):
+        for f in sorted(files):
+            path = os.path.join(root, f)
+            if not f.endswith(".png") or "/tiles" in path or "/ui" in path:
+                continue
+            im = Image.open(path).convert("RGBA")
+            # the hero's sheet: 16x32 frames
+            boxes = ([(c * 16, r * 32, c * 16 + 16, r * 32 + 32) for r in range(4) for c in range(4)]
+                     if f == "player.png" and root == tex else [(0, 0, im.width, im.height)])
+            if any(floating(im, b) for b in boxes):
+                found.append(f"{os.path.relpath(path, tex)}: floating line under the sprite")
+    return found
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "--floating":
+        found = floating_all(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures"))
+        print("\n".join(found) or "floating: ok")
+        sys.exit(1 if found else 0)
     if sys.argv[1] == "--tech":
         found = tech(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures"))
         print("\n".join(found) or "tech: ok")

@@ -74,15 +74,14 @@ def shade_hair(frame):
     return out
 
 def elf():
-    """14x25 frames (4 columns: steps; 4 rows: down, left, right, up) -> 16x32 frames with a ground shadow."""
+    """14x25 frames (4 columns: steps; 4 rows: down, left, right, up) -> 16x32 frames. No ground shadow: it read
+    as a floating black line under the feet (Henry, 2026-12-14), and drawn-in ground is cut everywhere else."""
     src = recolour(Image.open(os.path.join(ART, "2022", "player.png")), HERO)
     sheet = Image.new("RGBA", (64, 128))
     for row in range(4):
         for col in range(4):
             f = shade_hair(src.crop((col * 14, row * 25, col * 14 + 14, row * 25 + 25)))
             ox, oy = col * 16 + 1, row * 32 + 3
-            for x in range(3, 11):  # shadow under the feet, one row below the frame's last row
-                sheet.putpixel((ox + x, oy + 25), px("shadow") if 4 <= x <= 9 else (0, 0, 0, 0))
             sheet.alpha_composite(f, (ox, oy))
     save(sheet, "player.png")
 

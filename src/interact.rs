@@ -16,6 +16,8 @@ pub const REACH: f32 = 30.0;
 pub const NEAR: f32 = 22.0;
 /// Stepping this close to a door goes through it.
 pub const EXIT_RADIUS: f32 = 9.0;
+/// Walks keep this far from doors they aren't going through.
+pub const DOOR_KEEP: f32 = EXIT_RADIUS + 2.0;
 /// Touching a foe starts its fight.
 const FOE_RADIUS: f32 = 14.0;
 
@@ -43,6 +45,15 @@ pub struct Targets<'w, 's> {
 }
 
 impl Targets<'_, '_> {
+    /// Where the doors are, but for the one being walked to.
+    pub fn doors_but(&self, goal: Option<Goal>) -> Vec<Vec2> {
+        self.exits
+            .iter()
+            .filter(|(e, _)| goal.is_none_or(|g| g.aim != Aim::Exit(*e)))
+            .map(|(_, x)| Vec2::new(x.exit.x, x.exit.y))
+            .collect()
+    }
+
     /// What's under a tap at `p` (world), nearest first. People and foes are hit anywhere on their sprite, with
     /// a little to spare for a finger; things on their sprite or close to their spot.
     pub fn pick(&self, p: Vec2) -> Option<Goal> {

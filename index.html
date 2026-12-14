@@ -81,7 +81,9 @@
             margin: auto;
         }
 
+        /* only on the title screen (the game sets data-title), so it never covers the purse or fight buttons */
         #fullscreen[hidden],
+        :root:not([data-title]) #fullscreen,
         :fullscreen #fullscreen {
             display: none;
         }

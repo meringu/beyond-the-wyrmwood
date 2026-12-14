@@ -14,6 +14,8 @@ use bevy::{prelude::*, sprite::Anchor};
 
 /// The backdrop's size; it stands on the bottom of the screen and the top of the sky is cut to fit.
 const BACKDROP: Vec2 = Vec2::new(640.0, 320.0);
+/// The logo's height (assets/textures/ui/logo.png).
+const LOGO_HEIGHT: f32 = 54.0;
 const BUTTON: Vec2 = Vec2::new(112.0, 22.0);
 const GLOW: Color = Color::srgb_u8(0x7a, 0xf0, 0xc8);
 
@@ -64,7 +66,8 @@ impl Plugin for TitlePlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Title { has_save: crate::save::has_save(), dirty: true, ..default() })
             .add_systems(Update, (draw, input, twinkle).chain().run_if(in_state(Mode::Title)))
-            .add_systems(OnExit(Mode::Title), clear);
+            .add_systems(OnExit(Mode::Title), clear)
+            .add_systems(Update, tell_page.run_if(state_changed::<Mode>));
     }
 }
 
@@ -137,23 +140,15 @@ fn draw(
         ));
     }
 
-    // the name: the big word as large as fits, in whole pixels
-    let big = "WYRMWOOD";
-    let scale = [4.0, 3.0, 2.0].into_iter().find(|s| font::width(big) * s <= v.w - 24.0).unwrap_or(2.0);
-    let small = "BEYOND THE";
-    let mut y = v.top() - 22.0;
-    let word = |commands: &mut Commands, text: &str, s: f32, y: f32, color: Color| {
-        let x = (-(font::width(text) * s) / 2.0).round();
-        let p = commands
-            .spawn((Transform::from_xyz(x, y, 1.0).with_scale(Vec3::new(s, s, 1.0)), Visibility::default(), ChildOf(holder)))
-            .id();
-        font.spawn(commands, p, text, Vec2::new(1.0, -1.0), ui::INK, None);
-        font.spawn(commands, p, text, Vec2::ZERO, color, None);
-    };
-    word(&mut commands, small, 2.0, y, ui::BONE);
-    y -= 2.0 * font::line() + 4.0;
-    word(&mut commands, big, scale, y, ui::GOLD);
-    y -= scale * font::line() + 14.0;
+    // the name: a logo drawn by tools/art/title.py
+    let mut y = v.top() - 14.0;
+    commands.spawn((
+        Sprite::from_image(asset_server.load("textures/ui/logo.png")),
+        Anchor::TOP_CENTER,
+        Transform::from_xyz(0.0, y, 1.0),
+        ChildOf(holder),
+    ));
+    y -= LOGO_HEIGHT + 16.0;
 
     if title.confirming {
         let w = 220.0;
@@ -243,4 +238,15 @@ fn clear(mut commands: Commands, old: Query<Entity, With<TitleView>>) {
     for e in &old {
         commands.entity(e).despawn();
     }
+}
+
+/// Let the page know when the title screen is up: index.html shows its full-screen button only then, so it never
+/// covers the purse or a fight's buttons.
+fn tell_page(mode: Res<State<Mode>>) {
+    let title = *mode.get() == Mode::Title;
+    #[cfg(target_arch = "wasm32")]
+    if let Some(root) = web_sys::window().and_then(|w| w.document()).and_then(|d| d.document_element()) {
+        let _ = if title { root.set_attribute("data-title", "") } else { root.remove_attribute("data-title") };
+    }
+    let _ = title;
 }

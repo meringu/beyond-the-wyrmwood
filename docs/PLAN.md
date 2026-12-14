@@ -37,7 +37,7 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
 - **Web** (`index.html`, `web/`): installable (manifest, icon) and playable offline (a service worker keeps the
   last copy of every file). Held upright on a phone, the page says it's best played sideways, with a Play anyway
   button that hides the notice for good.
-  A full-screen button (top right) uses the Fullscreen API and locks landscape where allowed (Android); iPhone
+  A full-screen button (top right of the title screen) uses the Fullscreen API and locks landscape where allowed (Android); iPhone
   Safari has no Fullscreen API, so there it explains Add to Home Screen. Hidden once full screen or installed.
 - **Checks:** `cargo test` (screen fit at common sizes, pathfinding, save round trip) now runs in CI.
 
@@ -58,6 +58,15 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
   walks to them; when two overlap, the nearer middle wins. Things to look at are hit on their object's sprite.
   Checks: `walking_up_to_someone_stops_on_the_near_side`, `someone_behind_a_counter_is_talked_to_across_it`,
   `blocking_keeps_to_the_object`, and every person, thing and door on every map within reach from its spawn.
+  Walks keep clear of doors they aren't going through (`walking_past_a_door_does_not_step_on_it`): with the
+  finer grid, a walk along a street could brush a door and go in.
+- **The elf** lost the dark line drawn under his feet (`tools/art/build.py` `elf`): it read as a floating black
+  line. Check: `python3 tools/art/qc.py --floating` over every built texture.
+- **Text shadows** are drawn behind their text (`src/font.rs`): at the same depth the shadow sometimes covered the
+  letters, which made the objective line hard to read.
+- **Doorways** out of rooms (`tools/art/levels.py` `Room.doorway`): a wooden frame, a stone sill, the path and
+  grass outside, daylight on the floor and a woven mat, in place of a white block and a red bar.
+- **The full-screen button** shows on the title screen only, so it never covers the purse or a fight's buttons.
 
 ## Chapter 1 (done 2026-12-13)
 

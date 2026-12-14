@@ -88,6 +88,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await sleep(120);
     await page.mouse.up();
   };
+  // FRAMES=1: film the first moves of each fight with Chrome's screencast (every frame the page paints), saved as
+  // <label>-NNN.jpg, to check the fight animation
+  const film = async (label, ms) => {
+    const cdp = await context.newCDPSession(page);
+    let n = 0;
+    const writes = [];
+    cdp.on("Page.screencastFrame", (f) => {
+      writes.push(fs.promises.writeFile(`${out}/${label}-${String(n++).padStart(3, "0")}.jpg`, Buffer.from(f.data, "base64")));
+      cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
+    });
+    await cdp.send("Page.startScreencast", { format: "jpeg", quality: 80, maxWidth: 844, maxHeight: 390 });
+    await sleep(ms);
+    await cdp.send("Page.stopScreencast");
+    await Promise.all(writes);
+    await cdp.detach();
+  };
   const key = async (k) => { await page.keyboard.down(k); await sleep(90); await page.keyboard.up(k); await sleep(60); };
   const map = async (name) => JSON.parse(fs.readFileSync(path.join(dist, "assets/maps", name + ".json")));
   const talkThrough = async (choices = []) => {
@@ -136,13 +152,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       } else k = s.focus >= 2 ? "Digit3" : "Digit1";
       await key(k);
       ++moves;
-      if (moves <= 2 && process.env.FRAMES) {
-        // a burst through the first moves, to see the animation (FRAMES=1)
-        for (let f = 0; f < 10; f++) {
-          await page.screenshot({ path: `${out}/${label}-move${moves}-${String(f).padStart(2, "0")}.png` });
-          await sleep(60);
-        }
-      }
+      if (moves <= 2 && process.env.FRAMES) await film(`${label}-move${moves}`, 2500);
       if (moves === 3) await snap(`${label}-turn`);
       await sleep(400);
     }

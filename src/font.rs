@@ -114,6 +114,21 @@ impl Font {
         color: Color,
         max: Option<f32>,
     ) -> usize {
+        self.spawn_at_depth(commands, parent, text, at, color, max, 0.2)
+    }
+
+    /// `spawn` at depth `z` within the parent (a shadow goes behind its text).
+    #[allow(clippy::too_many_arguments)]
+    fn spawn_at_depth(
+        &self,
+        commands: &mut Commands,
+        parent: Entity,
+        text: &str,
+        at: Vec2,
+        color: Color,
+        max: Option<f32>,
+        z: f32,
+    ) -> usize {
         let lines = match max {
             Some(m) => wrap(text, m),
             None => text.split('\n').map(str::to_string).collect(),
@@ -136,7 +151,7 @@ impl Font {
                             )
                         },
                         Anchor::TOP_LEFT,
-                        Transform::from_xyz(x, y + 1.0, 0.2),
+                        Transform::from_xyz(x, y + 1.0, z),
                         Glyph(n),
                         ChildOf(parent),
                     ));
@@ -157,9 +172,9 @@ impl Font {
         at: Vec2,
         color: Color,
     ) {
-        self.spawn(commands, parent, text, at + Vec2::new(1.0, -1.0), crate::ui::INK, None);
-        let n = self.spawn(commands, parent, text, at, color, None);
-        let _ = n;
+        // behind the text: at the same depth the two fight, and the shadow can cover the letters
+        self.spawn_at_depth(commands, parent, text, at + Vec2::new(1.0, -1.0), crate::ui::INK, None, 0.1);
+        self.spawn(commands, parent, text, at, color, None);
     }
 }
 

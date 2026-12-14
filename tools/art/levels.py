@@ -330,12 +330,49 @@ class Room(Scene):
             d.rectangle((x0, max(y0, 0), x1 - 1, y1 - 1), fill=top)
         d.line((CELL - 1, WALL_TOP, CELL - 1, H - CELL), fill=shade)
         d.line((W - CELL, WALL_TOP, W - CELL, H - CELL), fill=shade)
-        if self.door:  # the doorway: a mat, and the light outside
-            x0, x1 = self.door
-            d.rectangle((x0, H - CELL, x1 - 1, H - 1), fill=P["bone"])
-            d.rectangle((x0 + 2, H - CELL - 6, x1 - 3, H - CELL + 1), fill=P["brick"])
-            d.line((x0 + 2, H - CELL - 6, x1 - 3, H - CELL - 6), fill=P["flame"])
+        if self.door:
+            self.doorway(d, base, hi)
         return im, []
+
+    def doorway(self, d, base, hi):
+        """The way out (Henry, 2026-12-14: the old white block and red bar "look very ugly"): a wooden frame
+        through the wall, a stone sill, the path and grass outside in daylight, daylight spilling in over the
+        floor, and a woven mat."""
+        W, H = self.w, self.h
+        x0, x1 = self.door
+        top = H - CELL
+        # outside: the path out, with grass either side
+        d.rectangle((x0, top, x1 - 1, H - 1), fill=P["grass"])
+        d.rectangle((x0 + 7, top, x1 - 8, H - 1), fill=P["sand"])
+        for y in range(top + 2, H, 3):
+            d.point((x0 + 9 + (y * 7) % 13, y), fill=P["straw"])
+            d.point((x0 + 2 + (y * 3) % 4, y), fill=P["leaf"])
+            d.point((x1 - 3 - (y * 5) % 4, y), fill=P["leaf"])
+        # the frame: posts at the sides, dark where they meet the wall
+        for x in (x0, x1 - 3):
+            d.rectangle((x, top - 2, x + 2, H - 1), fill=P["timber"])
+            d.line((x + 1, top - 2, x + 1, H - 1), fill=P["straw"])
+        d.line((x0 - 1, top - 2, x0 - 1, H - 1), fill=P["bark"])
+        d.line((x1, top - 2, x1, H - 1), fill=P["bark"])
+        # the sill
+        d.rectangle((x0 + 3, top, x1 - 4, top + 1), fill=P["stone"])
+        d.line((x0 + 3, top, x1 - 4, top), fill=P["ash"])
+        # daylight on the floor just inside, fading out in a dither
+        for y in range(top - 12, top):
+            k = (top - y) / 12
+            for x in range(x0 + 1 + int(k * 3), x1 - 1 - int(k * 3)):
+                if (x + y) % 2 == 0 and ((x // 2 + y) % 2 == 0 or k < 0.5) and k < 0.95:
+                    d.point((x, y), fill=hi)
+        # a woven mat, fringed at the ends
+        mx0, mx1, my0, my1 = x0 + 5, x1 - 6, top - 8, top - 3
+        d.rectangle((mx0, my0, mx1, my1), fill=P["brick"])
+        d.rectangle((mx0, my0, mx1, my1), outline=P["wine"])
+        for x in range(mx0 + 2, mx1 - 1, 4):
+            d.line((x, my0 + 2, x, my1 - 2), fill=P["flame"])
+        d.line((mx0 + 2, (my0 + my1) // 2, mx1 - 2, (my0 + my1) // 2), fill=P["amber"])
+        for x in range(mx0 + 1, mx1, 2):
+            d.point((x, my0 - 1), fill=P["sand"])
+            d.point((x, my1 + 1), fill=P["sand"])
 
     def place(self, name, sprite, cx, bottom):
         im = T(sprite)

@@ -175,3 +175,84 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ---- the logo -------------------------------------------------------------------------------------------------
+# The game's own pixel font, made bold and drawn large here in whole pixels, so the name reads as a logo rather
+# than as a sentence blown up: src/title.rs shows assets/textures/ui/logo.png.
+
+LOGO = os.path.join(ROOT, "assets", "textures", "ui", "logo.png")
+
+
+def text_mask(text, scale, bold):
+    import json
+    font = Image.open(os.path.join(ROOT, "assets", "textures", "ui", "font.png")).split()[3]
+    m = json.load(open(os.path.join(ROOT, "assets", "textures", "ui", "font.json")))
+    cw, ch = m["cell"]
+    xs, width = [], 0
+    for c in text:
+        i = ord(c) - m["first"]
+        xs.append((width, i))
+        width += m["widths"][i] + 1
+    mask = Image.new("L", (width, ch), 0)
+    for x, i in xs:
+        g = font.crop(((i % m["columns"]) * cw, (i // m["columns"]) * ch, (i % m["columns"]) * cw + cw, (i // m["columns"]) * ch + ch))
+        mask.paste(255, (x, 0), g)
+    mask = mask.crop(mask.getbbox())
+    mask = mask.resize((mask.width * scale, mask.height * scale), Image.NEAREST)
+    # bold by a pixel after scaling, so the gaps inside W and M stay open
+    out = Image.new("L", (mask.width + bold, mask.height), 0)
+    for b in range(bold + 1):
+        out.paste(255, (b, 0), mask)
+    return out
+
+
+def grow(mask, r):
+    out = mask.copy()
+    for dx in range(-r, r + 1):
+        for dy in range(-r, r + 1):
+            if (dx, dy) != (0, 0):
+                out.paste(255, (dx, dy), mask)
+    return out
+
+
+def word(text, scale, fills, outline, shadow):
+    m = text_mask(text, scale, 1)
+    pad = 2
+    w, h = m.width + 2 * pad, m.height + 2 * pad + 3
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    m = Image.new("L", (w, h), 0).copy() if False else m
+    placed = Image.new("L", (w, h), 0)
+    placed.paste(m, (pad, pad))
+    edge = grow(placed, 1)
+    drop = Image.new("L", (w, h), 0)
+    drop.paste(edge, (0, 3), edge)
+    out.paste(P[shadow] + (255,), (0, 0), drop)
+    out.paste(P[outline] + (255,), (0, 0), edge)
+    # the letters in bands, light at the top
+    top, bottom = pad, pad + m.height
+    for y in range(top, bottom):
+        f = (y - top) / max(1, bottom - top)
+        colour = fills[min(len(fills) - 1, int(f * len(fills)))]
+        row = Image.new("L", (w, h), 0)
+        row.paste(placed.crop((0, y, w, y + 1)), (0, y))
+        out.paste(P[colour] + (255,), (0, 0), row)
+    return out
+
+
+def logo():
+    small = word("BEYOND THE", 2, ["bone", "bone", "ash"], "ink", "ink")
+    big = word("WYRMWOOD", 4, ["gold", "gold", "amber", "flame"], "wine", "ink")
+    w = max(small.width, big.width)
+    w += w % 2  # even, so it centres on a whole pixel
+    out = Image.new("RGBA", (w, small.height + big.height - 2), (0, 0, 0, 0))
+    out.alpha_composite(small, ((w - small.width) // 2, 0))
+    out.alpha_composite(big, ((w - big.width) // 2, small.height - 2))
+    out.save(LOGO)
+    return out
+
+
+if __name__ == "__main__":
+    lg = logo()
+    print(LOGO, lg.size)
+    lg.resize((lg.width * 4, lg.height * 4), Image.NEAREST).save("/tmp/logo4.png")

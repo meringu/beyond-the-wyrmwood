@@ -510,6 +510,7 @@ impl Fight {
                         self.fx(Fx::Summon);
                     } else {
                         self.say(Some(i), None, None, format!("{name} {}. Nobody comes.", what.to_lowercase()));
+                        self.fx(Fx::Idle);
                     }
                 }
             }

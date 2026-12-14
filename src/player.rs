@@ -202,13 +202,20 @@ fn pointer(
     let (transform, mut route) = player.into_inner();
     let feet = transform.translation.truncate() + FEET;
     route.goal = if just { targets.pick(target) } else { route.goal };
-    route.points = match route.goal {
+    let walk = |nav: &NavGrid| match route.goal {
         // walk up to whoever or whatever was tapped, on the near side, even when they stand where nobody can
         // get right next to them (behind a counter)
         Some(Goal { aim: Aim::Person(_) | Aim::Thing(_), at }) => nav.route_near(feet, at, crate::interact::NEAR),
         Some(g) => nav.route(feet, g.at),
         None => nav.route(feet, target),
     };
+    // pass other doors by rather than stepping through them; if that leaves no way, walk anyway
+    let doors = targets.doors_but(route.goal);
+    let mut points = walk(&nav.avoiding(&doors, crate::interact::DOOR_KEEP, feet));
+    if points.is_empty() {
+        points = walk(&nav);
+    }
+    route.points = points;
     route.target = route.points.last().copied();
     route.points.reverse();
     route.stuck = 0.0;
