@@ -454,7 +454,7 @@ impl Fight {
             "crows_crops" => fighters.extend([crow(0), crow(1), crow(2)]),
             "pasture" => fighters.extend([field_rat(0), crow(1)]),
             "scarecrow" => {
-                let mut boss = foe("Scarecrow", SCARECROW_SPRITE, 70, 12, None, SCARECROW);
+                let mut boss = foe("Scarecrow", SCARECROW_SPRITE, 64, 12, Some(Kind::Shock), SCARECROW);
                 boss.def = 2;
                 fighters.push(boss);
             }
@@ -848,7 +848,7 @@ impl Fight {
                 }
                 Move::Summon(what) => {
                     // a boss calls one helper at a time, two at most standing with it (a boar is a lot of helper: one)
-                    let most = if self.fighters[i].name == "Boar Chief" { 1 } else { 2 };
+                    let most = if matches!(self.fighters[i].name.as_str(), "Boar Chief" | "Scarecrow") { 1 } else { 2 };
                     if self.foes().count() <= most {
                         let (kind, helper) = match self.fighters[i].name.as_str() {
                             "Scarecrow" => ("crow", crow(self.turn as usize)),
@@ -1111,8 +1111,9 @@ mod tests {
             }
             let me = f.active;
             let h = f.actor();
+            let hurt = &f.fighters[f.most_hurt()];
             let mut action = Action::Attack;
-            if h.hp * 3 < h.max_hp && f.can(Action::Potion) {
+            if hurt.hp * 3 < hurt.max_hp && f.can(Action::Potion) {
                 action = Action::Potion;
             } else if f.danger_to(me) {
                 action = Action::Guard;
@@ -1149,14 +1150,20 @@ mod tests {
     /// The playtest's simple play wins the scarecrow from where the playtest arrives: level 2, hurt, two potions.
     #[test]
     fn simple_play_beats_the_scarecrow_from_the_crops() {
+        // where the playtest came in (sideways run 6: 22/31 and 20/34), and a little either side of it, since a
+        // fight that is won only from exactly there is a coin toss for a player
         for class in Class::ALL {
-            let mut s = story_for(class, "pasture");
-            s.hp = s.max_hp() * 2 / 3;
-            s.pip_hp = s.pip_max_hp() * 3 / 5;
-            s.potions = 2;
-            let (out, turns, hp, pots) = like_playtest(&s, "scarecrow");
-            println!("{class:?} L{}: {out:?} in {turns} turns, {hp} hp left, {pots} potions left", s.level());
-            assert_eq!(out, Outcome::Won, "{class:?} at level {} lost to the scarecrow", s.level());
+            for (n, d) in [(3, 5), (2, 3), (3, 4)] {
+                let mut s = story_for(class, "pasture");
+                s.hp = s.max_hp() * n / d + 1;
+                s.pip_hp = s.pip_max_hp() * n / d;
+                s.potions = 2;
+                let (out, turns, hp, pots) = like_playtest(&s, "scarecrow");
+                println!("{class:?} L{} at {n}/{d}: {out:?} in {turns} turns, {hp} hp left, {pots} potions left", s.level());
+                assert_eq!(out, Outcome::Won, "{class:?} at level {} lost to the scarecrow from {n}/{d}", s.level());
+                // with room to spare: the playtest lost twice at 1 hp left here
+                assert!(hp >= 10, "{class:?} only just won the scarecrow from {n}/{d}: {hp} hp left");
+            }
         }
     }
 
