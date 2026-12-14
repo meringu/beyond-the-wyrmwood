@@ -309,6 +309,11 @@ fn play(time: Res<Time>, mut battle: ResMut<Battle>) {
 }
 
 /// A screen taller than it is wide: fights stack up instead of across.
+/// Where the backdrop's middle goes.
+fn backdrop_y(v: &View) -> f32 {
+    (v.top() + BACKDROP_ABOVE - BACKDROP_HEIGHT / 2.0).round()
+}
+
 fn upright(view: &View) -> bool {
     view.h > view.w
 }
@@ -439,7 +444,7 @@ fn draw(
     // foes however the phone is held; the rest is ground, deep enough for a phone held upright
     commands.spawn((
         Sprite::from_image(asset_server.load(backdrop)),
-        Transform::from_xyz(0.0, (v.top() + BACKDROP_ABOVE - BACKDROP_HEIGHT / 2.0).round(), 0.0),
+        Transform::from_xyz(0.0, backdrop_y(&v), 0.0),
         ChildOf(holder),
     ));
 
@@ -1069,5 +1074,26 @@ fn effects(commands: &mut Commands, holder: Entity, fight: &Fight, bt: &rules::B
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The backdrop covers the screen however the phone is held (upright, the map showed through above and below
+    /// a backdrop as tall as a sideways screen), and its scenery rows sit at the top.
+    #[test]
+    fn the_backdrop_fills_every_screen() {
+        // the game's view in world units (its short side is about screen::TARGET_SHORT) for phones from 16:9 to
+        // 22:9 and desktop windows, sideways and upright
+        for (w, h) in [(506.0, 234.0), (234.0, 506.0), (427.0, 240.0), (240.0, 427.0), (587.0, 240.0), (240.0, 587.0)] {
+            let v = View { w, h };
+            let y = backdrop_y(&v);
+            let (top, bottom) = (y + BACKDROP_HEIGHT / 2.0, y - BACKDROP_HEIGHT / 2.0);
+            assert!(top >= v.top() && bottom <= v.bottom(), "{w}x{h}: backdrop {bottom}..{top}");
+            assert!(w <= 800.0, "{w}x{h}: wider than the backdrop");
+            assert_eq!(top - v.top(), BACKDROP_ABOVE, "{w}x{h}: scenery not at the top");
+        }
     }
 }
