@@ -13,7 +13,8 @@ from palette import NAMED as P
 from scenes import Scene
 from sheets import ROOT
 
-W, H = 800, 400
+# tall enough to fill a phone held upright below the scenery; src/battle.rs puts row SHOWN[0] - 7 at the screen's top
+W, H = 800, 800
 OUT = os.path.join(ROOT, "assets", "textures", "ui")
 
 

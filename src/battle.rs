@@ -352,6 +352,10 @@ fn hero_spot(view: &View, i: usize) -> Vec2 {
     if i == 0 { Vec2::new(x(0.26), -44.0) } else { Vec2::new(x(0.13), -10.0) }
 }
 
+/// The fight backdrops' height (tools/art/backdrops.py), and how many of their rows are above the screen's top.
+const BACKDROP_HEIGHT: f32 = 800.0;
+const BACKDROP_ABOVE: f32 = 83.0;
+
 /// How far below the screen's top a foe's next-move label may reach: clear of the two-line log.
 const LOG_CLEAR: f32 = 34.0;
 
@@ -431,9 +435,11 @@ fn draw(
         "hearthvale" => "textures/ui/battle_yard.png",
         _ => "textures/ui/battle_cellar.png",
     };
+    // its top rows (sky, a back wall, a tree line) just above the screen's top, so the scenery shows behind the
+    // foes however the phone is held; the rest is ground, deep enough for a phone held upright
     commands.spawn((
         Sprite::from_image(asset_server.load(backdrop)),
-        Transform::from_xyz(0.0, 0.0, 0.0),
+        Transform::from_xyz(0.0, (v.top() + BACKDROP_ABOVE - BACKDROP_HEIGHT / 2.0).round(), 0.0),
         ChildOf(holder),
     ));
 
