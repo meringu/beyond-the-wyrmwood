@@ -120,9 +120,24 @@ def woods():
     im.save(os.path.join(OUT, "battle_woods.png"))
 
 
+# The rows of a backdrop a phone held sideways shows behind the fighters' heads. Scenery has to be there, not above
+# it (the first woods backdrop put its trees above, and its fights looked like an empty lawn).
+SHOWN = (90, 170)
+
+
+def check(name):
+    """At least a fifth of the shown band is something other than the plain ground."""
+    band = Image.open(os.path.join(OUT, f"battle_{name}.png")).convert("RGB").crop((0, SHOWN[0], W, SHOWN[1]))
+    plain = max(band.getcolors(1 << 20))[0] / (band.width * band.height)
+    return None if plain < 0.8 else f"battle_{name}.png: the part a phone shows is {plain:.0%} bare ground"
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     yard()
     cellar()
     fields()
     woods()
+    problems = [p for p in map(check, ["yard", "cellar", "fields", "woods"]) if p]
+    if problems:
+        raise SystemExit("\n".join(problems))
