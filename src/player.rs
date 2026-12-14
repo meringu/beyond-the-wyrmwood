@@ -29,7 +29,8 @@ pub const SPRITE_HEIGHT: f32 = 23.0;
 pub const FEET: Vec2 = Vec2::new(0.0, (SPRITE_WIDTH - SPRITE_HEIGHT) / 2.0);
 /// How far the player's position is above the feet.
 pub const FEET_ABOVE: f32 = (SPRITE_HEIGHT - SPRITE_WIDTH) / 2.0;
-const FEET_RADIUS: f32 = SPRITE_WIDTH / 2.0;
+/// Smaller than the body: routes are planned to pass things with this much room (see `nav::ROUTE_ROOM`).
+const FEET_RADIUS: f32 = crate::nav::ROUTE_ROOM;
 // Each frame of the sheet is 16x32 with the body centred in it.
 const FRAME_WIDTH: u32 = 16;
 const FRAME_HEIGHT: u32 = 32;

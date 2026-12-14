@@ -11,6 +11,10 @@ pub const CELL: f32 = 4.0;
 /// 16 px tile wide stays open. Cells are blocked where the feet would overlap something, so a route only has
 /// to keep its centre line on open cells.
 pub const CLEAR: f32 = 6.0;
+/// How close a route can come to something it keeps `CLEAR` of: a point on a leg is in an open cell, whose
+/// middle is `CLEAR` away, but the point can sit up to half a cell's diagonal nearer. The hero's walking
+/// collider is this size, so a planned walk never snags on a corner.
+pub const ROUTE_ROOM: f32 = CLEAR - CELL * 0.75;
 
 #[derive(Resource, Clone)]
 pub struct NavGrid {
@@ -373,6 +377,33 @@ mod tests {
         let route = g.route(from, tile(5, 2));
         assert!(!route.is_empty());
         legs_clear(&g, from, &route);
+    }
+
+    #[test]
+    fn routes_keep_the_feet_off_whatever_they_pass() {
+        // crates scattered in a yard; walks between many spots never come within ROUTE_ROOM of one
+        let mut g = NavGrid::for_size(Vec2::new(160.0, 120.0));
+        let crates = [Vec2::new(50.0, 40.0), Vec2::new(70.0, 70.0), Vec2::new(110.0, 50.0), Vec2::new(95.0, 90.0)];
+        for c in crates {
+            g.block_rect(c, Vec2::splat(5.0));
+        }
+        let room = |p: Vec2| {
+            crates.iter().map(|c| ((p - *c).abs() - Vec2::splat(5.0)).max(Vec2::ZERO).length()).fold(f32::MAX, f32::min)
+        };
+        let spots = [Vec2::new(10.0, 10.0), Vec2::new(150.0, 110.0), Vec2::new(60.0, 55.0), Vec2::new(150.0, 10.0),
+            Vec2::new(10.0, 110.0), Vec2::new(85.0, 30.0), Vec2::new(120.0, 75.0)];
+        for from in spots {
+            for to in spots {
+                let mut at = from;
+                for p in g.route(from, to) {
+                    for s in 0..=40 {
+                        let q = at.lerp(p, s as f32 / 40.0);
+                        assert!(room(q) >= ROUTE_ROOM - 0.01, "{from} -> {to} passes {q} {} from a crate", room(q));
+                    }
+                    at = p;
+                }
+            }
+        }
     }
 
     #[test]
