@@ -67,14 +67,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const snap = async (name) => { await sleep(300); await page.screenshot({ path: `${out}/${String(++shot).padStart(2, "0")}-${name}.png` }); };
   // a player can only tap what's on screen: aim at the target, or towards it from the screen's edge
   const onScreen = (s, x, y, m = 24) => Math.abs(x - s.cam[0]) < s.view[0] / 2 - m && Math.abs(y - s.cam[1]) < s.view[1] / 2 - m;
+  // wait for the hero to stop: the readout is a fifth of a second old, so a tap aimed while the camera moves misses
+  const settle = async () => {
+    let last = "";
+    for (let i = 0; i < 40; i++) {
+      const s = await state();
+      const now = JSON.stringify([s.feet, s.cam, s.mode]);
+      if (now === last) return;
+      last = now;
+      await sleep(250);
+    }
+  };
   const approach = async (x, y) => {
     for (let i = 0; i < 40; i++) {
+      await settle();
       const s = await state();
       if (onScreen(s, x, y)) return;
       const cx = Math.max(s.cam[0] - s.view[0] / 2 + 30, Math.min(s.cam[0] + s.view[0] / 2 - 30, x));
       const cy = Math.max(s.cam[1] - s.view[1] / 2 + 30, Math.min(s.cam[1] + s.view[1] / 2 - 30, y));
       await rawTap(cx, cy);
-      await sleep(1800);
+      await sleep(600);
     }
   };
   const tapWorld = async (x, y) => {

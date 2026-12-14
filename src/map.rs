@@ -240,4 +240,15 @@ mod tests {
         }
         assert!(at.distance(Vec2::new(900.0, road_y)) < 1.0);
     }
+
+    #[test]
+    fn the_wharf_walks_out_over_the_pond() {
+        // from the end of the path down to the wharf's end, where only water is on either side
+        let map = get("hearthvale");
+        let nav = grid(map);
+        let (top, end) = (Vec2::new(192.0, map.height - 388.0), Vec2::new(192.0, map.height - 470.0));
+        assert!(!nav.walkable(nav.cell_at(end + Vec2::new(24.0, 0.0))), "the pond beside the wharf");
+        let route = nav.route(top, end);
+        assert!(route.last().is_some_and(|p| p.distance(end) < 2.0), "{route:?}");
+    }
 }

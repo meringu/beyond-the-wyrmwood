@@ -71,7 +71,14 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
 - **Loading**: every image and sound the game can use (about 120 files, 0.8 MB; listed by `build.rs` from the
   code and the map files) loads behind the title screen, with a bar; the buttons wait for it, so nothing pops in.
 - **Download size**: Bevy trimmed to the features the game uses (no scenes, picking, Bevy text, gamepads,
-  post-processing or gizmos; physics without its debug drawing).
+  post-processing or gizmos; physics without its debug drawing). 7.4 MB to 5.75 MB gzipped.
+- **The wharf** at the town's pond (`tools/art/wharf.py`): a plank walk from the end of the path out over the
+  water, with posts, ripples and its shadow on the water, walked on to its end (`the_wharf_walks_out_over_the_pond`).
+  It replaced a small jetty sprite that sat on the grass short of the water. Check: `scenes.py` flags a jetty, wharf
+  or bridge whose far end isn't over water. It flags the burning town's jetty (a later chapter's mock): fix when
+  that chapter is built.
+- **Walking**: the hero's walking collider is the room routes leave round things (`nav::ROUTE_ROOM`), so a planned
+  walk never catches on a corner and stops short (`routes_keep_the_feet_off_whatever_they_pass`).
 
 ## Chapter 1 (done 2026-12-13)
 

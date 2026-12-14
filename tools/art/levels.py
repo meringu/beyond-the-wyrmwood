@@ -40,7 +40,7 @@ def foot(n, s, x, b):
     return x + x0, b - depth, x + x1 + 1, b
 
 
-FLAT = {"gate", "jetty", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole"}
+FLAT = {"gate", "jetty", "wharf", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole"}
 scenes.WALKABLE |= FLAT  # flat things lie on the floor: walked over, drawn into the ground
 FOOT_DEPTH = {"bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
               "weapon_rack": 6, "kegs": 12, "table": 14, "inn_table": 14}
@@ -78,6 +78,11 @@ class Level:
                     grid[cy][cx] = True
         for x0, y0, x1, y1 in getattr(s, "walls", []):
             block(x0, y0, x1, y1)
+        # decks over water (the wharf) are walked on
+        for x0, y0, x1, y1 in getattr(s, "decks", []):
+            for cy in range(y0 // CELL, y1 // CELL):
+                for cx in range(x0 // CELL, x1 // CELL):
+                    grid[cy][cx] = False
         return grid
 
 
@@ -187,7 +192,8 @@ def hearthvale():
                     ("signpost", 568, 340)]:
         s.put(n, hv(n), x, b)
     # south of the street: the jetty, the training yard, the paddock and its four-eyed cow
-    s.put("jetty", "river/jetty.png", 184, 418)
+    s.put("wharf", hv("wharf"), 177, 486)  # tools/art/wharf.py
+    s.decks = [(176, 384, 208, 480)]  # walkable over the water
     s.put("training_dummy", hv("training_dummy"), 344, 416)
     s.put("crate", hv("crate"), 312, 400)
     s.fence = {(x, 22) for x in range(27, 35) if x not in (30, 31)} | {(27, y) for y in range(23, 29)} | \
