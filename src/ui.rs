@@ -60,7 +60,15 @@ struct Hud;
 
 /// A short note at the top of the screen ("+30 gold").
 #[derive(Component)]
-struct Note(f32);
+struct Note {
+    left: f32,
+    slot: f32,
+    rise: f32,
+}
+
+/// How far below the top of the screen the objective line and purse reach, so notes sit under them.
+#[derive(Resource)]
+struct HudDepth(f32);
 
 #[derive(Message)]
 pub struct ShowNote(pub String);
@@ -70,9 +78,10 @@ pub struct UiPlugin;
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(View { w: 480.0, h: 270.0 })
+            .insert_resource(HudDepth(18.0))
             .add_message::<ShowNote>()
             .add_systems(PostUpdate, view.after(crate::screen::FitCamera))
-            .add_systems(Update, (hud, notes));
+            .add_systems(Update, (hud, notes).chain());
     }
 }
 
@@ -205,6 +214,7 @@ fn hud(
     old: Query<Entity, With<Hud>>,
     mode: Res<State<crate::Mode>>,
     mut last: Local<Option<HudKey>>,
+    mut depth: ResMut<HudDepth>,
 ) {
     let exploring = *mode.get() == crate::Mode::Explore;
     let key = (
@@ -223,6 +233,7 @@ fn hud(
         commands.entity(e).despawn();
     }
     if !exploring {
+        depth.0 = 18.0;
         return;
     }
     let hud = commands
@@ -243,59 +254,120 @@ fn hud(
         ));
         font.spawn_shadowed(commands, hud, text, Vec2::new(x, y), color);
     };
-    let left = view.left() + 5.0;
-    // the top row stops short of the page's full-screen button (index.html) in the top-right corner
-    let room = view.w - 10.0 - FULLSCREEN_BUTTON;
     let objective = (!story.objective.is_empty()).then(|| format!("> {}", story.objective));
     let purse = story
         .named()
         .then(|| format!("{}/{} HP   {} gold", story.hp, story.max_hp(), story.gold));
-    let width = |t: &Option<String>| t.as_deref().map_or(0.0, font::width);
+    let (lines, d) = hud_lines(objective.as_deref(), purse.as_deref(), &view);
+    for (text, at, color) in lines {
+        backed(&mut commands, &text, at.x, at.y, color);
+    }
+    depth.0 = d;
+}
+
+/// Where the objective and purse go (each line's top-left), and how far down from the top they reach.
+fn hud_lines(objective: Option<&str>, purse: Option<&str>, view: &View) -> (Vec<(String, Vec2, Color)>, f32) {
+    let left = view.left() + 5.0;
+    // the top row stops short of the page's full-screen button (index.html) in the top-right corner
+    let room = view.w - 10.0 - FULLSCREEN_BUTTON;
+    let width = |t: Option<&str>| t.map_or(0.0, font::width);
+    let mut lines = Vec::new();
     let mut y = view.top() - 4.0;
-    if width(&objective) + 16.0 + width(&purse) <= room {
+    if width(objective) + 16.0 + width(purse) <= room {
         // side by side: the objective on the left, the purse on the right
-        if let Some(o) = &objective {
-            backed(&mut commands, o, left, y, GOLD);
+        if let Some(o) = objective {
+            lines.push((o.to_string(), Vec2::new(left, y), GOLD));
         }
-        if let Some(p) = &purse {
-            backed(&mut commands, p, left + room - font::width(p), y, BONE);
+        if let Some(p) = purse {
+            lines.push((p.to_string(), Vec2::new(left + room - font::width(p), y), BONE));
         }
+        y -= 14.0;
     } else {
         // a narrow screen (a phone held upright): the objective wraps, the purse goes under it
-        if let Some(o) = &objective {
+        if let Some(o) = objective {
             for line in font::wrap(o, room - 8.0) {
-                backed(&mut commands, &line, left, y, GOLD);
+                lines.push((line, Vec2::new(left, y), GOLD));
                 y -= 14.0;
             }
         }
-        if let Some(p) = &purse {
-            backed(&mut commands, p, left, y, BONE);
+        if let Some(p) = purse {
+            lines.push((p.to_string(), Vec2::new(left, y), BONE));
+            y -= 14.0;
         }
     }
+    (lines, view.top() - y)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn notes(
     mut commands: Commands,
     mut show: MessageReader<ShowNote>,
     time: Res<Time>,
     font: Res<Font>,
     view: Res<View>,
+    depth: Res<HudDepth>,
     root: Single<Entity, With<UiRoot>>,
     mut q: Query<(Entity, &mut Note, &mut Transform)>,
 ) {
+    // each note keeps its slot under the HUD, which can grow when a new goal wraps onto more lines
+    let top = view.top() - depth.0;
     for (e, mut note, mut t) in &mut q {
-        note.0 -= time.delta_secs();
-        if note.0 <= 0.0 {
+        note.left -= time.delta_secs();
+        if note.left <= 0.0 {
             commands.entity(e).despawn();
-        } else if note.0 < 0.4 {
-            t.translation.y = t.translation.y.round() + 1.0;
+            continue;
         }
+        if note.left < 0.4 {
+            note.rise += 1.0;
+        }
+        t.translation.y = top - note.slot * 18.0 + note.rise;
     }
     for (i, ShowNote(text)) in show.read().enumerate() {
         let w = font::width(text) + 12.0;
-        let y = view.top() - 18.0 - i as f32 * 18.0;
-        let p = panel(&mut commands, *root, Vec2::new(-(w / 2.0).floor(), y), Vec2::new(w, 15.0), 5.0);
-        commands.entity(p).insert(Note(2.2));
+        let slot = i as f32;
+        let p = panel(&mut commands, *root, Vec2::new(-(w / 2.0).floor(), top - slot * 18.0), Vec2::new(w, 15.0), 5.0);
+        commands.entity(p).insert(Note { left: 2.2, slot, rise: 0.0 });
         font.spawn(&mut commands, p, text, Vec2::new(6.0, -4.0), GOLD, None);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Henry 2026-12-14: upright, the "New goal" note covered the gold. A note starts below every HUD line's strip
+    /// (each strip runs from 2 px above its text to 12 px below), held either way up, however long the goal.
+    #[test]
+    fn notes_sit_below_the_hud() {
+        let goals = [
+            "",
+            "Beat the training dummy",
+            "Ask Farmer Dunn about Bess (by the paddock)",
+            "Bring Mum ten boar rumps from Boarback Woods, then come home the long way round the river",
+        ];
+        for view in [
+            View { w: 240.0, h: 520.0 },
+            View { w: 520.0, h: 240.0 },
+            View { w: 480.0, h: 270.0 },
+        ] {
+            for goal in goals {
+                for purse in [None, Some("28/28 HP   1075 gold")] {
+                    let objective = (!goal.is_empty()).then(|| format!("> {goal}"));
+                    let (lines, depth) = hud_lines(objective.as_deref(), purse, &view);
+                    let note_top = view.top() - depth;
+                    for (text, at, _) in &lines {
+                        assert!(
+                            note_top <= at.y - 12.0,
+                            "{text:?} in {view:?}: note at {note_top}, line at {}",
+                            at.y
+                        );
+                        assert!(
+                            at.x + font::width(text) <= view.right(),
+                            "{text:?} runs off a {view:?} screen"
+                        );
+                    }
+                }
+            }
+        }
     }
 }
