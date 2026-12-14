@@ -5,7 +5,7 @@ use crate::nav::NavGrid;
 use crate::screen::{self, GameCamera};
 use crate::story::Story;
 use crate::z::ZSync;
-use bevy::{ecs::system::SystemParam, prelude::*};
+use bevy::{ecs::system::SystemParam, prelude::*, sprite::Anchor};
 use bevy_rapier2d::prelude::*;
 
 const WALKING_SPEED: f32 = 75.0;
@@ -16,13 +16,11 @@ const ARRIVED: f32 = 1.5;
 /// Give up on a route when walking into something for this long.
 const STUCK_SECONDS: f32 = 0.4;
 
-const STEPS: usize = 4;
-const OFFSET_DOWN: usize = 0;
-const OFFSET_LEFT: usize = STEPS;
-const OFFSET_RIGHT: usize = 2 * STEPS;
-const OFFSET_UP: usize = 3 * STEPS;
-
-const SPRITE_SHEET: &str = "textures/player.png";
+/// The hero's sprites: `hero_<direction>.png` standing, `hero_walk.png` walking (an 8-direction PixelLab
+/// character, like Pip).
+pub const SPRITES: &str = "textures/hearthvale/characters/hero";
+/// The sprites have three empty rows under the soles; this puts the soles on the feet.
+const SOLE: f32 = 3.0;
 pub const SPRITE_WIDTH: f32 = 12.0;
 pub const SPRITE_HEIGHT: f32 = 23.0;
 /// The feet: the walking collider's centre, relative to the player's position.
@@ -31,11 +29,6 @@ pub const FEET: Vec2 = Vec2::new(0.0, (SPRITE_WIDTH - SPRITE_HEIGHT) / 2.0);
 pub const FEET_ABOVE: f32 = (SPRITE_HEIGHT - SPRITE_WIDTH) / 2.0;
 /// Smaller than the body: routes are planned to pass things with this much room (see `nav::ROUTE_ROOM`).
 const FEET_RADIUS: f32 = crate::nav::ROUTE_ROOM;
-// Each frame of the sheet is 16x32 with the body centred in it.
-const FRAME_WIDTH: u32 = 16;
-const FRAME_HEIGHT: u32 = 32;
-
-const STEP_DURATION_SECONDS: f32 = 0.15;
 
 pub struct PlayerPlugin;
 
@@ -76,24 +69,21 @@ pub struct Route {
 #[derive(Resource, Default)]
 pub struct LastTap(pub Vec2, pub &'static str);
 
+/// Which way the hero's sprite faces, and how long the hero has been walking.
 #[derive(Component)]
-pub struct StepTimer(Timer);
+pub struct Pose {
+    dir: &'static str,
+    shown: &'static str,
+    walked: f32,
+}
 
 fn setup(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
-    mut layouts: ResMut<Assets<TextureAtlasLayout>>,
     story: Res<Story>,
     current: Res<CurrentMap>,
     nav: Res<NavGrid>,
 ) {
-    let layout = layouts.add(TextureAtlasLayout::from_grid(
-        UVec2::new(FRAME_WIDTH, FRAME_HEIGHT),
-        STEPS as u32,
-        4,
-        None,
-        None,
-    ));
 
     // stand on the nearest free spot, in case the map changed under the save; off the map, start afresh
     let mut feet = Vec2::from_array(story.position) + FEET;
@@ -128,14 +118,10 @@ fn setup(
         ))
         .with_children(|parent| {
             parent.spawn((
-                Sprite::from_atlas_image(
-                    asset_server.load(SPRITE_SHEET),
-                    TextureAtlas { layout, index: 0 },
-                ),
-                StepTimer(Timer::from_seconds(
-                    STEP_DURATION_SECONDS,
-                    TimerMode::Repeating,
-                )),
+                Sprite::from_image(asset_server.load(format!("{SPRITES}_south.png"))),
+                Anchor::BOTTOM_CENTER,
+                Transform::from_translation((FEET - Vec2::new(0.0, SOLE)).extend(0.0)),
+                Pose { dir: "south", shown: "south", walked: 0.0 },
                 ZSync(-SPRITE_HEIGHT / 2.0),
             ));
             // This collider is used for collision when walking
@@ -297,41 +283,26 @@ fn walk(
 
 fn animate(
     time: Res<Time>,
+    asset_server: Res<AssetServer>,
+    mut layouts: ResMut<Assets<TextureAtlasLayout>>,
+    mut walk_layout: Local<Option<Handle<TextureAtlasLayout>>>,
     player: Single<(&Velocity, &Children), With<Player>>,
-    mut sprites: Query<(&mut StepTimer, &mut Sprite)>,
+    mut sprites: Query<(&mut Pose, &mut Sprite)>,
 ) {
     let (velocity, children) = player.into_inner();
     let velocity = velocity.linear;
     for &child in children {
-        let Ok((mut timer, mut sprite)) = sprites.get_mut(child) else {
+        let Ok((mut pose, mut sprite)) = sprites.get_mut(child) else {
             continue;
         };
-        let Some(atlas) = sprite.texture_atlas.as_mut() else {
-            continue;
-        };
-        timer.0.tick(time.delta());
-        let mut step = atlas.index % STEPS;
-        let mut base = atlas.index - step;
-        if timer.0.just_finished() {
-            step = if velocity.length() > 0.0 {
-                (step + 1) % STEPS
-            } else {
-                0
-            };
+        let was_walking = pose.walked > 0.0;
+        if velocity.length() > 1.0 {
+            pose.dir = crate::follow::direction(velocity);
+            pose.walked += time.delta_secs();
+        } else {
+            pose.walked = 0.0;
         }
-        if velocity.x.abs() > velocity.y.abs() {
-            base = if velocity.x > 0.0 {
-                OFFSET_RIGHT
-            } else {
-                OFFSET_LEFT
-            };
-        } else if velocity.y != 0.0 {
-            base = if velocity.y > 0.0 {
-                OFFSET_UP
-            } else {
-                OFFSET_DOWN
-            };
-        }
-        atlas.index = base + step;
+        let (dir, walked) = (pose.dir, pose.walked);
+        crate::follow::show(SPRITES, dir, walked, was_walking, &mut pose.shown, &mut sprite, &asset_server, &mut layouts, &mut walk_layout);
     }
 }

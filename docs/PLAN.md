@@ -53,7 +53,11 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
   2026-12-14). Check: `quest_finds_twinkle_while_wanted`.
 - **Pip walks** (`src/follow.rs`): a PixelLab walk cycle, 6 frames in 8 directions, packed by
   `tools/art/walks.py`; Pip drops back rather than stop on someone's feet (Henry 2026-12-14: Pip slid, and stood
-  on the vet). Checks: `the_walk_sheet_has_every_direction`, `pip_never_stops_on_someone`.
+  on the vet). Checks: `the_walk_sheets_have_every_direction`, `pip_never_stops_on_someone`.
+- **The elf is drawn like Pip** (Henry 2026-12-14: "redo elf into a 3d character like pip"): the hero is now the
+  8-direction PixelLab elf (`hero_<direction>.png`) with its own walk cycle (`hero_walk.png`), on the map and in
+  fights, drawn by the same code as Pip (`follow::show`). The old flat 4-direction `player.png` is only used by the
+  art mocks.
 - **Fights move** (`src/battle.rs`, "animation"): attackers wind up, run at their target and strike; the blow
   flashes the target white, knocks it back, throws sparks and pops the number. Water arcs and splashes, Spark
   comes down as a bolt, Guard raises a shield, potions heal in rising green, a winding-up foe trembles and glows,

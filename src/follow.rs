@@ -13,8 +13,8 @@ const GAP: f32 = 18.0;
 /// How far to the side Pip stands on arriving somewhere.
 const SIDE: f32 = 14.0;
 const SPRITES: &str = "textures/hearthvale/characters/pip";
-/// Pip's walk: one row per direction in `WALK_ROWS` order, `WALK_FRAMES` 32 px frames a row (tools/art/walks.py).
-const WALK: &str = "textures/hearthvale/characters/pip_walk.png";
+/// A walk sheet (`<name>_walk.png`): one row per direction in `WALK_ROWS` order, `WALK_FRAMES` 32 px frames a row
+/// (tools/art/walks.py). The still sprites are `<name>_<direction>.png`.
 const WALK_ROWS: [&str; 8] = ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"];
 const WALK_FRAMES: usize = 6;
 /// Seconds a walk frame shows.
@@ -135,25 +135,41 @@ fn follow(
     let at = f.feet.round();
     tf.translation.x = at.x;
     tf.translation.y = at.y;
-    // walking: the walk sheet's row for the way Pip goes; standing: the still sprite
-    let walking = f.walked > 0.0;
-    if walking {
+    let (dir, walked) = (f.dir, f.walked);
+    show(SPRITES, dir, walked, was_walking, &mut f.shown, &mut sprite, &asset_server, &mut layouts, &mut walk_layout);
+}
+
+/// Draws an 8-direction character: walking, the walk sheet's frame for the way it goes (`walked` seconds in);
+/// standing, the still sprite. `shown` is the still direction on screen ("" while walking).
+#[allow(clippy::too_many_arguments)]
+pub fn show(
+    name: &str,
+    dir: &'static str,
+    walked: f32,
+    was_walking: bool,
+    shown: &mut &'static str,
+    sprite: &mut Sprite,
+    asset_server: &AssetServer,
+    layouts: &mut Assets<TextureAtlasLayout>,
+    walk_layout: &mut Option<Handle<TextureAtlasLayout>>,
+) {
+    if walked > 0.0 {
         let layout = walk_layout
             .get_or_insert_with(|| {
                 layouts.add(TextureAtlasLayout::from_grid(UVec2::splat(32), WALK_FRAMES as u32, WALK_ROWS.len() as u32, None, None))
             })
             .clone();
-        let row = WALK_ROWS.iter().position(|d| *d == f.dir).unwrap_or(0);
-        let index = row * WALK_FRAMES + (f.walked / FRAME) as usize % WALK_FRAMES;
-        if !was_walking {
-            sprite.image = asset_server.load(WALK);
+        let row = WALK_ROWS.iter().position(|d| *d == dir).unwrap_or(0);
+        let index = row * WALK_FRAMES + (walked / FRAME) as usize % WALK_FRAMES;
+        if !was_walking || sprite.texture_atlas.is_none() {
+            sprite.image = asset_server.load(format!("{name}_walk.png"));
         }
         sprite.texture_atlas = Some(TextureAtlas { layout, index });
-        f.shown = "";
-    } else if f.shown != f.dir {
-        f.shown = f.dir;
+        *shown = "";
+    } else if *shown != dir {
+        *shown = dir;
         sprite.texture_atlas = None;
-        sprite.image = asset_server.load(format!("{SPRITES}_{}.png", f.dir));
+        sprite.image = asset_server.load(format!("{name}_{dir}.png"));
     }
 }
 
@@ -187,17 +203,16 @@ mod tests {
     }
 
     #[test]
-    fn the_walk_sheet_has_every_direction() {
-        // tools/art/walks.py packs it; a missing row would show Pip walking the wrong way
-        let png = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/textures/hearthvale/characters/pip_walk.png")).unwrap();
-        let size = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().unwrap());
-        assert_eq!((size(16), size(20)), (32 * WALK_FRAMES as u32, 32 * WALK_ROWS.len() as u32));
-        for d in WALK_ROWS {
-            assert!(direction_known(d), "no standing sprite for {d}");
+    fn the_walk_sheets_have_every_direction() {
+        // tools/art/walks.py packs them; a missing row would show someone walking the wrong way
+        for who in ["pip", "hero"] {
+            let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/textures/hearthvale/characters/");
+            let png = std::fs::read(format!("{dir}{who}_walk.png")).unwrap();
+            let size = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().unwrap());
+            assert_eq!((size(16), size(20)), (32 * WALK_FRAMES as u32, 32 * WALK_ROWS.len() as u32), "{who}");
+            for d in WALK_ROWS {
+                assert!(std::path::Path::new(&format!("{dir}{who}_{d}.png")).exists(), "no standing sprite {who}_{d}");
+            }
         }
-    }
-
-    fn direction_known(d: &str) -> bool {
-        std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/textures/hearthvale/characters")).join(format!("pip_{d}.png")).exists()
     }
 }

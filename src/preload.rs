@@ -53,7 +53,7 @@ mod tests {
 
     #[test]
     fn the_list_has_what_the_first_screens_need() {
-        for p in ["textures/ui/title.png", "textures/ui/logo.png", "textures/player.png", "maps/home/ground.png",
+        for p in ["textures/ui/title.png", "textures/ui/logo.png", "textures/hearthvale/characters/hero_south.png", "maps/home/ground.png",
             "textures/hearthvale/characters/bram_south.png", "sound/theme.ogg"]
         {
             assert!(PRELOAD.contains(&p), "{p} is not preloaded");

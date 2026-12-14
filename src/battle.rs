@@ -66,9 +66,6 @@ struct Stand {
 #[derive(Component)]
 struct Float(f32);
 
-#[derive(Resource)]
-struct HeroSheet(Handle<TextureAtlasLayout>);
-
 /// For the test readout (src/debug.rs): the fight as a player sees it.
 pub struct Readout {
     /// A big move is coming at the hero choosing now.
@@ -107,7 +104,6 @@ impl Plugin for BattlePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Battle>()
             .add_message::<StartFight>()
-            .add_systems(Startup, setup)
             .add_systems(Update, start)
             .add_systems(
                 Update,
@@ -118,15 +114,6 @@ impl Plugin for BattlePlugin {
     }
 }
 
-fn setup(mut commands: Commands, mut layouts: ResMut<Assets<TextureAtlasLayout>>) {
-    commands.insert_resource(HeroSheet(layouts.add(TextureAtlasLayout::from_grid(
-        UVec2::new(16, 32),
-        4,
-        4,
-        None,
-        None,
-    ))));
-}
 
 fn start(
     mut requests: MessageReader<StartFight>,
@@ -386,7 +373,7 @@ fn height(f: &rules::Fighter) -> f32 {
             rules::RAT_SPRITE => 18.0,
             rules::CROW_SPRITE => 21.0,
             rules::SCARECROW_SPRITE => 38.0, // Whiskers on the hat included
-            _ if f.hero && f.name == "Pip" => 26.0,
+            _ if f.hero => 26.0,
             _ => 30.0,
         }
 }
@@ -397,7 +384,6 @@ fn draw(
     mut battle: ResMut<Battle>,
     font: Res<Font>,
     view: Res<View>,
-    sheet: Res<HeroSheet>,
     asset_server: Res<AssetServer>,
     root: Single<Entity, With<UiRoot>>,
     old: Query<Entity, With<BattleView>>,
@@ -452,18 +438,9 @@ fn draw(
             continue;
         }
         let feet = spot(&v, i, party);
-        let body = if f.hero && i == 0 {
-            commands
-                .spawn((
-                    Sprite::from_atlas_image(asset_server.load(f.sprite), TextureAtlas { layout: sheet.0.clone(), index: 8 }),
-                    Anchor::BOTTOM_CENTER,
-                    Transform::from_translation(feet.extend(1.0 + (100.0 - feet.y) / 1000.0)).with_scale(Vec3::splat(scale(f))),
-                    ChildOf(holder),
-                ))
-                .id()
-        } else {
+        let body = {
             let sprite = Sprite::from_image(asset_server.load(f.sprite)); // foes face left, at the heroes
-            // Pip's sprite has three empty rows under the feet
+            // the heroes' sprites have three empty rows under the feet
             let lift = if f.hero { Vec2::new(0.0, -3.0 * scale(f)) } else { Vec2::ZERO };
             commands
                 .spawn((
@@ -712,7 +689,7 @@ const HOLD_UNTIL: f32 = 0.5;
 const BACK_BY: f32 = 0.74;
 /// How far in front of the target an attacker stops.
 const CONTACT: f32 = 24.0;
-/// The hero's frames: walking right, walking left (the sheet's rows).
+/// The hero's walk in a fight: frames walking right, then walking left (drawn flipped).
 const HERO_RIGHT: usize = 8;
 const HERO_LEFT: usize = 4;
 
@@ -869,10 +846,9 @@ fn anim(time: Res<Time>, battle: Res<Battle>, mut stands: Query<(&Stand, &mut Tr
         tf.translation.y = at.y;
         sprite.color = p.color;
         *vis = if p.shown { Visibility::Inherited } else { Visibility::Hidden };
-        if stand.slot == 0
-            && let Some(atlas) = sprite.texture_atlas.as_mut()
-        {
-            atlas.index = p.frame;
+        if stand.slot == 0 {
+            // the hero walks back to its place facing left
+            sprite.flip_x = (HERO_LEFT..HERO_LEFT + 4).contains(&p.frame);
         }
     }
 }

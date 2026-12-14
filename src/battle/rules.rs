@@ -275,7 +275,7 @@ pub fn hero(story: &Story, pip: bool) -> Fighter {
     };
     Fighter {
         name,
-        sprite: if pip { "textures/hearthvale/characters/pip_east.png" } else { "textures/player.png" },
+        sprite: if pip { "textures/hearthvale/characters/pip_east.png" } else { "textures/hearthvale/characters/hero_east.png" },
         hero: true,
         class: Some(class),
         hp: hp.clamp(1, max_hp),
