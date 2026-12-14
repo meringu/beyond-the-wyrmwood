@@ -85,6 +85,7 @@ macro_rules! maps {
 maps!(
     "hearthvale",
     "fields",
+    "woods",
     "home",
     "inn",
     "cellar",

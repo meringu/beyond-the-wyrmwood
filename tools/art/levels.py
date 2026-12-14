@@ -305,13 +305,60 @@ def fields():
               ("sage_3", "fields/sage.png", 856, 476)]
     things = [("signpost", 64, 272), ("barn", 264, 236), ("cow", 616, 428), ("vet_cottage", 704, 236),
               ("hay_bale", 376, 172)]
-    exits = [(4, r * CELL + 8, "hearthvale", "east_road"), (FIELDS_COLS * CELL - 4, r * CELL + 8, "", "woods")]
+    exits = [(4, r * CELL + 8, "hearthvale", "east_road"), (FIELDS_COLS * CELL - 4, r * CELL + 8, "woods", "woods")]
     crow, rat = "fields/crow.png", "fields/field_rat.png"
     foes = [("crows_road", crow, 480, 356), ("rats_meadow", rat, 488, 160), ("crows_crops", crow, 352, 432),
             ("pasture", rat, 880, 404), ("scarecrow", "fields/scarecrow.png", 192, 440)]
     keep = lambda x, y: crops_at(x, y) or pasture_at(x, y)
     _woods(s, people + foes, keep, clear=(3, 5, 57, 33), seed=11)
     return Level(s, people, spawn=(40, 300), exits=exits, things=things, foes=foes)
+
+
+# ---------------------------------------------------------------------------------------------- Boarback Woods
+
+WOODS_COLS, WOODS_ROWS = 60, 36
+# the clearings the boars root about in (tiles, inclusive): kept free of trees, each touching the path
+CLEARINGS = {"boars_west": (3, 21, 12, 28), "boars_camp": (27, 6, 33, 12), "boars_hollow": (37, 23, 47, 31),
+             "boars_ridge": (51, 11, 57, 18), "den": (42, 2, 53, 8)}
+CAMP = (17, 8, 25, 12)
+
+
+def in_clearing(x, y):
+    return any(a[0] <= x <= a[2] and a[1] <= y <= a[3] for a in list(CLEARINGS.values()) + [CAMP])
+
+
+def woods():
+    """Boarback Woods: a path from the Fields winding east to the Millrun; Rook's camp north of it; four clearings
+    with a herd of boars each; a branch north-east to the Boar Chief's den. Trees everywhere else."""
+    s = Scene("forest", cols=WOODS_COLS, rows=WOODS_ROWS, w=WOODS_COLS * CELL, h=WOODS_ROWS * CELL)
+    s.min_gap = 16
+    r = ROAD
+    s.routes = [([(0, r), (15, r), (15, 14), (35, 14), (35, 20), (WOODS_COLS, 20)], 2),  # the path, west to east
+                ([(21, 14), (21, 12)], 2),                                             # into the camp
+                ([(35, 14), (47, 14), (47, 8)], 2)]                                    # the branch to the den
+    s.plazas = [CAMP, CLEARINGS["den"]]
+    camp = lambda x, y: CAMP[0] <= x <= CAMP[2] and CAMP[1] <= y <= CAMP[3]
+    s.areas = [("dirt", camp)]
+    hv = lambda n: f"hearthvale/{n}.png"
+    s.put("teepee_red", hv("teepee_red"), 272, 172)
+    s.put("fire_pit", hv("fire_pit"), 352, 196)
+    s.put("drying_rack", hv("drying_rack"), 384, 164)
+    wd = lambda n: f"woods/{n}.png"
+    for n, x, b in [("log", 176, 440), ("mushrooms", 96, 456), ("stump", 200, 372), ("fern", 64, 380),
+                    ("stump", 520, 120), ("fern", 456, 196), ("log", 640, 470), ("mushrooms", 712, 500),
+                    ("fern", 600, 392), ("log", 700, 48), ("stump", 856, 96), ("log", 870, 140), ("fern", 664, 72),
+                    ("mushrooms", 900, 260), ("fern", 812, 176),
+                    ("log", 672, 132), ("log", 880, 40), ("stump", 900, 108)]:
+        s.put(n, wd(n), x, b)
+    people = [("rook", "woods/characters/rook_south.png", 336, 152)]
+    things = [("teepee", 292, 176), ("drying_rack", 396, 168), ("fire_pit", 360, 200), ("den", 712, 72),
+              ("log", 196, 444)]
+    exits = [(4, r * CELL + 8, "fields", "woods"), (WOODS_COLS * CELL - 4, 20 * CELL + 8, "", "river")]
+    boar = "woods/boar.png"
+    foes = [("boars_west", boar, 128, 392), ("boars_camp", boar, 480, 152), ("boars_hollow", boar, 672, 432),
+            ("boars_ridge", boar, 864, 240), ("boar_chief", "woods/boar_chief.png", 808, 72)]
+    _woods(s, people + foes, in_clearing, clear=(30, 18, 30, 18), seed=23)
+    return Level(s, people, spawn=(40, r * CELL + 8), exits=exits, things=things, foes=foes)
 
 
 # ---------------------------------------------------------------------------------------------- rooms
@@ -522,5 +569,5 @@ def lodge():
                  things=[("cauldron", 124, 92), ("herb_rack", 44, 68)])
 
 
-LEVELS = {"hearthvale": hearthvale, "fields": fields, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
+LEVELS = {"hearthvale": hearthvale, "fields": fields, "woods": woods, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
           "pips_house": pips_house, "smithy": smithy, "lodge": lodge}

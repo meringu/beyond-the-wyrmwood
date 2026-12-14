@@ -189,6 +189,17 @@ impl Story {
         self.pip_class().base_attack() + self.level() - 1
     }
 
+    /// Your skill upgrade, if you have chosen one.
+    pub fn upgrade(&self) -> Option<crate::battle::rules::Upgrade> {
+        let class = self.class?;
+        crate::battle::rules::Upgrade::of(class).into_iter().find(|u| self.has(u.flag()))
+    }
+
+    /// Pip's, from level 4: the second of Pip's class, good against herds.
+    pub fn pip_upgrade(&self) -> Option<crate::battle::rules::Upgrade> {
+        (self.level() >= 4).then(|| crate::battle::rules::Upgrade::of(self.pip_class())[1])
+    }
+
     /// Full health for everyone and three potions.
     pub fn rest(&mut self) {
         self.hp = self.max_hp();
@@ -222,8 +233,19 @@ impl Story {
         if !has("pip_joined") {
             return self.objective.clone();
         }
-        let line = if has("ch2_done") {
-            "Chapter 3, Boarback Woods, is on its way"
+        let line = if has("ch3_done") {
+            "Chapter 4, Millrun River, is on its way"
+        } else if has("ch2_done") {
+            let rumps = self.rumps();
+            return if !has("rook_met") {
+                "Find Rook's camp in Boarback Woods (east of the Fields)".into()
+            } else if rumps >= 10 {
+                "Take the rumps to Mum (the inn)".into()
+            } else if rumps >= 8 && !has("boar_chief") {
+                "Beat the Boar Chief in its den (north-east)".into()
+            } else {
+                format!("Hunt boars for rumps ({rumps} of 10)")
+            };
         } else if !has("bess_quest") {
             "Ask Farmer Dunn about Bess (by the paddock)"
         } else if !has("scarecrow") && !has("vet_met") {
@@ -244,6 +266,31 @@ impl Story {
         line.to_string()
     }
 
+    /// Boar rumps from the woods: one a boar, the Chief's counts as two.
+    pub fn rumps(&self) -> usize {
+        ["boars_west", "boars_camp", "boars_hollow", "boars_ridge", "boar_chief"].iter().filter(|f| self.has(f)).count() * 2
+    }
+
+    /// The first skill upgrade, once you reach level 4: you choose; Pip says which Pip took.
+    fn upgrade_choice(&self) -> Vec<Step> {
+        use crate::battle::rules::Upgrade;
+        let Some(class) = self.class else { return vec![] };
+        if self.level() < 4 || self.upgrade().is_some() {
+            return vec![];
+        }
+        let [a, b] = Upgrade::of(class);
+        let mut s = vec![
+            line("You can learn a skill upgrade. Choose one:"),
+            Step::Say("", format!("{}: {}", a.name(), a.text())),
+            Step::Say("", format!("{}: {}", b.name(), b.text())),
+            Step::Choose(vec![(a.name().to_string(), vec![Step::Set(a.flag())]), (b.name().to_string(), vec![Step::Set(b.flag())])]),
+        ];
+        if let Some(p) = self.pip_upgrade() {
+            s.push(Step::Say("Pip", format!("I'm learning {}. {} Obviously.", p.name(), p.text())));
+        }
+        s
+    }
+
     /// Chapter 2 ends with Bess cured and the sage delivered, whichever comes last.
     fn chapter_two_end(&self) -> Vec<Step> {
         if !(self.has("bess_cured") && self.has("herbs_done")) || self.has("ch2_done") {
@@ -252,8 +299,11 @@ impl Story {
         vec![
             Step::Set("ch2_done"),
             say("Pip", "Cat found, cow fixed, dinner sorted. We're basically heroes now."),
-            say("Pip", "Next: Ten Boar Rumps. The woods past the Fields. I've been practising my boar face."),
-            line("END OF CHAPTER 2. Boarback Woods opens in chapter 3."),
+            line("END OF CHAPTER 2."),
+            line("CHAPTER 3: BOARBACK WOODS"),
+            say("Hilde", "Oh, and the Harvest Feast! I need ten boar rumps. Ten. It's always ten."),
+            say("Hilde", "Rook, the hunter in Boarback Woods, owes me a favour. Past the Fields, east."),
+            say("Pip", "Ten Boar Rumps. I've been practising my boar face."),
             Step::Goal,
         ]
     }
@@ -294,7 +344,7 @@ impl Story {
                 id: f.name.as_str(),
                 sprite: f.sprite.as_str(),
                 feet: Vec2::new(f.x, f.y),
-                wanders: f.name != "scarecrow",
+                wanders: f.name != "scarecrow" && f.name != "boar_chief",
             })
             .collect();
         if map == "cellar" && self.has("rats_quest") {
@@ -330,6 +380,13 @@ impl Story {
                 line("Pip fights beside you now. Tap a foe to fight it, or walk round it."),
                 Step::Goal,
             ],
+            "woods" if !self.has("woods_seen") => vec![
+                Step::Set("woods_seen"),
+                line("Boarback Woods. Pine, moss and a smell like a farmyard that has given up on being a farmyard."),
+                say("Pip", "Rook's camp is along the path somewhere. First to five rumps wins."),
+                say("Pip", "There's no prize. The winning is the prize."),
+                Step::Goal,
+            ],
             "cellar" if self.has("rats_quest") && !self.has("cellar_seen") => vec![
                 Step::Set("cellar_seen"),
                 line("It smells of old cheese and ambition. Something squeaks in a very regal way."),
@@ -345,9 +402,14 @@ impl Story {
             "east_road" if self.has("pip_joined") => return None,
             "east_road" => vec![say("Guard", "Nobody goes to the Fields alone. Elder's orders.")],
             "north" => vec![say("Guard", "The Old Mine is closed. For your safety. Move along, small... villager.")],
+            "woods" if self.has("ch2_done") => return None,
             "woods" => vec![
                 line("The road runs on into Boarback Woods. Something grunts in there. Several somethings."),
-                say("Pip", "Ten Boar Rumps is a job for another day. (Chapter 3 is on its way.)"),
+                say("Pip", "Let's sort out Bess and Mum's sage first. The woods aren't going anywhere."),
+            ],
+            "river" => vec![
+                line("The path runs on east to the Millrun. You can hear the mill wheel, turning and grinding nothing."),
+                say("Pip", "Rumps first. (Chapter 4 is on its way.)"),
             ],
             "west" => vec![line("The road west leads to the Millrun. The bridge is out again. It's always out.")],
             _ => return None,
@@ -369,12 +431,31 @@ impl Story {
             "smith" => self.smith(),
             "farmer" => self.farmer(),
             "vet" => self.vet(),
+            "rook" => self.rook(),
             "whiskers" => vec![line("Whiskers purrs. All four ears turn towards you, one pair at a time.")],
             "sage_1" => self.sage_pick("sage_1"),
             "sage_2" => self.sage_pick("sage_2"),
             "sage_3" => self.sage_pick("sage_3"),
             "guard" => vec![say("Guard", "Move along. Nothing to see. Everything is normal.")],
             _ => vec![line("They nod politely.")],
+        }
+    }
+
+    fn rook(&self) -> Vec<Step> {
+        if !self.has("rook_met") {
+            return vec![
+                Step::Set("rook_met"),
+                say("Rook", "Hilde's kid. And Pip. Rumps for the feast? Course it is. Ten, is it?"),
+                say("Rook", "It's always ten. Ten boars a season come out of these woods. Every season."),
+                say("Rook", "Same ten, I'd swear. Same scar on the big one. Don't ask me how."),
+                say("Rook", "Boars are easy, if you guard when one paws the ground. Or knock it off its feet first."),
+                say("Rook", "Four herds of two in the clearings. Each one you beat, that's a rump. The Chief's in its den, north-east. Its rump counts double."),
+                Step::Goal,
+            ];
+        }
+        match self.rumps() {
+            10 => vec![say("Rook", "Ten. Right on time. Take them to Hilde before they start looking at you.")],
+            n => vec![Step::Say("Rook", format!("{n} of 10. Guard when they paw the ground. I keep telling everyone."))],
         }
     }
 
@@ -616,6 +697,24 @@ impl Story {
             ]);
             return s;
         }
+        if self.has("ch2_done") && !self.has("ch3_done") {
+            if self.rumps() < 10 {
+                s.push(Step::Say("Hilde", format!("Ten rumps, love. Rook's in Boarback Woods, past the Fields. You've got {}.", self.rumps())));
+                return s;
+            }
+            s.extend([
+                say("Hilde", "Ten rumps! Each one exactly the same size. Isn't that handy."),
+                say("Hilde", "That's the feast sorted. Here, for your trouble. And sit down, you're having dinner."),
+                Step::Gold(30),
+                Step::Rest,
+                line("You have dinner. Health and potions restored."),
+                say("Pip", "Five each. A draw. I demand a rematch."),
+                Step::Set("ch3_done"),
+                line("END OF CHAPTER 3. The Millrun opens in chapter 4."),
+                Step::Goal,
+            ]);
+            return s;
+        }
         if self.has("rat_king") && !self.has("rats_reported") {
             s.extend([
                 say("Hilde", "A crown? On a rat? ...And you've brought it to me. Thank you, love."),
@@ -683,6 +782,16 @@ impl Story {
                 s
             }
             (_, "well") => vec![line("You look down the well. The water looks back up. It's very normal water.")],
+            ("woods", "teepee") => vec![line("Rook's tent. A bow, a pot and a calendar with every season circled.")],
+            ("woods", "fire_pit") => vec![line("Rook's fire. Something is smoking over it. It smells like a rump.")],
+            ("woods", "drying_rack") => vec![
+                line("A notch-stick hangs on the rack: a row of ten notches for every year, as far back as the stick goes."),
+            ],
+            ("woods", "den") if self.has("boar_chief") => {
+                vec![line("The tag says B-07. RESTOCK: SEASONAL. The straw underneath is laid out in a perfect square.")]
+            }
+            ("woods", "den") => vec![line("The den. It smells of boar and, faintly, of hot metal.")],
+            ("woods", "log") => vec![line("A mossy log. The moss is very green. Suspiciously evenly green.")],
             ("fields", "signpost") => vec![line("WEST: Hearthvale. EAST: Boarback Woods. SOUTH: crops. NORTH: also crops, eventually.")],
             (_, "signpost") => vec![line("WEST: Millrun. EAST: the Fields. NORTH: Old Mine. SOUTH: the Wyrmwood (DON'T).")],
             ("fields", "barn") => vec![line("Farmer Dunn's barn. The doors are shut. Inside, something hums. Probably a cow.")],
@@ -738,7 +847,24 @@ impl Story {
 
     /// After a fight is won.
     pub fn won(&self, fight: &str) -> Vec<Step> {
+        let mut s = self.upgrade_choice();
+        s.extend(self.won_lines(fight));
+        s
+    }
+
+    fn won_lines(&self, fight: &str) -> Vec<Step> {
         match fight {
+            "boar_chief" => vec![
+                line("The Boar Chief lies down, slowly, like something switching off."),
+                line("In the straw of its den: a metal tag. \"B-07. RESTOCK: SEASONAL.\""),
+                say("Pip", "That's two rumps. Big ones. We'll call it one each."),
+                Step::Goal,
+            ],
+            id if id.starts_with("boars_") => vec![
+                line("The boars lie down side by side, in a neat row."),
+                Step::Say("Pip", format!("That's {} rumps. I'm counting half of them as mine.", self.rumps())),
+                Step::Goal,
+            ],
             "dummy" => vec![
                 say("Pip", "Not bad, {name}! It took me two turns. Not that it's a contest."),
                 say("Pip", "It's a bit of a contest."),
@@ -805,6 +931,10 @@ mod tests {
         &["whiskers_home", "tonic"],
         &["bess_cured", "sage_3"],
         &["herbs_done", "ch2_done"],
+        &["woods_seen", "rook_met", "boars_west"],
+        &["up_flood", "boars_camp", "boars_hollow", "boars_ridge"],
+        &["boar_chief"],
+        &["ch3_done"],
     ];
 
     fn walk(steps: &[Step], story: &Story) {
@@ -839,7 +969,7 @@ mod tests {
                 story.class = Some(Class::Mage);
             }
             story.flags.extend(flags.iter().map(|f| f.to_string()));
-            for who in ["bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "vet", "whiskers", "sage_1"] {
+            for who in ["bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "vet", "whiskers", "sage_1", "rook"] {
                 walk(&story.talk(who), &story);
             }
             for map in crate::map::MAP_NAMES {
@@ -848,7 +978,7 @@ mod tests {
                     walk(&story.look(&t.name, map), &story);
                 }
             }
-            for road in ["north", "east_road", "west", "woods"] {
+            for road in ["north", "east_road", "west", "woods", "river"] {
                 walk(&story.road_closed(road).unwrap_or_default(), &story);
             }
             for fight in crate::battle::rules::FIGHTS {
@@ -882,8 +1012,8 @@ mod tests {
         }
     }
 
-    /// At every point of chapter 2, the goal line names something that can be done now, and doing everything
-    /// it names in turn finishes the chapter.
+    /// At every point of chapters 2 and 3, the goal line names something that can be done now, and doing
+    /// everything it names in turn finishes the chapter.
     #[test]
     fn the_goal_line_never_strands_you() {
         let mut story = Story {
@@ -912,9 +1042,9 @@ mod tests {
         };
         let pip = story.pip_gate();
         apply(&mut story, pip);
-        for _ in 0..20 {
+        for _ in 0..40 {
             let goal = story.objective.clone();
-            if goal.starts_with("Chapter 3") {
+            if goal.starts_with("Chapter 4") {
                 return;
             }
             let steps = if goal.contains("Farmer Dunn") {
@@ -930,13 +1060,22 @@ mod tests {
                 story.talk(next)
             } else if goal.contains("to Mum") {
                 story.talk("hilde")
+            } else if goal.contains("Rook's camp") {
+                story.talk("rook")
+            } else if goal.contains("Hunt boars") {
+                let next = ["boars_west", "boars_camp", "boars_hollow", "boars_ridge"].into_iter().find(|f| !story.has(f)).unwrap();
+                story.flags.insert(next.into());
+                story.won(next)
+            } else if goal.contains("Boar Chief") {
+                story.flags.insert("boar_chief".into());
+                story.won("boar_chief")
             } else {
                 panic!("nothing to do for the goal {goal:?}");
             };
             apply(&mut story, steps);
-            assert!(story.objective != goal || story.has("ch2_done"), "stuck on {goal:?}");
+            assert!(story.objective != goal || goal.starts_with("Hunt boars"), "stuck on {goal:?}");
         }
-        panic!("chapter 2 never ended: {:?}", story.objective);
+        panic!("chapter 3 never ended: {:?}", story.objective);
     }
 
     #[test]

@@ -373,6 +373,8 @@ fn height(f: &rules::Fighter) -> f32 {
             rules::RAT_SPRITE => 18.0,
             rules::CROW_SPRITE => 21.0,
             rules::SCARECROW_SPRITE => 38.0, // Whiskers on the hat included
+            rules::BOAR_SPRITE => 24.0,
+            rules::CHIEF_SPRITE => 47.0,
             _ if f.hero => 26.0,
             _ => 30.0,
         }
@@ -420,6 +422,7 @@ fn draw(
     // the backdrop: the training yard, the inn's cellar or the Fields
     let backdrop = match b.area.as_str() {
         "fields" => "textures/ui/battle_fields.png",
+        "woods" => "textures/ui/battle_woods.png",
         "hearthvale" => "textures/ui/battle_yard.png",
         _ => "textures/ui/battle_cellar.png",
     };
@@ -572,7 +575,9 @@ fn draw(
     let mut actions = vec![(Action::Attack, "Attack".to_string())];
     let class = fight.actor().class.unwrap_or(crate::story::Class::Fighter);
     for s in Skill::of(class) {
-        actions.push((Action::Skill(s), format!("{} ({})", s.name(), s.cost())));
+        // an upgraded skill shows a plus
+        let plus = if fight.actor().up.is_some_and(|u| u.skill() == s) { "+" } else { "" };
+        actions.push((Action::Skill(s), format!("{}{plus} ({})", s.name(), s.cost())));
     }
     actions.push((Action::Guard, "Guard".to_string()));
     actions.push((Action::Potion, format!("Potion x{}", fight.potions)));
@@ -646,6 +651,9 @@ fn draw(
         }
         for (_, h) in fight.heroes() {
             lines.extend(h.class.map(Skill::of).unwrap_or([Skill::Bash; 2]).iter().map(|s| s.help().to_string()));
+            if let Some(u) = h.up {
+                lines.push(format!("{}: {}", u.name(), u.text()));
+            }
         }
         lines.dedup();
         let wrapped: Vec<String> = lines.iter().flat_map(|l| font::wrap(l, w - 12.0)).collect();

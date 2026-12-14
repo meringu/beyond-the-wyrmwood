@@ -1,6 +1,6 @@
 """Fight backdrops, drawn from the area's own tiles and sprites: the training yard, the inn's cellar and the Fields.
 
-python3 tools/art/backdrops.py   -> assets/textures/ui/battle_yard.png, battle_cellar.png, battle_fields.png
+python3 tools/art/backdrops.py   -> assets/textures/ui/battle_yard.png, battle_cellar.png, battle_fields.png, battle_woods.png
 (800 x 400, centred on screen)
 
 The fighters stand on the lower two thirds; the top third is scenery (a tree line, a cellar wall).
@@ -97,8 +97,31 @@ def fields():
     im.save(os.path.join(OUT, "battle_fields.png"))
 
 
+def woods():
+    # a clearing in Boarback Woods: a wall of trees across the top third, a few in front at the sides, logs,
+    # stumps, ferns and mushrooms; the fight happens on the forest floor
+    s = Scene("forest", cols=W // 16, rows=H // 16, w=W, h=H)
+    im, _ = s.ground()
+    rng = random.Random(9)
+    for row, base in enumerate([40, 62, 84, 106]):
+        x = -20 + row * 9
+        while x < W:  # rows of trees, the back ones first
+            spr = T(rng.choice(["woods/pine_tree.png", "oak_tree.png", "woods/pine_tree.png"]))
+            im.alpha_composite(spr, (x, base + rng.randrange(-5, 5) - spr.height))
+            x += spr.width - 8 + rng.randrange(0, 10) + row * 6
+    for x, b in [(-6, 150), (40, 176), (700, 160), (750, 186)]:  # a few closer, at the sides
+        spr = T("woods/pine_tree.png")
+        im.alpha_composite(spr, (x, b - spr.height))
+    for n, x, b in [("woods/log.png", 120, 176), ("woods/stump.png", 640, 168), ("woods/fern.png", 200, 150),
+                    ("woods/mushrooms.png", 560, 184), ("woods/fern.png", 700, 190), ("woods/mushrooms.png", 90, 200)]:
+        spr = T(n)
+        im.alpha_composite(spr, (x, b - spr.height))
+    im.save(os.path.join(OUT, "battle_woods.png"))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     yard()
     cellar()
     fields()
+    woods()

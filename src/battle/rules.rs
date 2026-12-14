@@ -58,6 +58,8 @@ pub struct Fighter {
     pub staggered: bool,
     /// The hero a foe's next move is aimed at.
     pub aim: usize,
+    /// A hero's skill upgrade.
+    pub up: Option<Upgrade>,
 }
 
 impl Fighter {
@@ -128,6 +130,77 @@ impl Skill {
             Skill::Expose => "Expose: finds a weak spot. The foe takes half again from every hit.",
             Skill::Twin => "Twin cut: two quick strikes.",
             Skill::Cleave => "Cleave: one wide swing that hits every foe.",
+        }
+    }
+}
+
+/// A skill upgrade, chosen from level 4 (chapter 3): one of two per class.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Upgrade {
+    HeavyBash,
+    WideCleave,
+    Flood,
+    ChainSpark,
+    DeepExpose,
+    KeenTwin,
+}
+
+impl Upgrade {
+    pub const ALL: [Upgrade; 6] =
+        [Upgrade::HeavyBash, Upgrade::WideCleave, Upgrade::Flood, Upgrade::ChainSpark, Upgrade::DeepExpose, Upgrade::KeenTwin];
+
+    pub fn of(class: Class) -> [Upgrade; 2] {
+        match class {
+            Class::Fighter => [Upgrade::HeavyBash, Upgrade::WideCleave],
+            Class::Mage => [Upgrade::Flood, Upgrade::ChainSpark],
+            Class::Rogue => [Upgrade::DeepExpose, Upgrade::KeenTwin],
+        }
+    }
+
+    /// The story flag that records the choice.
+    pub fn flag(self) -> &'static str {
+        match self {
+            Upgrade::HeavyBash => "up_heavy_bash",
+            Upgrade::WideCleave => "up_wide_cleave",
+            Upgrade::Flood => "up_flood",
+            Upgrade::ChainSpark => "up_chain_spark",
+            Upgrade::DeepExpose => "up_deep_expose",
+            Upgrade::KeenTwin => "up_keen_twin",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Upgrade::HeavyBash => "Heavy Bash",
+            Upgrade::WideCleave => "Wide Cleave",
+            Upgrade::Flood => "Flood",
+            Upgrade::ChainSpark => "Chain Spark",
+            Upgrade::DeepExpose => "Deep Expose",
+            Upgrade::KeenTwin => "Keen Twin",
+        }
+    }
+
+    /// What it does, in a line.
+    pub fn text(self) -> &'static str {
+        match self {
+            Upgrade::HeavyBash => "Bash hits 3 harder and staggers almost twice as much.",
+            Upgrade::WideCleave => "Cleave hits every foe at full strength.",
+            Upgrade::Flood => "Splash hits for 4 and soaks for longer.",
+            Upgrade::ChainSpark => "Spark also jumps to every other wet foe, for half.",
+            Upgrade::DeepExpose => "Expose hits for 4 and lasts longer.",
+            Upgrade::KeenTwin => "Twin cut's two strikes each hit 2 harder.",
+        }
+    }
+
+    /// The skill it improves.
+    pub fn skill(self) -> Skill {
+        match self {
+            Upgrade::HeavyBash => Skill::Bash,
+            Upgrade::WideCleave => Skill::Cleave,
+            Upgrade::Flood => Skill::Splash,
+            Upgrade::ChainSpark => Skill::Spark,
+            Upgrade::DeepExpose => Skill::Expose,
+            Upgrade::KeenTwin => Skill::Twin,
         }
     }
 }
@@ -216,6 +289,7 @@ fn foe(name: &str, sprite: &'static str, hp: i32, stagger: i32, weak: Option<Kin
         step: 0,
         staggered: false,
         aim: 0,
+        up: None,
     }
 }
 
@@ -241,6 +315,17 @@ const SCARECROW: &[Move] = &[
     Move::Charge("Spins up"),
     Move::All("STRAW STORM", 11),
 ];
+const BOAR: &[Move] = &[Move::Hit("Gores", 7), Move::Charge("Paws the ground"), Move::Big("CHARGE", 12)];
+const YOUNG_BOAR: &[Move] = &[Move::Hit("Nips", 4), Move::Guard("Squeals"), Move::Hit("Nips", 4)];
+const CHIEF: &[Move] = &[
+    Move::Hit("Gores", 9),
+    Move::Summon("Snorts for the herd"),
+    Move::Hit("Gores", 9),
+    Move::Charge("Lowers its tusks"),
+    Move::All("STAMPEDE", 12),
+];
+pub const BOAR_SPRITE: &str = "textures/woods/boar.png";
+pub const CHIEF_SPRITE: &str = "textures/woods/boar_chief.png";
 pub const RAT_SPRITE: &str = "textures/fields/field_rat.png";
 pub const CROW_SPRITE: &str = "textures/fields/crow.png";
 pub const SCARECROW_SPRITE: &str = "textures/fields/scarecrow.png";
@@ -259,6 +344,20 @@ fn field_rat(n: usize) -> Fighter {
     r
 }
 
+fn boar(n: usize) -> Fighter {
+    let mut b = foe("Boar", BOAR_SPRITE, 22, 8, None, BOAR);
+    b.def = 1;
+    b.step = n;
+    b
+}
+
+/// What the Boar Chief calls: smaller than a herd boar, and it doesn't charge.
+fn young_boar(n: usize) -> Fighter {
+    let mut b = foe("Young boar", BOAR_SPRITE, 14, 6, None, YOUNG_BOAR);
+    b.step = n;
+    b
+}
+
 fn crow(n: usize) -> Fighter {
     let mut c = foe("Crow", CROW_SPRITE, 15, 5, Some(Kind::Shock), CROW);
     c.step = n;
@@ -267,6 +366,7 @@ fn crow(n: usize) -> Fighter {
 
 /// A hero's fighter: you, or Pip.
 pub fn hero(story: &Story, pip: bool) -> Fighter {
+    let up = if pip { story.pip_upgrade() } else { story.upgrade() };
     let (name, class, hp, max_hp, atk) = if pip {
         ("Pip".to_string(), story.pip_class(), story.pip_hp, story.pip_max_hp(), story.pip_attack())
     } else {
@@ -293,6 +393,7 @@ pub fn hero(story: &Story, pip: bool) -> Fighter {
         step: 0,
         staggered: false,
         aim: 0,
+        up,
     }
 }
 
@@ -307,12 +408,15 @@ pub fn reward(id: &str) -> (i32, i32) {
         "crows_crops" => (8, 20),
         "pasture" => (8, 18),
         "scarecrow" => (20, 40),
+        "boars_west" | "boars_camp" => (8, 25),
+        "boars_hollow" | "boars_ridge" => (10, 28),
+        "boar_chief" => (30, 60),
         _ => (3, 3),
     }
 }
 
 /// Every fight there is, in the order a player meets them.
-pub const FIGHTS: [&str; 9] = [
+pub const FIGHTS: [&str; 14] = [
     "dummy",
     "rats_1",
     "rats_2",
@@ -322,6 +426,11 @@ pub const FIGHTS: [&str; 9] = [
     "crows_crops",
     "pasture",
     "scarecrow",
+    "boars_west",
+    "boars_camp",
+    "boars_hollow",
+    "boars_ridge",
+    "boar_chief",
 ];
 
 impl Fight {
@@ -346,6 +455,13 @@ impl Fight {
             "pasture" => fighters.extend([field_rat(0), crow(1)]),
             "scarecrow" => {
                 let mut boss = foe("Scarecrow", SCARECROW_SPRITE, 70, 12, None, SCARECROW);
+                boss.def = 2;
+                fighters.push(boss);
+            }
+            "boars_west" | "boars_camp" => fighters.extend([boar(0), boar(1)]),
+            "boars_hollow" | "boars_ridge" => fighters.extend([boar(0), boar(2)]),
+            "boar_chief" => {
+                let mut boss = foe("Boar Chief", CHIEF_SPRITE, 120, 14, None, CHIEF);
                 boss.def = 2;
                 fighters.push(boss);
             }
@@ -375,6 +491,8 @@ impl Fight {
             "crows_road" | "crows_crops" => "Crows! They want your lunch, and possibly your eyes.".into(),
             "rats_meadow" => "Field rats, fat on Farmer Dunn's grain. They don't want to share.".into(),
             "pasture" => "A rat and a crow. They seem to be working together.".into(),
+            "boar_chief" => "The Boar Chief rises. Its tusks are capped in steel. Bolted on.".into(),
+            id if id.starts_with("boars") => "Boars! Two of them, and both look like rumps on legs.".into(),
             _ => "Rats! They look hungry, and slightly offended.".into(),
         }
     }
@@ -500,7 +618,11 @@ impl Fight {
             text.push_str(&format!(" {name} is beaten!"));
             // a boss that calls helpers takes them with it: they scatter rather than fight on
             if f.pattern.iter().any(|m| matches!(m, Move::Summon(_))) {
-                let kind = if name == "Scarecrow" { "crows" } else { "rats" };
+                let kind = match name.as_str() {
+                    "Scarecrow" => "crows",
+                    "Boar Chief" => "boars",
+                    _ => "rats",
+                };
                 let mut fled = false;
                 for (i, other) in self.fighters.iter_mut().enumerate() {
                     if i != target && !other.hero && other.alive() {
@@ -556,19 +678,24 @@ impl Fight {
             }
             Action::Skill(s) => {
                 self.fighters[me_i].focus -= s.cost();
+                let up = self.fighters[me_i].up.filter(|u| u.skill() == s);
                 match s {
+                    Skill::Bash if up.is_some() => {
+                        self.strike(me_i, target, atk + 5, Kind::Strike, 5);
+                    }
                     Skill::Bash => {
                         self.strike(me_i, target, atk + 2, Kind::Strike, 3);
                     }
                     Skill::Splash => {
                         // a wave over every foe: the mage's answer to a crowd
                         let all: Vec<usize> = self.foes().map(|(i, _)| i).collect();
+                        let (hit, soak) = if up.is_some() { (4, 5) } else { (2, 3) };
                         for &i in &all {
-                            self.strike(me_i, i, 2, Kind::Water, 1);
+                            self.strike(me_i, i, hit, Kind::Water, 1);
                         }
                         let wet: Vec<usize> = all.into_iter().filter(|&i| self.fighters[i].alive()).collect();
                         for &i in &wet {
-                            self.fighters[i].wet = 3;
+                            self.fighters[i].wet = soak;
                         }
                         if !wet.is_empty() {
                             let who = if wet.len() == 1 { "It's" } else { "They're" };
@@ -576,26 +703,37 @@ impl Fight {
                         }
                     }
                     Skill::Spark => {
+                        // the others wet before the bolt lands jump with it
+                        let others: Vec<usize> =
+                            self.foes().filter(|&(i, f)| i != target && f.wet > 0).map(|(i, _)| i).collect();
                         self.strike(me_i, target, atk + 4, Kind::Shock, 1);
+                        if up.is_some() {
+                            for i in others {
+                                self.strike(me_i, i, (atk + 4) / 2, Kind::Shock, 1);
+                            }
+                        }
                     }
                     Skill::Expose => {
-                        self.strike(me_i, target, 2, Kind::Strike, 1);
+                        let (hit, turns) = if up.is_some() { (4, 5) } else { (2, 3) };
+                        self.strike(me_i, target, hit, Kind::Strike, 1);
                         if self.fighters[target].alive() {
-                            self.fighters[target].exposed = 3;
+                            self.fighters[target].exposed = turns;
                             let n = self.fighters[target].name.clone();
                             self.say(Some(me_i), Some(target), None, format!("{n} is exposed: it takes half again from hits."));
                         }
                     }
                     Skill::Cleave => {
                         let all: Vec<usize> = self.foes().map(|(i, _)| i).collect();
+                        let hit = if up.is_some() { atk } else { atk - 2 };
                         for i in all {
-                            self.strike(me_i, i, atk - 2, Kind::Strike, 1);
+                            self.strike(me_i, i, hit, Kind::Strike, 1);
                         }
                     }
                     Skill::Twin => {
-                        self.strike(me_i, target, atk, Kind::Strike, 1);
+                        let hit = if up.is_some() { atk + 2 } else { atk };
+                        self.strike(me_i, target, hit, Kind::Strike, 1);
                         if self.fighters[target].alive() {
-                            self.strike(me_i, target, atk, Kind::Strike, 1);
+                            self.strike(me_i, target, hit, Kind::Strike, 1);
                         }
                     }
                 }
@@ -709,10 +847,14 @@ impl Fight {
                     self.fx(Fx::Guard);
                 }
                 Move::Summon(what) => {
-                    let crows = self.fighters[i].name == "Scarecrow";
-                    // a boss calls one helper at a time, two at most standing with it
-                    if self.foes().count() < 3 {
-                        let (kind, helper) = if crows { ("crow", crow(self.turn as usize)) } else { ("rat", rat(1)) };
+                    // a boss calls one helper at a time, two at most standing with it (a boar is a lot of helper: one)
+                    let most = if self.fighters[i].name == "Boar Chief" { 1 } else { 2 };
+                    if self.foes().count() <= most {
+                        let (kind, helper) = match self.fighters[i].name.as_str() {
+                            "Scarecrow" => ("crow", crow(self.turn as usize)),
+                            "Boar Chief" => ("young boar", young_boar(self.turn as usize)),
+                            _ => ("rat", rat(1)),
+                        };
                         // the newcomer takes a beaten foe's place, so nobody stands where someone else does
                         let n = match self.fighters.iter().position(|f| !f.hero && !f.alive()) {
                             Some(slot) => {
@@ -1018,6 +1160,58 @@ mod tests {
         }
     }
 
+    /// The Boar Chief is winnable at level 4 coming in hurt, with either upgrade, playing sensibly or the way the
+    /// playtest plays; and every woods fight with either upgrade.
+    #[test]
+    fn the_woods_are_winnable_with_either_upgrade() {
+        for class in Class::ALL {
+            for up in Upgrade::of(class) {
+                for id in ["boars_west", "boars_hollow", "boar_chief"] {
+                    let mut s = story_for(class, id);
+                    s.flags.insert(up.flag().into());
+                    if id == "boar_chief" {
+                        s.hp = s.max_hp() * 2 / 3;
+                        s.pip_hp = s.pip_max_hp() * 2 / 3;
+                        s.potions = 2;
+                    }
+                    for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+                        let (out, turns, hp, _) = play(&s, id);
+                        assert_eq!(out, Outcome::Won, "{class:?} L{} with {} lost {id} playing {how}", s.level(), up.name());
+                        if id == "boar_chief" {
+                            println!("{class:?} {} {how}: {turns} turns, {hp} hp left", up.name());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Every upgrade changes what its skill does, and Pip has one from level 4.
+    #[test]
+    fn every_upgrade_does_something() {
+        for up in Upgrade::ALL {
+            let class = Class::ALL.into_iter().find(|c| Upgrade::of(*c).contains(&up)).unwrap();
+            let play = |with: bool| {
+                let mut s = story_for(class, "boars_hollow");
+                if with {
+                    s.flags.insert(up.flag().into());
+                }
+                let mut f = Fight::new("boars_hollow", &s);
+                f.fighters[0].focus = 5;
+                // a soaked herd, so Chain Spark has somewhere to jump
+                for i in 2..f.fighters.len() {
+                    f.fighters[i].wet = 2;
+                }
+                f.play(Action::Skill(up.skill()), 2);
+                let foes: Vec<(i32, i32, i32)> = f.fighters[2..].iter().map(|x| (x.hp, x.wet, x.exposed * 10 + x.stagger)).collect();
+                foes
+            };
+            assert_ne!(play(false), play(true), "{} changes nothing", up.name());
+        }
+        let s = story_for(Class::Mage, "boar_chief");
+        assert!(s.level() >= 4 && s.pip_upgrade().is_some(), "Pip has no upgrade at level {}", s.level());
+    }
+
     /// Beating a boss that calls helpers ends the fight: its helpers scatter.
     #[test]
     fn helpers_scatter_when_their_boss_falls() {
@@ -1087,6 +1281,12 @@ mod tests {
     #[test]
     #[ignore]
     fn balance_report() {
+        if let Ok(only) = std::env::var("ONLY") {
+            let (class, id) = only.split_once(':').unwrap();
+            let class = Class::ALL.into_iter().find(|c| c.name() == class).unwrap();
+            println!("{:?}", sensible(&story_for(class, id), id));
+            return;
+        }
         for class in Class::ALL {
             for id in FIGHTS {
                 let s = story_for(class, id);
@@ -1116,7 +1316,7 @@ mod tests {
     #[test]
     fn bosses_punish_button_mashing() {
         for class in Class::ALL {
-            for id in ["rat_king", "scarecrow"] {
+            for id in ["rat_king", "scarecrow", "boar_chief"] {
                 let mut f = Fight::new(id, &story_for(class, id));
                 while f.outcome() == Outcome::Going {
                     let t = f.foes().next().unwrap().0;
