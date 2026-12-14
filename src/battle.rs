@@ -370,7 +370,12 @@ const SCALE: f32 = 2.0;
 
 /// How much bigger than the rest a fighter is drawn: the boss stands out.
 fn scale(f: &rules::Fighter) -> f32 {
-    if f.name == "Rat King" { SCALE * 1.5 } else { SCALE }
+    match f.sprite {
+        _ if f.name == "Rat King" => SCALE * 1.5,
+        // a crow is a bird, not a man in a hat: smaller than the scarecrow
+        rules::CROW_SPRITE => SCALE * 0.75,
+        _ => SCALE,
+    }
 }
 
 /// How tall a fighter stands on screen, once scaled (the crown included).
@@ -380,7 +385,7 @@ fn height(f: &rules::Fighter) -> f32 {
             rules::RAT_SPRITE if f.name == "Rat King" => 22.0,
             rules::RAT_SPRITE => 18.0,
             rules::CROW_SPRITE => 21.0,
-            rules::SCARECROW_SPRITE => 28.0,
+            rules::SCARECROW_SPRITE => 38.0, // Whiskers on the hat included
             _ if f.hero && f.name == "Pip" => 26.0,
             _ => 30.0,
         }
@@ -481,6 +486,15 @@ fn draw(
             }
         }
         commands.entity(body).insert(Stand { slot: i, home: feet });
+        if f.sprite == rules::SCARECROW_SPRITE {
+            // Whiskers, stuck on its hat, as on the map
+            commands.spawn((
+                Sprite::from_image(asset_server.load("textures/fields/whiskers.png")),
+                Anchor::BOTTOM_CENTER,
+                Transform::from_xyz(0.0, 25.0, 0.1),
+                ChildOf(body),
+            ));
+        }
         if f.name == "Rat King" {
             // a crown: well, a thimble
             for (dx, dy, w, h) in [(-10.0, 16.0, 9.0, 2.0), (-10.0, 18.0, 1.0, 2.0), (-6.0, 18.0, 1.0, 3.0), (-2.0, 18.0, 1.0, 2.0)] {
