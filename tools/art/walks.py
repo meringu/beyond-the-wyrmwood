@@ -26,6 +26,25 @@ def fetch(cid, folder):
             for i, url in enumerate(d["frames"]):
                 download(url, os.path.join(folder, f"{d['direction']}_{i}.png"))
 
+# whose walk gets steady_heads: the elf's walk is fine as drawn (its scarf moves in the top rows)
+STEADY = {"pip"}
+# rows from the top that hold the head (hair and face); the shoulders start below
+HEAD_ROWS = 14
+
+def steady_heads(sheet):
+    """Every frame of a row gets the row's first frame's head, so the head holds still while the legs walk (Henry
+    2026-12-15: Pip's head wobbled; PixelLab redrew it a pixel to the side, a different shape, every frame of the
+    west walk). Returns how many frames changed."""
+    changed = 0
+    for r in range(sheet.height // SIZE):
+        head = sheet.crop((0, r * SIZE, SIZE, r * SIZE + HEAD_ROWS))
+        for i in range(1, sheet.width // SIZE):
+            box = (i * SIZE, r * SIZE, (i + 1) * SIZE, r * SIZE + HEAD_ROWS)
+            if sheet.crop(box).tobytes() != head.tobytes():
+                sheet.paste(head, box[:2])
+                changed += 1
+    return changed
+
 def pack(name, folder, standing):
     frames = {d: sorted((f for f in os.listdir(folder) if f.startswith(d + "_") and f[len(d) + 1:-4].isdigit()),
                         key=lambda f: int(f[len(d) + 1:-4])) for d in DIRS}
@@ -41,8 +60,10 @@ def pack(name, folder, standing):
         for i, f in enumerate(frames[d][:n]):
             im = Image.open(os.path.join(folder, f)).convert("RGBA").crop((dx, dy, dx + SIZE, dy + SIZE))
             sheet.alpha_composite(im, (SIZE * i, SIZE * r))
+    steady = steady_heads(sheet) if name in STEADY else 0
     out = os.path.join(standing, f"{name}_walk.png")
     sheet.save(out)
+    print(f"{steady} frames got their row's head")
     print(out, sheet.size, n, "frames")
 
 if __name__ == "__main__":

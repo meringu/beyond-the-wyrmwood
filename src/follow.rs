@@ -4,7 +4,6 @@
 use crate::map::CurrentMap;
 use crate::player::{FEET, Player};
 use crate::story::Story;
-use crate::z::ZSync;
 use bevy::{prelude::*, sprite::Anchor};
 use std::collections::VecDeque;
 
@@ -116,8 +115,7 @@ fn follow(
                 Follower { trail: VecDeque::from([feet, me]), feet, dir: "east", shown: "east", map: current.name.clone(), walked: 0.0, still: 0.0, paused: 0.0, heading: Vec2::ZERO, last_me: me },
                 Sprite::from_image(asset_server.load(format!("{SPRITES}_east.png"))),
                 Anchor::BOTTOM_CENTER,
-                Transform::from_translation(feet.extend(0.0)),
-                ZSync::default(),
+                Transform::from_translation(feet.extend(crate::z::depth(feet.y))),
             ));
         }
         return;
@@ -182,6 +180,8 @@ fn follow(
     // not rounded to whole pixels: the camera keeps the screen crisp, and a rounded Pip shuddered beside you
     tf.translation.x = f.feet.x;
     tf.translation.y = f.feet.y;
+    // no parent to give it depth (ZSync needs one): straight from the feet, like a tree's base
+    tf.translation.z = crate::z::depth(f.feet.y);
     let (dir, walked) = (f.dir, f.walked);
     show(SPRITES, dir, walked, &mut f.shown, &mut sprite, &asset_server, &mut layouts, &mut walk_layout);
 }
