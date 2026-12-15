@@ -146,7 +146,12 @@ Everything chapters 1 to 4 check still runs over every map and fight. New this c
   worker now asks the server for every file ("no-cache"), a save naming a map the game doesn't know is never written
   over (`Save::keep`), loading steps you off any door you were saved on, and checks cover every map.
 - **West road.** The town's west road opens once you have seen the Millrun (the bridge isn't out: Snapper sits on it,
-  which you see from the east bank the first time); every road goes both ways.
+  which you see from the east bank the first time); every road goes both ways. Henry's case was a reload after the
+  loop: the old rule opened the road only once Snapper was beaten, so a game reloaded before that sent him round
+  again (or the cached older copy above did). The whole story is one saved record (`Story`: map, place, flags,
+  gear, XP), and the world is worked out from it on load; `a_saved_world_loads_back_the_same` saves and loads at
+  every stage of the story and checks every road, person, foe, animation, river, Pip and door line comes back the
+  same, and the playtest reloads after Snapper and walks the west road to the Millrun and back.
 - **The feast** is staged (above). **The golem** reads as rust before and as a machine after, the "wall" is drawn
   and called a door, and every beaten boss stays as a set piece or leaves in words.
 - **The wheel** turns, the millstones turn and the Millrun ripples after Snapper; before, all still.
