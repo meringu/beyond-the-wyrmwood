@@ -78,8 +78,8 @@ fight, beaten foes stay beaten. Old Snapper doesn't wander: it sits on the bridg
   of you. Guard it, or stagger it while it coils.
 - **Old Snapper**: 150 health, defence 3. Pinches for 11, clacks for its brood (a young crab: 14 health, defence 2,
   nips for 5; one at a time), shuts its shell (halves hits: don't waste a big skill on it), raises its great claw,
-  then CRUSH: 20 on one of you. Guard the one it aims at, or stagger it while the claw is up. When it falls the young
-  crabs scatter.
+  then CRUSH: 20 on one of you. Guard the one it aims at, or stagger it while the claw is up. Its young crabs fight on
+  when it falls.
 
 XP: chapter 3 ends at 317 (level 5). The three bank fights take you to 415, level 6, before the bridge; Snapper takes
 you to about 490, the eels by the pond past 520. Old Snapper must be winnable at level 6 from two thirds health
@@ -113,7 +113,7 @@ Everything chapters 1 to 3 check still runs over every map and fight. New this c
 | Check | Where | Catches |
 |---|---|---|
 | Lily pads and boats sit on the water all round, not half on the bank | `tools/art/scenes.py` (every map and mock) | floating things on grass |
-| Every class wins every river fight at the level it will have, playing sensibly and like the playtest; Snapper also at level 6 hurt, and at level 5 with one upgrade straight from chapter 3; mashing Attack on Snapper loses or costs real health; its young crabs scatter when it falls | `cargo test` (`the_river_is_winnable`, `bosses_punish_button_mashing`, `helpers_scatter_when_their_boss_falls`) | balance |
+| Every class wins every river fight at the level it will have, playing sensibly and like the playtest; Snapper also at level 6 hurt, and at level 5 with one upgrade straight from chapter 3; mashing Attack on Snapper loses or costs real health; its young crabs fight on when it falls | `cargo test` (`the_river_is_winnable`, `bosses_punish_button_mashing`, `helpers_fight_on_when_their_boss_falls`) | balance |
 | Pip has both upgrades by level 6, and every upgrade still changes its skill | `cargo test` (`every_upgrade_does_something`) | a level with nothing in it |
 | The goal line never strands you, through chapter 4, and every line of it fits the box | `cargo test` | soft locks, clipped text |
 | Every road between maps leads back, landing off the exit, now with the ring of roads | `cargo test` | door loops |

@@ -321,10 +321,9 @@ const SCARECROW: &[Move] = &[
     Move::All("STRAW STORM", 11),
 ];
 const BOAR: &[Move] = &[Move::Hit("Gores", 7), Move::Charge("Paws the ground"), Move::Big("CHARGE", 12)];
-const YOUNG_BOAR: &[Move] = &[Move::Hit("Nips", 4), Move::Guard("Squeals"), Move::Hit("Nips", 4)];
 const CHIEF: &[Move] = &[
     Move::Hit("Gores", 9),
-    Move::Summon("Snorts for the herd"),
+    Move::Guard("Digs in its hooves"),
     Move::Hit("Gores", 9),
     Move::Charge("Lowers its tusks"),
     Move::All("STAMPEDE", 12),
@@ -365,13 +364,6 @@ fn field_rat(n: usize) -> Fighter {
 fn boar(n: usize) -> Fighter {
     let mut b = foe("Boar", BOAR_SPRITE, 22, 8, None, BOAR);
     b.def = 1;
-    b.step = n;
-    b
-}
-
-/// What the Boar Chief calls: smaller than a herd boar, and it doesn't charge.
-fn young_boar(n: usize) -> Fighter {
-    let mut b = foe("Young boar", BOAR_SPRITE, 14, 6, None, YOUNG_BOAR);
     b.step = n;
     b
 }
@@ -679,25 +671,6 @@ impl Fight {
         }
         if !f.alive() {
             text.push_str(&format!(" {name} is beaten!"));
-            // a boss that calls helpers takes them with it: they scatter rather than fight on
-            if f.pattern.iter().any(|m| matches!(m, Move::Summon(_))) {
-                let kind = match name.as_str() {
-                    "Scarecrow" => "crows",
-                    "Boar Chief" => "boars",
-                    "Old Snapper" => "crabs",
-                    _ => "rats",
-                };
-                let mut fled = false;
-                for (i, other) in self.fighters.iter_mut().enumerate() {
-                    if i != target && !other.hero && other.alive() {
-                        other.hp = 0;
-                        fled = true;
-                    }
-                }
-                if fled {
-                    text.push_str(&format!(" The {kind} scatter!"));
-                }
-            }
         }
         self.say(Some(me), Some(target), Some((d, false)), text);
         self.fx(Fx::Hit(kind));
@@ -912,16 +885,20 @@ impl Fight {
                 }
                 Move::Summon(what) => {
                     // a boss calls one helper at a time, two at most standing with it (a boar is a lot of helper: one)
-                    let most = if matches!(self.fighters[i].name.as_str(), "Boar Chief" | "Scarecrow" | "Old Snapper") { 1 } else { 2 };
+                    let most = if matches!(self.fighters[i].name.as_str(), "Scarecrow" | "Old Snapper") { 1 } else { 2 };
                     if self.foes().count() <= most {
                         let (kind, helper) = match self.fighters[i].name.as_str() {
                             "Scarecrow" => ("crow", crow(self.turn as usize)),
-                            "Boar Chief" => ("young boar", young_boar(self.turn as usize)),
                             "Old Snapper" => ("young crab", young_crab(self.turn as usize)),
                             _ => ("rat", rat(1)),
                         };
                         // the newcomer takes a beaten foe's place, so nobody stands where someone else does
-                        let n = match self.fighters.iter().position(|f| !f.hero && !f.alive()) {
+                        // (one beaten earlier this round still blinks out in its place, so not that one)
+                        let beats = &self.beats;
+                        let free = |(k, f): &(usize, &Fighter)| {
+                            !f.hero && !f.alive() && beats.iter().all(|bt| bt.hp.get(*k).is_none_or(|&hp| hp <= 0))
+                        };
+                        let n = match self.fighters.iter().enumerate().find(free).map(|(k, _)| k) {
                             Some(slot) => {
                                 self.fighters[slot] = helper;
                                 slot
@@ -1335,10 +1312,11 @@ mod tests {
         assert!(s.level() >= 6 && s.pip_upgrades().len() == 2, "Pip has one upgrade at level {}", s.level());
     }
 
-    /// Beating a boss that calls helpers ends the fight: its helpers scatter.
+    /// Henry 2026-12-15: beating the boss made the others vanish. What a boss called fights on once it falls, so
+    /// the fight ends when every foe is down.
     #[test]
-    fn helpers_scatter_when_their_boss_falls() {
-        for id in ["rat_king", "scarecrow", "boar_chief", "snapper"] {
+    fn helpers_fight_on_when_their_boss_falls() {
+        for id in ["rat_king", "scarecrow", "snapper"] {
             let mut f = Fight::new(id, &story_for(Class::Fighter, id));
             let boss = f.foes().max_by_key(|(_, x)| x.max_hp).unwrap().0;
             while f.foes().count() < 2 {
@@ -1348,7 +1326,43 @@ mod tests {
             while f.fighters[boss].alive() {
                 f.play(Action::Attack, boss);
             }
-            assert_eq!(f.outcome(), Outcome::Won, "{id}: helpers fought on");
+            assert_eq!(f.outcome(), Outcome::Going, "{id}: the helpers vanished with the boss");
+        }
+    }
+
+    /// Ten boars a season come out of the woods, and ten rumps go home: the Boar Chief calls no boars of its own.
+    #[test]
+    fn the_boar_chief_calls_no_herd() {
+        assert!(!CHIEF.iter().any(|m| matches!(m, Move::Summon(_))));
+    }
+
+    /// A newcomer never takes the place of a foe beaten earlier in the same round, which still blinks out there.
+    #[test]
+    fn a_newcomer_waits_for_a_beaten_foes_place() {
+        for id in ["rat_king", "scarecrow", "snapper"] {
+            let mut f = Fight::new(id, &story_for(Class::Fighter, id));
+            for _ in 0..40 {
+                if f.outcome() != Outcome::Going {
+                    break;
+                }
+                let target = f.foes().min_by_key(|(_, x)| x.hp).unwrap().0;
+                f.play(Action::Attack, target);
+                for (k, bt) in f.beats.iter().enumerate() {
+                    for (slot, &hp) in bt.hp.iter().enumerate() {
+                        let earlier = f.beats[..k].iter().filter_map(|b| b.hp.get(slot)).copied();
+                        let mut seen_dead_then_alive = false;
+                        let mut dead = false;
+                        for h in earlier.chain(std::iter::once(hp)) {
+                            if h <= 0 { dead = true } else if dead { seen_dead_then_alive = true }
+                        }
+                        let was_alive = f.beats[..k].iter().filter_map(|b| b.hp.get(slot)).any(|&h| h > 0);
+                        assert!(!(seen_dead_then_alive && was_alive), "{id}: slot {slot} reused in the round it was beaten");
+                    }
+                }
+                for h in 0..f.party {
+                    f.fighters[h].hp = f.fighters[h].max_hp;
+                }
+            }
         }
     }
 

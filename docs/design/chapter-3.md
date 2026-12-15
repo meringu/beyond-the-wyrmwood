@@ -73,9 +73,9 @@ beaten foes stay beaten.
 
 - **Boar**: 22 health, defence 1, no weakness. Gores for 7, paws the ground (its tell), then CHARGES one of you for
   12. Guard the charge, or stagger it (Bash, Spark on a wet boar) while it paws.
-- **Boar Chief**: 120 health, defence 2. Gores for 9, snorts for its herd (a young boar: 14 health, nips for 4,
-  never charges; one at a time), lowers its tusks, then STAMPEDE: 12 to each of you. When it falls, the young
-  boars scatter. (Full boars as helpers made the fight a coin toss for a Mage: each one charged for 12.)
+- **Boar Chief**: 120 health, defence 2. Gores for 9, digs in its hooves (hits halved), lowers its tusks, then
+  STAMPEDE: 12 to each of you. It calls no herd: ten boars a season, ten rumps (Henry 2026-12-15; until then it
+  called young boars, who scattered when it fell).
 
 XP: chapter 2 ends at about 151 XP (level 3). The first two herds take you to level 4 (190) and the upgrade; the
 Chief takes you towards level 5 (290). Playing sensibly from full health a herd takes 3 to 5 turns and costs a

@@ -73,8 +73,8 @@ tapping it, starts its fight. Beaten foes stay beaten.
 - **Field rat**: 20 health, defence 1, weak to water, bites for 6 and scurries (guards).
 - **Scarecrow**: 64 health, defence 2, weak to lightning (the copper wire inside). Swipes for 8, caws for a crow
   (one at a time), spins up, then STRAW STORM: 11 to each of you. Stagger it while it spins and the storm never
-  comes. When it falls its crows scatter (so do the Rat King's rats), so a won fight never turns into a slog
-  against leftovers. (The playtest lost to it twice on 1 hp; two crows at once made it a coin toss.)
+  comes. Its crows fight on when it falls (so do the Rat King's rats): you finish the fight (Henry 2026-12-15:
+  the helpers vanishing with the boss was odd). (The playtest lost to it twice on 1 hp; two crows at once made it a coin toss.)
 
 With two heroes doing twice the damage, chapter 2's foes are tougher than the cellar's. Playing sensibly from full
 health (`cargo test balance_report -- --ignored`), a Fields fight takes 3 to 5 turns and costs a fifth to a third of

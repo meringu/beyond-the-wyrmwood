@@ -462,6 +462,11 @@ fn draw(
         if !f.hero && hp(i) <= 0 && !beaten_now {
             continue;
         }
+        // called in later this round: not here yet, so it doesn't stand in its place before it runs in
+        // (Henry 2026-12-15: it showed in a flash, then slid in)
+        if matches!(b.phase, Phase::Playing(_)) && beat.is_some_and(|bt| bt.hp.get(i).is_none()) {
+            continue;
+        }
         let feet = spot(&v, i, party);
         let body = {
             let sprite = Sprite::from_image(asset_server.load(f.sprite)); // foes face left, at the heroes
