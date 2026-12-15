@@ -61,7 +61,7 @@ How it's made, so it can be redone or extended:
   [`art/pixellab/requests`](../../art/pixellab/requests) and the raw results in `art/pixellab/`.
   Objects come from its **pixen** model (cleanest shapes), small icons from **bitforge** with the palette
   forced. The token is in Vault at `secret/pixellab`.
-- `python3 tools/art/build.py` builds every file in `assets/textures/` from `art/`: nearest palette colour
+- `python3 tools/art/build.py <area>` rebuilds that area's files in `assets/textures/` from `art/` and touches nothing else (no area: it refuses): nearest palette colour
   for sprites, and a ramp-aware snap for tiles, which keeps small highlights such as water ripples.
 
 Open points:

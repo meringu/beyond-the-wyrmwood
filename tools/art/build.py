@@ -5,7 +5,7 @@
 - art/pixellab/tilesets: Wang tilesets (16 px), snapped along the palette's ramps.
 - art/2012: bow and coin icons, still the best we have.
 
-Run: python3 tools/art/build.py
+Run: python3 tools/art/build.py <area> (e.g. mine): rebuilds that area only. With no area it does nothing.
 """
 import base64, io, json, os, shutil
 from PIL import Image, ImageDraw
@@ -537,7 +537,6 @@ def derived():
                      ("standing_stone", {"bone": "stone", "ash": "stone", "stone": "slate"})):
         path = os.path.join(OUT, "wyrmwood", n + ".png")
         swap(Image.open(path).convert("RGBA"), pairs).save(path)
-    burnt()
 
 # Hearthvale Burning: area 1 in ember and ink only. Greens and woods go to the ink ramp (charred), water turns
 # to dark wine with flame glints, ember stays (lit windows read as fire inside).
@@ -738,24 +737,40 @@ def whiskers():
         padded.alpha_composite(im, ((32 - im.width) // 2, 0))
         save(padded, f"fields/{name}.png")
 
-def run():
-    if os.path.isdir(OUT):
-        shutil.rmtree(OUT)
+AREAS = ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring",
+         "undercroft", "vats", "archive", "surface", "interiors")
+# What else each area's build draws in code, after its PixelLab sprites. "core" is the loose sprites and tilesets.
+EXTRA = {"fields": [fences, whiskers], "river": [millstone], "mine": [support, lantern, rails],
+         "wyrmwood": [derived], "burning": [burnt]}
+
+def core():
     elf()
     house()
     pixellab_sprites()
     tilesets()
     save(recolour(Image.open(os.path.join(ART, "2022", "tiles", "tuft.png")), {"006b46": "moss"}), "tiles/tuft.png")
-    for name in ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring", "undercroft", "vats", "archive", "surface", "interiors"):
+
+def build(name):
+    """Rebuild one area's textures (or "core", or "ship": the ship walls, vats and shelves) and nothing else.
+    Every other file in assets/textures stays as it is: walk sheets, backdrops, the font and the title are made by
+    other scripts, and some textures were touched up after a build."""
+    if name == "core":
+        core()
+    elif name == "ship":
+        ship()
+    else:
         area(name)
-    fences()
-    support()
-    lantern()
-    rails()
-    millstone()
-    derived()
-    ship()
-    whiskers()
+        for step in EXTRA.get(name, []):
+            step()
+
+def run(args):
+    names = list(AREAS) + ["core", "ship"]
+    if not args or any(a not in names for a in args):
+        raise SystemExit("usage: build.py <area> [<area> ...]\n  areas: " + " ".join(names) +
+                         "\nRebuilds only the textures of the areas named; nothing else in assets/textures is touched.")
+    for name in args:
+        build(name)
 
 if __name__ == "__main__":
-    run()
+    import sys
+    run(sys.argv[1:])
