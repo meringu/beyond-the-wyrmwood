@@ -9,7 +9,8 @@ codebase.
 [brief's order](design/brief.md#8-world-map-and-areas), and it is playable from the start: every push to `main` publishes
 to the site, so each chapter grows a game you can already play on a phone. There are no sign-off gates; art is
 reworked whenever playing shows it needs it. Every piece of feedback becomes a check (in `tools/art/qc.py`,
-`tools/art/scenes.py` or the game's tests) that covers what already exists as well as what comes next.
+`tools/art/scenes.py` or the game's tests) that covers what already exists as well as what comes next. Each new area reads and updates [`design/continuity.md`](design/continuity.md) first: what the game has said so far (who knows
+what, what is where, running oddities), so that whatever a line mentions exists where it says (Henry 2026-12-15).
 
 | Track | Status |
 |---|---|
@@ -21,7 +22,7 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
 | Chapter 2: Hearthvale Fields | Playable 2026-12-14: [`design/chapter-2.md`](design/chapter-2.md). The Fields map, Pip fighting beside you and walking behind you, foes you can see wandering the grass, XP and levels, Herbs for Dinner, Lost Cat, Bess and the vet, the Scarecrow |
 | Chapter 3: Boarback Woods | Playable 2026-12-14 (playtest passes upright and sideways): [`design/chapter-3.md`](design/chapter-3.md). The woods map, Rook's camp, Ten Boar Rumps, boars you can see, the Boar Chief, the first skill upgrade at level 4 |
 | Chapter 4: Millrun River | Playable 2026-12-15 (playtest passes upright and sideways): [`design/chapter-4.md`](design/chapter-4.md). The river map and the mill, Oswin, the letter for Tamsin, crabs and eels, Old Snapper on the bridge, level 6 and the second upgrade, the road home east into town from the west |
-| Chapter 5: The Old Mine | Built 2026-12-15: [`design/chapter-5.md`](design/chapter-5.md). The mine road, the mine and the deep mine (dark but for lanterns), Cobb and his pick, slimes and bats, the rust golem that is a maintenance drone (a foe that repairs itself), the grey wall, the feast, the duel with Pip, Bram's request: the end of Act 1. Open calls: level 8 (early chapter 6) has no third upgrade pair yet; the duel can be lost and the story goes on. PixelLab: about $0.04 (Cobb, the pick); about $6.68 left |
+| Chapter 5: The Old Mine | Built 2026-12-15: [`design/chapter-5.md`](design/chapter-5.md). The mine road, the mine and the deep mine (dark over everyone but round the lanterns), the north-road guard who reads the permit, Cobb and his pick, slimes and bats, the rust golem that is a maintenance drone (a foe that repairs itself), the grey wall, the feast, the duel with Pip, Bram's request: the end of Act 1. Open calls: level 8 (early chapter 6) has no third upgrade pair yet; the duel can be lost and the story goes on; the hero carries no light in the mine. Continuity pass over chapters 1–5 the same day (the trapdoor's place, the guard, the feast's crowd and bard, Pip at Dad's private talk) PixelLab: about $0.04 (Cobb, the pick); about $6.68 left |
 | Chapters 6–15 | One area each, in order |
 
 ## Phone base (chapter 1, done 2026-12-13)

@@ -1,0 +1,65 @@
+# Continuity: what the game has said so far
+
+Read this before writing a new area, and update it when you finish one. The game must agree with itself: whatever a
+line, goal or sign mentions (a person, a place, a door, an item, a rule, a price, a direction, a time of day) exists in
+the game, where and as the line says. Henry's examples (2026-12-15): the mine's dialogue talked about a guard reading
+permits with no guard in sight; the mine's lanterns lit the ground but not the people standing by them; Mum said the
+trapdoor was behind the bar when it is across the room.
+
+## The checks
+
+| What | Where |
+|---|---|
+| Where a line says something is (east of, past, by, at the north end) matches the map | `story.rs` test `where_lines_say_things_are_is_where_they_are`: a table of (part of the line, map, thing, relation, other thing). A new line that gives a place gets a row. |
+| Everyone who speaks stands on some map | `story.rs` test `everyone_who_speaks_is_someone_on_a_map` |
+| Every goal can be done: the person it names talks, the road it names opens, the thing it names is there | `story.rs` test `the_goal_line_never_strands_you` |
+| Underground maps are dark over everyone, and every lantern lights the floor round it | `map.rs` test `dark_maps_are_lit_by_their_lanterns_and_light_whoever_is_there`; `tools/art/maps.py` (`lit_problems`) |
+| A line names no chapter | `story.rs` test `every_line_fits_the_box` |
+
+What no test can catch, check by hand when writing: who is in the room when a line is spoken, the time of day, and
+what each person can know.
+
+## Rules
+
+- Someone who speaks stands where the line is spoken, or the line says how they got there (Pip passes Mum's message
+  on after the duel; Mum doesn't shout across the square).
+- A crowd, a bard or a guard only gets mentioned if they are on the map. Narrated events (the feast) may gather people
+  into a room for the scene, as one or two lines, and everyone is back at their spot after.
+- A road or door the story calls closed is closed (`road_closed`), and the person who closes it stands at it: the
+  east-road guard, the north-road guard (reads the permit), the fallen-in shaft.
+- A light lights everything near it: the dark on a dark map is one sheet over ground, objects, the hero, Pip and foes.
+- Pip is with you from the gate on (`Story::pip_along`), except at home after the duel: Dad talks to you alone.
+
+## Facts so far (chapters 1–5)
+
+**Places.** Hearthvale: home (west end of the street), inn with cellar (trapdoor across the room from the bar, past the fire),
+Mayor's hall, Pip's cottage, smithy, Elder Wenna's lodge (south-east, by the teepees), the training yard west of
+Bess's paddock, the well, the quest board. Roads: east to the Fields (guarded until Pip joins), north to the Old Mine
+(guarded; the guard reads Gorrin's permit), west to the Millrun (its bridge "is out"; the road opens once you come
+home that way). South: the Wyrmwood (the signpost says DON'T; no road yet). Fields east of town, Boarback Woods east of
+the Fields, the Millrun east of the woods and west of Hearthvale: going east, east, east brings you home from the west.
+The mine road north, the Old Mine (west gallery, east gallery, old shaft at the north end), the deep mine (ladder,
+bedroll, the big cave south with the grey wall).
+
+**People and where they stand.** Bram (home), Hilde (inn, between the bar and the fire), Mayor Gorrin (hall),
+Smith Harl (smithy), Farmer Dunn (by the paddock), two guards (east road, north road), Elder Wenna (lodge), Pip (Pip's
+house, then with you), Vet Hollis and Whiskers (vet's cottage, Fields), Rook (camp, Boarback Woods), Oswin (mill),
+Cobb (outside the Old Mine).
+
+**Who knows what.** Bram went down the mine at your age, saw the grey wall, dreams of an iron door with little lights
+past the Wyrmwood, can't go himself (his feet walk him home), has told no one, not even Hilde. You and Pip know the
+golem had a plate: MAINTENANCE UNIT M-4, PROPERTY OF THE ARCHIVE, ITERATION 38. Gorrin writes in a small black book and
+asked to hear about "anything that blinks". The vet knows the cows' four eyes aren't normal and says otherwise.
+
+**Running oddities (keep them consistent).** The number 38 (bridge plank, flour sacks, Cobb's pick, the golem's
+plate). Sixty-four people in Hearthvale, always. Painted-on things (the rowboat's knot, the mine cart's ore). Four
+eyes on Dunn's cows, four ears on Whiskers. Things that happen the same way every year (Pip's duel, Cobb's "everything's
+new, every year", Rook's notch-stick). Humming (Bess, the barn, the grey wall). The sun sets in the north (Wenna's
+test). The mine's grey wall is warm and curves away up into the dark.
+
+**Time.** Days are never counted exactly: Hilde at the feast says "not bad for a week"; the trip to the mill and
+home from the west is one day ("You set out east this morning"); the feast is the evening the spit is mended (Harl:
+"the feast is tonight"). Pip's duel is "always the same day" every year.
+
+**Money and gear.** Rats 30 gold (Hilde). Shop items and prices live in `story.rs` (`shop`); sharper edge, vest,
+steel (needs the sword), plate (needs the vest).

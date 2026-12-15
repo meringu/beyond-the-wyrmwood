@@ -6,7 +6,8 @@ The JSON is in the game's coordinates: pixels from the map's bottom-left corner,
 bottom-left corner at (x, y); `foot` is the part of the ground they block ([x0, y0, x1, y1]). Flat things (rugs,
 windows, the jetty, fences) are drawn into the ground image instead. `blocked` lists the 16 px cells nothing walks
 on (water, walls, fences), bottom row first, one string per row. `exits` are spots that lead to another map, arriving
-at `arrive`; `things` are spots the hero can look at.
+at `arrive`; `things` are spots the hero can look at. A dark map (a mine) also has `dark`, a sheet drawn over
+everything on it, clear round its lanterns (dark.png).
 """
 import json, os, sys
 from levels import LEVELS, FLAT, CELL, foot, layout_problems
@@ -14,14 +15,63 @@ from scenes import ENTRANCES
 from sheets import ROOT, OUT, scale
 
 
-def dark(s, im):
-    """A mine is dark but for its lanterns (scenes.darken), the rock darkest. Only the ground is darkened in the game:
-    what stands on it is drawn as it is."""
+RADIUS = 72  # how far a lantern lights, fully, before the dark steps in
+SHADE = (0, 120, 185)  # the dark's alpha: lit, one step out, two steps out (and rock)
+
+
+def lights(s):
+    """Where a dark map's light comes from: each lantern's flame, and any extra spots the level names."""
+    return [(x + 10, b - 20) for n, spr, x, b in s.objects if n == "lantern"] + getattr(s, "lights", [])
+
+
+def overlay(s):
+    """A dark map (a mine) gets one sheet of dark drawn over everything on it, ground, objects, the hero, Pip, foes
+    alike: clear round each lantern, ink a step out, darker beyond and on the rock but for the lantern itself (dithered at each edge). So
+    whoever walks by a lantern is lit like the ground under them (Henry 2026-12-15: the lights lit only the
+    rails). None for a map in daylight."""
     if not getattr(s, "dark", False):
+        return None
+    from PIL import Image
+    ls = lights(s)
+    im = Image.new("RGBA", (s.w, s.h), (0, 0, 0, 0))
+    px = im.load()
+    for y in range(s.h):
+        for x in range(s.w):
+            d = min(((x - lx) ** 2 + (y - ly) ** 2) ** 0.5 for lx, ly in ls) if ls else 1e9
+            d += 3 if (x + y) % 2 else -3
+            k = 0 if d < RADIUS else 1 if d < 2 * RADIUS else 2
+            if s.terrain((x + 8) // 16, (y + 8) // 16) == "rock" and d >= 14:
+                k = 2
+            if k:
+                px[x, y] = (0x14, 0x10, 0x1a, SHADE[k])
+    return im
+
+
+def lit_problems(s, sheet):
+    """Every light must light the ground round it: the sheet clear under and beside each flame, wherever that is
+    floor (rock stays dark), and at least the spot under it must be floor."""
+    out = []
+    for lx, ly in lights(s):
+        for dx, dy in ((0, 0), (0, 24), (-24, 16), (24, 16)):
+            x, y = lx + dx, ly + dy
+            if not (0 <= x < s.w and 0 <= y < s.h):
+                continue
+            rock = s.terrain((x + 8) // 16, (y + 8) // 16) == "rock"
+            if dy == 24 and rock:
+                out.append(f"light at {lx},{ly} stands with no floor under it")
+            elif not rock and sheet.getpixel((x, y))[3]:
+                out.append(f"light at {lx},{ly} leaves {x},{y} dark")
+    return out
+
+
+def dark(s, im):
+    """`im` as the game shows it: the dark sheet laid over it."""
+    sheet = overlay(s)
+    if sheet is None:
         return im
-    from scenes import darken
-    lights = [(x + 10, b - 20) for n, spr, x, b in s.objects if n == "lantern"] + getattr(s, "lights", [])
-    return darken(im, lights, unlit=lambda x, y: s.terrain((x + 8) // 16, (y + 8) // 16) == "rock")
+    im = im.copy()
+    im.alpha_composite(sheet)
+    return im
 
 
 def build(name):
@@ -30,6 +80,9 @@ def build(name):
     im, problems = s.render(people=level.people + level.foes)
     im = dark(s, im)
     problems += layout_problems(level)
+    sheet = overlay(s)
+    if sheet is not None:
+        problems += lit_problems(s, sheet)
     return level, im, problems
 
 
@@ -57,7 +110,7 @@ def export(name, level, levels):
         ground.alpha_composite(spr, (x, b - spr.height))
     s.fences(ground)
     s.draw_rails(ground)
-    ground = dark(s, ground)
+    sheet = overlay(s)
     H = s.h
     up = lambda r: [r[0], H - r[3], r[2], H - r[1]]  # level rect (y down) -> game rect (y up)
     objects = []
@@ -88,6 +141,9 @@ def export(name, level, levels):
     d = os.path.join(ROOT, "assets", "maps")
     os.makedirs(os.path.join(d, name), exist_ok=True)
     ground.save(os.path.join(d, name, "ground.png"))
+    if sheet is not None:
+        data["dark"] = f"maps/{name}/dark.png"
+        sheet.save(os.path.join(d, name, "dark.png"))
     with open(os.path.join(d, f"{name}.json"), "w") as f:
         json.dump(data, f, separators=(",", ":"))
     return data

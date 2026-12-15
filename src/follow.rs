@@ -104,7 +104,7 @@ fn follow(
     mut pips: Query<(Entity, &mut Follower, &mut Transform, &mut Sprite), Without<Player>>,
 ) {
     let me = player.translation.truncate() + FEET;
-    let joined = story.has("pip_joined");
+    let joined = story.pip_along(&current.name);
     // beside you, on the side towards the nearer edge of the map (where you most likely came from), so Pip
     // never stands over you
     let beside = me + Vec2::new(if me.x < current.size.x / 2.0 { -SIDE } else { SIDE }, 1.0);

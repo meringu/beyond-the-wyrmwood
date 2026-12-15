@@ -16,15 +16,16 @@ Wyrmwood. About 30 minutes.
 |---|---|---|---|
 | 1 | The inn (end of chapter 4) | Mum: the feast is nearly ready, but Harl's roasting spit has snapped | See Smith Harl about the spit (the smithy) |
 | 2 | The smithy | Harl: no iron left in the valley. There's iron up the Old Mine, shut forty years ("nobody remembers who shut it"); the guard wants the Mayor's say-so | Ask Mayor Gorrin to open the mine (the hall) |
-| 3 | The hall | Gorrin: "How wonderfully... curious of you." He writes in a small black book first, then gives a permit. "Report anything that blinks" | Take the mine road north (from the square) |
-| 4 | The mine road | The guard reads the permit upside down and lets you by. Old Cobb, the last miner, has sat by the mouth for forty years waiting for the clanking to stop. The shaft is fallen in; his pick is in the west gallery. Slimes by the old cart | Find Cobb's pick (the mine's west gallery) |
+| 3 | The hall | Gorrin: "How wonderfully... curious of you." He writes in a small black book first, then gives a permit. "Report anything that blinks" | Show the guard your permit (the north road) |
+| 3b | The north road | The guard by the road reads the permit twice, once upside down, and lets you by (tap the road or the guard) | Take the mine road north (from the square) |
+| 4 | The mine road | Old Cobb, the last miner, has sat by the mouth for forty years waiting for the clanking to stop. The shaft is fallen in; his pick is in the west gallery. Slimes by the old cart | Find Cobb's pick (the mine's west gallery) |
 | 5 | The Old Mine | The shaft at the north end is full of rock (it says so if you try). Bats in the west gallery, the pick by the barrels (it twinkles), slimes and a strange piece of grey metal with a blinking teal light in the east gallery | Climb down the old shaft (the mine's north end) |
 | 6 | The deep mine | Down the ladder. A warm bedroll by it (rest), bats and a slime in the long tunnel | Find what clanks in the deep mine |
 | 7 | The great chamber | **Boss:** the rust golem, in front of a smooth grey wall. When it falls its rust flakes off: MAINTENANCE UNIT M-4. PROPERTY OF THE ARCHIVE. ITERATION 38. You prise off a plate | Take the metal to Smith Harl (the smithy) |
 | 8 | The smithy | "This isn't iron. It isn't anything. ...It'll do." He mends the spit with two hands and holds it with the third. 30 gold, and two new things in the shop | Go to the Harvest Feast (the inn) |
-| 9 | The inn | The feast: everyone sits where they sat last year, the Mayor counts sixty-four, the bard plays his one song twice. Pip announces the Harvest Tournament | Meet Pip at the training dummy (the yard) |
-| 10 | The training yard | **The duel:** you against Pip, one on one. Win or lose, Pip calls it a draw | Talk to Dad, in private (home) |
-| 11 | Home | Bram: he went down the mine at your age and saw the wall. Every night he dreams of an iron door with little lights past the Wyrmwood. He can't go: his feet turn round. Go and find it, don't tell Mum, take Pip, come home. END OF ACT 1 | Chapter 6, the Wyrmwood, is on its way |
+| 9 | The inn | The feast: everyone sits where they sat last year, the Mayor counts sixty-four, someone plays the one song everyone knows, twice. Pip announces the Harvest Tournament | Meet Pip at the training dummy (the yard) |
+| 10 | The training yard | **The duel:** you against Pip, one on one. Win or lose, Pip calls it a draw, then passes on Mum's message: Dad went home early and wants a word, in private. Pip waits outside | Talk to Dad, in private (home) |
+| 11 | Home | Bram: he went down the mine at your age and saw the wall. Every night he dreams of an iron door with little lights past the Wyrmwood. He can't go: his feet turn round. Go and find it, don't tell Mum, take Pip, come home. End of Act 1 (the game doesn't say so) | More of the story is on its way |
 
 The mine road is closed until you have the permit (the guard says so, and after Harl, Pip points you to the Mayor);
 the shaft is closed until you have the pick. You can find the pick before meeting Cobb; it only twinkles after.
@@ -34,7 +35,7 @@ ACCOUNTED FOR: 1"; the cart's rusted wheels oiled recently; candles all one leng
 rock; Cobb, who has sat outside the mine for forty years and feels he sat down this morning; Cobb's pick marked 38;
 the bedroll still warm with nobody there; the ladder's 38th rung newer than the rest; the golem's serial plate; the
 grey wall at the bottom of the mine, curving up like the inside of a bowl; Gorrin's black book; a metal that "isn't
-anything"; the feast where everyone sits where they sat last year; the crowd clapping one at a time, left to right.
+anything"; the feast where everyone sits where they sat last year.
 
 ## The maps
 
@@ -54,9 +55,12 @@ Three maps, laid out by the same rules as the others (`tools/art/levels.py`, che
 
   ![The deep mine](../images/mine_deep-map.png)
 
-Both mine maps are dark but for their lanterns: the ground image steps every colour down its ramp away from them
-(`scenes.darken`, as in the mock), the rock tops darkest (`maps.py` `dark`). What stands on the ground is drawn as
-it is, so foes, props and people stay readable. The rails are drawn into the ground now (`maps.py` draws them, as the
+Both mine maps are dark but for their lanterns. The dark is one sheet (`assets/maps/<map>/dark.png`, the map JSON's
+`dark`) drawn over everything on the map, ground, props, the hero, Pip and foes alike, under the interface: clear
+within 72 px of a flame, ink at alpha 120 a step out and 185 beyond and on the rock, dithered at each edge
+(`maps.py` `overlay`). So whoever walks by a lantern is lit, and whoever stands away from one is in the dark
+(Henry 2026-12-15: the first version darkened the ground only, so the lanterns lit just the rails). `maps.py`
+checks every lantern stands on floor and the sheet is clear around its flame. The rails are drawn into the ground now (`maps.py` draws them, as the
 mocks did).
 
 ## Foes you can see
@@ -130,6 +134,8 @@ Everything chapters 1 to 4 check still runs over every map and fight. New this c
 | The duel is one on one, and every class can win it | `cargo test` (`the_duel_is_one_on_one_and_winnable`) | Pip on both sides |
 | The goal line never strands you, through chapter 5, and the mine road and shaft are open when it sends you there | `cargo test` (`the_goal_line_never_strands_you`) | soft locks |
 | The shop never offers more than four choices | `cargo test` (`every_line_fits_the_box`) | a choice list off the box |
+| Where a line says something is matches the map; everyone who speaks stands on a map | `cargo test` (`where_lines_say_things_are_is_where_they_are`, `everyone_who_speaks_is_someone_on_a_map`); see [continuity.md](continuity.md) | the trapdoor "behind the bar" |
+| Dark maps have a dark sheet over everyone, every lantern on floor and lit around it | `cargo test` (`dark_maps_are_lit_by_their_lanterns_and_light_whoever_is_there`), `python3 tools/art/maps.py` | lanterns that light only the ground |
 | Chapter 5 can be played through by tapping, upright and sideways (`FROM=mine` starts in the inn at the end of chapter 4) | `node tools/playtest.cjs` | soft locks, lost fights |
 
 ## Open calls
@@ -138,7 +144,9 @@ Everything chapters 1 to 4 check still runs over every map and fight. New this c
   level 6, so level 8 needs a third pair (or another kind of choice) before chapter 6 ships.
 - **The duel can be lost** and the story goes on (Pip "wins and calls it a draw"); no rematch. Pip's health in the duel
   is Pip's own; Pip's party health isn't touched by it.
-- **The mine's dark** is baked into the ground only; sprites are drawn at full brightness so they read on a phone.
-  A light around the hero (a lantern) would be a later, shader-sized job.
+- **The mine's dark** is a sheet laid over the map, so the hero carries no light: in the far corners of a gallery the
+  hero is dim. Readable on a phone in the playtest; a lantern the hero carries would be a later job.
+- **The feast** brings Mayor Gorrin into the inn for two narrated lines, though he stands in the hall the rest of the
+  time (continuity.md: narrated events may gather people for the scene).
 - **The grey wall** shows the edge of the dome in Act 1. The brief keeps the reveal for the Observation Ring (Act 3);
   here it is only a strange wall Pip wonders about, and Bram has seen it too.

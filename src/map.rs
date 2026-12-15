@@ -167,11 +167,43 @@ mod tests {
             for path in sprites
                 .chain(map.people.iter().map(|p| &p.sprite))
                 .chain([&map.ground])
+                .chain(map.dark.as_ref())
             {
                 assert!(
                     std::path::Path::new("assets").join(path).exists(),
                     "{name}: {path}"
                 );
+            }
+        }
+    }
+
+    /// Henry 2026-12-15: the mine's lanterns lit only the ground (the rails), never who stood by them. Underground
+    /// maps are dark, with a dark sheet drawn over everyone (map::objects::DARK_Z) and lit by lanterns.
+    /// tools/art/maps.py checks the sheet is clear round each flame and that each lantern stands on floor.
+    #[test]
+    fn dark_maps_are_lit_by_their_lanterns_and_light_whoever_is_there() {
+        for name in ["mine", "mine_deep"] {
+            assert!(get(name).dark.is_some(), "{name} is underground, so dark");
+        }
+        for name in MAP_NAMES {
+            let map = get(name);
+            let Some(dark) = &map.dark else { continue };
+            assert!(std::path::Path::new("assets").join(dark).exists(), "{name}");
+            assert!(map.objects.iter().any(|o| o.name == "lantern"), "{name}: dark with no lantern");
+        }
+    }
+
+    /// A spot to look at on top of a door would take the tap meant for the door (the deep mine's ladder did: you
+    /// read about its rungs instead of climbing it).
+    #[test]
+    fn no_look_spot_sits_on_a_door() {
+        for name in MAP_NAMES {
+            let map = get(name);
+            for t in &map.things {
+                for e in &map.exits {
+                    let d = Vec2::new(t.x, t.y).distance(Vec2::new(e.x, e.y));
+                    assert!(d > 16.0, "{name}: {} is on the door {}", t.name, e.door);
+                }
             }
         }
     }

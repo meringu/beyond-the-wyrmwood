@@ -221,7 +221,7 @@ def hearthvale():
               ("farmer", char("farmer", "south"), 576, 384),
               ("guard", char("guard", "west"), 928, 244),
               ("pip_gate", char("pip", "east"), 896, 244),
-              ("guard", char("guard", "south"), 576, 136)]
+              ("guard_north", char("guard", "south"), 576, 136)]
     things = [("quest_board", 600, 268), ("well", 480, 280), ("training_dummy", 352, 424),
               ("signpost", 576, 348), ("cow", 504, 436), ("market_stall", 384, 284), ("fire_pit", 680, 428)]
     exits = [(x + ex, b - ey, DOORS[n], n) for n, spr, x, b in s.objects if n in DOORS for ex, ey in ENTRANCES[n]]
@@ -523,7 +523,7 @@ def mine_deep():
         s.put("rubble", "mine/rubble.png", x, b)
     lanterns(s, [(152, 100), (232, 72), (384, 72), (240, 216), (400, 216)])
     people = [("drone", "mine/drone_wreck.png", 512, 232)]  # where the golem staggers back to, by the wall
-    things = [("bedroll", 136, 112), ("dome_wall", 464, 200), ("ladder", 88, 60)]
+    things = [("bedroll", 136, 112), ("dome_wall", 464, 200)]  # the ladder is the door up: no look spot on it
     exits = [(88, 60, "mine", "shaft")]
     foes = [("bats_deep", "mine/bat.png", 280, 104), ("golem", "mine/rust_golem.png", 448, 272)]
     return Level(s, people, spawn=(88, 80), exits=exits, things=things, foes=foes)

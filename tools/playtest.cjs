@@ -584,7 +584,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   console.log("after Gorrin:", (await state()).objective);
   const hallOut = (await map("hall")).exits[0];
   await walkTo(hallOut.x, hallOut.y, "hearthvale");
-  // 2. up the north road to the mine: Cobb, the slimes by the cart
+  // 2. the guard reads the permit, then up the north road to the mine: Cobb, the slimes by the cart
+  await tapUntil("the guard and the permit", async () => [north5.x, north5.y], (s) => s.mode === "Talk", 4, 60);
+  await snap("permit-check");
+  await talkThrough();
+  console.log("after the guard:", (await state()).objective);
   await tapUntil("the mine road", async () => [north5.x, north5.y], (s) => s.map === "mine_road", 4, 60);
   await sleep(1500);
   await snap("mine-road");

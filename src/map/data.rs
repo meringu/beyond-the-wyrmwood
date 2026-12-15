@@ -24,6 +24,10 @@ pub struct MapData {
     /// still there.
     #[serde(default)]
     pub foes: Vec<Person>,
+    /// A dark map's (a mine's) dark: one sheet over everything on it, ground and whoever stands there, clear round
+    /// its lanterns.
+    #[serde(default)]
+    pub dark: Option<String>,
 }
 
 #[derive(Deserialize)]

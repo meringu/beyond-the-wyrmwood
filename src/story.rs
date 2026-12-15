@@ -247,6 +247,8 @@ impl Story {
                 "See Smith Harl about the spit (the smithy)"
             } else if !has("permit") {
                 "Ask Mayor Gorrin to open the mine (the hall)"
+            } else if !has("permit_shown") && !has("mine_road_seen") {
+                "Show the guard your permit (the north road)"
             } else if !has("mine_road_seen") {
                 "Take the mine road north (from the square)"
             } else if !has("cobb_met") && !has("pick") {
@@ -418,6 +420,13 @@ impl Story {
         text.replace("{name}", name)
     }
 
+    /// Whether Pip walks with you on `map`: from joining you at the gate on, except at home after the duel, where
+    /// Dad talks to you in private (Pip says so, and waits outside; it stays that way once he has, so Pip doesn't
+    /// pop into the room when the talk ends).
+    pub fn pip_along(&self, map: &str) -> bool {
+        self.has("pip_joined") && !(map == "home" && self.has("pip_duel"))
+    }
+
     /// Whether a person stands on a map right now.
     pub fn present(&self, _map: &str, who: &str) -> bool {
         match who {
@@ -481,7 +490,6 @@ impl Story {
             ],
             "mine_road" if !self.has("mine_road_seen") => vec![
                 Step::Set("mine_road_seen"),
-                line("The guard reads the permit twice, once upside down, and lets you by."),
                 line("The north road ends at the Old Mine, at the foot of the hill. An old man sits by it, watching it."),
                 Step::Goal,
             ],
@@ -494,6 +502,7 @@ impl Story {
             "mine_deep" if !self.has("deep_seen") => vec![
                 Step::Set("deep_seen"),
                 line("You dig through the fallen rock with Cobb's pick and climb down the ladder."),
+                line("One rung is newer than the rest. You count back up. It's the 38th."),
                 line("Down here it's warm. The clanking is slow and steady, like a heartbeat made of pans."),
                 line("An old bedroll lies by the ladder. You can rest on it."),
                 Step::Goal,
@@ -535,12 +544,25 @@ impl Story {
         }
     }
 
+    /// The north road's guard reads Gorrin's permit (at the road, or talked to), and the road opens.
+    fn permit_check(&self) -> Vec<Step> {
+        vec![
+            say("Guard", "Halt. The Old Mine is closed. For your... oh. A permit."),
+            line("The guard reads the permit twice, once upside down."),
+            say("Guard", "Signed by the Mayor. Fine. Mind the slimes. And the dark. And the clanking."),
+            Step::Set("permit_shown"),
+            Step::Goal,
+        ]
+    }
+
     /// What stops you at the end of a road, if it's closed: the lines saying why. `None`: the road is open.
     pub fn road_closed(&self, door: &str) -> Option<Vec<Step>> {
         Some(match door {
             "east_road" if self.has("pip_joined") => return None,
             "east_road" => vec![say("Guard", "Nobody goes to the Fields alone. Elder's orders.")],
-            "north" if self.has("permit") => return None,
+            // (a save from before the guard read permits went up the road without showing it)
+            "north" if self.has("permit_shown") || self.has("mine_road_seen") => return None,
+            "north" if self.has("permit") => self.permit_check(),
             "north" if self.has("harl_mine") => vec![
                 say("Guard", "The Old Mine is closed. For your safety. Unless you have a permit. Which you don't."),
                 say("Pip", "The Mayor gives permits. Probably. He gives a lot of things."),
@@ -616,7 +638,10 @@ impl Story {
             "sage_1" => self.sage_pick("sage_1"),
             "sage_2" => self.sage_pick("sage_2"),
             "sage_3" => self.sage_pick("sage_3"),
-            "guard" => vec![say("Guard", "Move along. Nothing to see. Everything is normal.")],
+            "guard_north" if self.has("permit") && !self.has("permit_shown") && !self.has("mine_road_seen") => {
+                self.permit_check()
+            }
+            "guard" | "guard_north" => vec![say("Guard", "Move along. Nothing to see. Everything is normal.")],
             _ => vec![line("They nod politely.")],
         }
     }
@@ -937,7 +962,7 @@ impl Story {
             s.extend([
                 say("Hilde", "You read the board? Then you know. Rats! In my cellar!"),
                 say("Hilde", "Big ones. One of them is wearing a crown. I'm not making that up."),
-                say("Hilde", "The trapdoor's behind the bar. Clear them out and there's 30 gold in it."),
+                say("Hilde", "The trapdoor's across the room, past the fire. Clear them out and there's 30 gold in it."),
                 Step::Set("rats_quest"),
                 Step::Objective("Clear the rats from the inn's cellar (the trapdoor)"),
             ]);
@@ -1005,7 +1030,7 @@ impl Story {
             s.extend([
                 line("The Harvest Feast! All of Hearthvale crowds into the inn. Everyone sits where they sat last year."),
                 say("Mayor Gorrin", "Sixty-four! Splendid. Exactly as expected. Do carry on."),
-                line("Rumps, bread and sage. The spit turns. The bard plays his one song, and then plays it again."),
+                line("Rumps, bread and sage. The spit turns. Someone plays the one song everyone knows, and then plays it again."),
                 say("Hilde", "To our two heroes! Rats, cats, cows, boars, crabs, and a mine. Not bad for a week."),
                 say("Pip", "And now, the moment you've all been waiting for. The Harvest Tournament: {name} against Pip!"),
                 say("Pip", "Training yard, by the dummy. Bring your best. I've been saving a move."),
@@ -1021,7 +1046,7 @@ impl Story {
             return s;
         }
         if self.has("feast") && !self.has("pip_duel") {
-            s.push(say("Hilde", "Go on, the training yard. Everyone's watching. Well. I'm watching."));
+            s.push(say("Hilde", "Go on, the training yard, by the dummy. Pip's been stretching since the soup."));
             return s;
         }
         if self.has("spit") && !self.has("ch5_done") {
@@ -1058,7 +1083,7 @@ impl Story {
         }
         if self.has("spit") && !self.has("harl_mine") {
             s.extend([
-                say("Smith Harl", "The feast spit. Snapped clean in two, and the feast is tomorrow. And no iron left in the valley."),
+                say("Smith Harl", "The feast spit. Snapped clean in two, and the feast is tonight. And no iron left in the valley."),
                 say("Smith Harl", "There's iron up the Old Mine. They shut it forty years back. Nobody remembers who shut it."),
                 say("Smith Harl", "The guard won't let anyone up the north road without the Mayor's say-so. Ask Gorrin?"),
                 Step::Set("harl_mine"),
@@ -1117,7 +1142,7 @@ impl Story {
                 Step::Fight("dummy"),
             ],
             (_, "training_dummy") if self.has("feast") && !self.has("pip_duel") => vec![
-                line("Half of Hearthvale has followed you out to the yard. Pip is already there, stretching loudly."),
+                line("Pip stretches by the dummy, loudly, so the whole square can hear."),
                 say("Pip", "Best of one. You and me, no help. Keep your potions, I'm not a monster. Ready?"),
                 Step::Fight("pip_duel"),
             ],
@@ -1181,7 +1206,6 @@ impl Story {
                 line("Health and potions restored."),
                 Step::Rest,
             ],
-            ("mine_deep", "ladder") => vec![line("The ladder back up to the mine. One rung is newer than the rest. It's the 38th.")],
             ("mine_deep", "dome_wall") if self.has("golem") => vec![
                 line("The rock just stops, and a smooth grey wall carries on. It hums. It curves away up into the dark."),
                 line("Like the inside of a bowl. A very, very big bowl."),
@@ -1273,8 +1297,8 @@ impl Story {
                         ]
                     };
                     s.extend([
-                        line("The crowd claps, one at a time, from left to right, and then all stop together."),
-                        say("Hilde", "Lovely, both of you. {name}, your father's gone home early. He wants a word. In private."),
+                        say("Pip", "Oh! Your mum said to tell you after. Your dad went home early. He wants a word. In private."),
+                        say("Pip", "Private means not me. I'll wait outside. I'm very good at waiting outside."),
                         Step::Goal,
                     ]);
                     s
@@ -1367,6 +1391,132 @@ impl Story {
 mod tests {
     use super::*;
 
+    /// Where a named person, thing, door, foe or object stands on a map (game coordinates, y up): a person's or
+    /// foe's feet, a thing's spot, a door's spot, an object's bottom middle.
+    fn spot(map: &str, name: &str) -> Vec2 {
+        let m = crate::map::get(map);
+        let found = m.people.iter().chain(m.foes.iter()).find(|p| p.name == name).map(|p| Vec2::new(p.x, p.y))
+            .or_else(|| m.things.iter().find(|t| t.name == name).map(|t| Vec2::new(t.x, t.y)))
+            .or_else(|| m.exits.iter().find(|e| e.door == name).map(|e| Vec2::new(e.x, e.y)))
+            .or_else(|| m.objects.iter().find(|o| o.name == name).map(|o| Vec2::new(o.x + o.w / 2.0, o.y)));
+        found.unwrap_or_else(|| panic!("{map}: nothing called {name}"))
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    enum Rel {
+        /// within this many pixels
+        Near(f32),
+        North,
+        South,
+        East,
+        West,
+        /// in that quarter of the map (the second name is unused)
+        AtNorthEnd,
+        AtEastEnd,
+    }
+
+    /// Henry 2026-12-15: Mum said the trapdoor was behind the bar; on the map it is across the room. Every place a
+    /// line (or goal, or sign) gives for something is checked against the map: (part of the line, the map, the
+    /// thing, where it is, relative to what). A new line that says where something is gets a row here.
+    const WHERE: &[(&str, &str, &str, Rel, &str)] = &[
+        // Hearthvale
+        ("lodge is south-east, past the teepees", "hearthvale", "elders_lodge", Rel::South, "cottage_blue"),
+        ("lodge is south-east, past the teepees", "hearthvale", "elders_lodge", Rel::East, "cottage_blue"),
+        ("lodge is south-east, past the teepees", "hearthvale", "elders_lodge", Rel::South, "teepee_blue"),
+        ("down past the square, by the teepees", "hearthvale", "elders_lodge", Rel::Near(140.0), "teepee_red"),
+        ("the yard west of Bess's paddock", "hearthvale", "training_dummy", Rel::West, "cow"),
+        ("Beat the training dummy (west of the paddock)", "hearthvale", "training_dummy", Rel::West, "hay_bale"),
+        ("He's by the paddock", "hearthvale", "farmer", Rel::Near(100.0), "cow"),
+        ("Ask Farmer Dunn about Bess (by the paddock)", "hearthvale", "farmer", Rel::Near(100.0), "hay_bale"),
+        ("Meet Pip at the east end of the street", "hearthvale", "pip_gate", Rel::AtEastEnd, ""),
+        ("Nobody goes to the Fields alone", "hearthvale", "guard", Rel::Near(80.0), "east_road"),
+        ("The Old Mine is closed. For your safety.", "hearthvale", "guard_north", Rel::Near(150.0), "north"),
+        ("Halt. The Old Mine is closed.", "hearthvale", "guard_north", Rel::Near(150.0), "north"),
+        ("Take the mine road north (from the square)", "hearthvale", "north", Rel::North, "well"),
+        ("WEST: Millrun. EAST: the Fields. NORTH: Old Mine.", "hearthvale", "west", Rel::West, "signpost"),
+        ("WEST: Millrun. EAST: the Fields. NORTH: Old Mine.", "hearthvale", "east_road", Rel::East, "signpost"),
+        ("WEST: Millrun. EAST: the Fields. NORTH: Old Mine.", "hearthvale", "north", Rel::North, "signpost"),
+        // the inn
+        ("The trapdoor's across the room, past the fire.", "inn", "cellar_ladder", Rel::East, "fireplace"),
+        ("The trapdoor's across the room, past the fire.", "inn", "cellar_ladder", Rel::East, "hilde"),
+        // the Fields
+        ("East road, past my barn", "fields", "vet_cottage", Rel::East, "barn"),
+        ("Find the vet in the Fields (east road)", "fields", "vet", Rel::East, "east_road"),
+        ("into the crop field, south of the road", "fields", "scarecrow", Rel::South, "east_road"),
+        ("Find Whiskers in the crop field (south of the road)", "fields", "wheat", Rel::South, "east_road"),
+        ("WEST: Hearthvale. EAST: Boarback Woods.", "fields", "east_road", Rel::West, "signpost"),
+        ("WEST: Hearthvale. EAST: Boarback Woods.", "fields", "woods", Rel::East, "signpost"),
+        ("SOUTH: crops.", "fields", "wheat", Rel::South, "signpost"),
+        ("Find Rook's camp in Boarback Woods (east of the Fields)", "fields", "woods", Rel::AtEastEnd, ""),
+        // Boarback Woods
+        ("The Chief's in its den, north-east.", "woods", "boar_chief", Rel::North, "rook"),
+        ("The Chief's in its den, north-east.", "woods", "boar_chief", Rel::East, "rook"),
+        ("Beat the Boar Chief in its den (north-east)", "woods", "den", Rel::Near(120.0), "boar_chief"),
+        ("The path runs on east to the Millrun.", "woods", "river", Rel::AtEastEnd, ""),
+        ("Take the letter to the mill (east, past Rook's camp)", "woods", "river", Rel::East, "rook"),
+        // the Millrun
+        ("WEST: Boarback Woods. EAST: Hearthvale.", "river", "river", Rel::West, "signpost"),
+        ("WEST: Boarback Woods. EAST: Hearthvale.", "river", "west", Rel::East, "signpost"),
+        ("The road over it runs east, to Hearthvale.", "river", "west", Rel::East, "bridge"),
+        ("They're by the reeds, and down by the shallows.", "river", "eels_reeds", Rel::Near(60.0), "reeds"),
+        // the mine road, the mine, the deep mine
+        ("Talk to the old miner (outside the mine)", "mine_road", "cobb", Rel::Near(100.0), "mine_mouth"),
+        ("An old man sits by it, watching it.", "mine_road", "cobb", Rel::Near(100.0), "mine_entrance"),
+        ("The north road ends at the Old Mine", "mine_road", "mine_mouth", Rel::North, "north"),
+        ("Find Cobb's pick (the mine's west gallery)", "mine", "pick", Rel::West, "mine_mouth"),
+        ("Mine's in the west gallery, where I dropped it", "mine", "pick", Rel::West, "mine_cart"),
+        ("West gallery for my pick. Mind the bats.", "mine", "bats_west", Rel::West, "mine_mouth"),
+        ("The old shaft's at the north end.", "mine", "shaft", Rel::AtNorthEnd, ""),
+        ("Climb down the old shaft (the mine's north end)", "mine", "shaft", Rel::North, "mine_mouth"),
+        ("An old bedroll lies by the ladder.", "mine_deep", "bedroll", Rel::Near(80.0), "ladder"),
+        ("It's coming from the big cave, south.", "mine_deep", "golem", Rel::South, "bats_deep"),
+        ("Behind the golem, the rock just stops.", "mine_deep", "dome_wall", Rel::North, "golem"),
+        ("Behind the golem, the rock just stops.", "mine_deep", "dome_wall", Rel::Near(90.0), "golem"),
+    ];
+
+    #[test]
+    fn where_lines_say_things_are_is_where_they_are() {
+        let source = include_str!("story.rs");
+        for &(said, map, a, rel, b) in WHERE {
+            assert!(source.matches(said).count() > 1, "no line says {said:?} any more: update the table");
+            let p = spot(map, a);
+            let m = crate::map::get(map);
+            let ok = match rel {
+                Rel::Near(d) => p.distance(spot(map, b)) <= d,
+                Rel::North => p.y > spot(map, b).y,
+                Rel::South => p.y < spot(map, b).y,
+                Rel::East => p.x > spot(map, b).x,
+                Rel::West => p.x < spot(map, b).x,
+                Rel::AtNorthEnd => p.y > m.height * 0.75,
+                Rel::AtEastEnd => p.x > m.width * 0.75,
+            };
+            assert!(ok, "{said:?}: on {map}, {a} {p} is not {rel:?} {b}");
+        }
+    }
+
+    /// Everyone who speaks is someone who is in the game: a person on a map (or Pip).
+    #[test]
+    fn everyone_who_speaks_is_someone_on_a_map() {
+        let who = [
+            ("Bram", "bram"), ("Hilde", "hilde"), ("Elder Wenna", "wenna"), ("Mayor Gorrin", "gorrin"),
+            ("Smith Harl", "smith"), ("Farmer Dunn", "farmer"), ("Guard", "guard_north"), ("Vet Hollis", "vet"),
+            ("Rook", "rook"), ("Oswin", "oswin"), ("Cobb", "cobb"), ("Pip", "pip"),
+        ];
+        let source = include_str!("story.rs");
+        for part in source.split("say(\"").skip(1).chain(source.split("Step::Say(\"").skip(1)) {
+            let speaker = &part[..part.find('"').unwrap()];
+            if speaker.is_empty() || speaker.contains('{') {
+                continue;
+            }
+            let (_, id) = who.iter().find(|(n, _)| *n == speaker)
+                .unwrap_or_else(|| panic!("{speaker} speaks but has no person: add them to a map and this table"));
+            assert!(
+                crate::map::MAP_NAMES.iter().any(|m| crate::map::get(m).people.iter().any(|p| p.name == *id)),
+                "{speaker} ({id}) stands on no map"
+            );
+        }
+    }
+
     /// The flags a player gathers, in the order chapters 1 and 2 hand them out.
     const ALONG: &[&[&str]] = &[
         &[],
@@ -1390,7 +1540,7 @@ mod tests {
         &["eels_reeds", "crabs_shallows"],
         &["snapper", "flour", "loop_seen", "eels_pond"],
         &["ch4_done"],
-        &["spit", "harl_mine", "permit"],
+        &["spit", "harl_mine", "permit", "permit_shown"],
         &["mine_road_seen", "cobb_met", "slimes_road", "mine_seen"],
         &["bats_west", "pick", "slimes_east"],
         &["deep_seen", "bats_deep"],
@@ -1434,7 +1584,7 @@ mod tests {
                 story.class = Some(Class::Mage);
             }
             story.flags.extend(flags.iter().map(|f| f.to_string()));
-            for who in ["bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "vet", "whiskers", "sage_1", "rook", "oswin", "cobb", "pick", "drone"] {
+            for who in ["bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "guard_north", "vet", "whiskers", "sage_1", "rook", "oswin", "cobb", "pick", "drone"] {
                 walk(&story.talk(who), &story);
             }
             for map in crate::map::MAP_NAMES {
@@ -1547,6 +1697,9 @@ mod tests {
                 story.talk("smith")
             } else if goal.contains("Mayor Gorrin") {
                 story.talk("gorrin")
+            } else if goal.contains("Show the guard") {
+                assert!(story.road_closed("north").is_some(), "the guard lets you by unchecked");
+                story.talk("guard_north")
             } else if goal.contains("mine road") {
                 assert!(story.road_closed("north").is_none(), "the mine road is still closed");
                 story.arrive("mine_road", "north")

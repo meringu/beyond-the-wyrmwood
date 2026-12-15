@@ -136,6 +136,8 @@ pub fn twinkle(time: Res<Time>, mut q: Query<(&Glint, &mut Transform, &mut Visib
 }
 
 const FEET_RADIUS: f32 = 5.0;
+/// The z of a dark map's dark sheet: above anything standing (`z::depth` is about 10), below the interface (500).
+pub const DARK_Z: f32 = 20.0;
 
 /// Mark everything a map blocks on the walking grid; returns the solid rectangles (centre, half size).
 pub fn block(map: &MapData, nav: &mut NavGrid, present: &dyn Fn(&str) -> bool) -> Vec<(Vec2, Vec2)> {
@@ -208,6 +210,15 @@ pub fn spawn(
         Anchor::BOTTOM_LEFT,
         Transform::from_xyz(0.0, 0.0, 0.0),
     ));
+    if let Some(dark) = &map.dark {
+        // over everything standing on the map (their z is about 10), under the interface
+        commands.spawn((
+            MapEntity,
+            Sprite::from_image(asset_server.load(dark)),
+            Anchor::BOTTOM_LEFT,
+            Transform::from_xyz(0.0, 0.0, DARK_Z),
+        ));
+    }
     for o in &map.objects {
         standing(commands, asset_server, &o.sprite, Vec2::new(o.x, o.y));
     }
