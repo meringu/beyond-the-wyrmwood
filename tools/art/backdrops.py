@@ -1,7 +1,7 @@
 """Fight backdrops, drawn from the area's own tiles and sprites: the training yard, the inn's cellar and the Fields.
 
-python3 tools/art/backdrops.py   -> assets/textures/ui/battle_yard.png, battle_cellar.png, battle_fields.png, battle_woods.png,
-                                   battle_river.png
+python3 tools/art/backdrops.py [name ...]  -> assets/textures/ui/battle_yard.png, battle_cellar.png, battle_fields.png,
+                                   battle_woods.png, battle_river.png, battle_hill.png, battle_mine.png
 (800 x 400, centred on screen)
 
 The fighters stand on the lower two thirds; the top third is scenery (a tree line, a cellar wall).
@@ -148,6 +148,51 @@ def river():
     im.save(os.path.join(OUT, "battle_river.png"))
 
 
+def hill():
+    # the end of the mine road: the rocky hill across the top with pines on it, the mine's mouth in it and its two
+    # lanterns, a cart and rubble on the grass; the fight is on the grass in front
+    s = Scene("grass", cols=W // 16, rows=H // 16, w=W, h=H)
+    s.areas = [("hill", lambda x, y: y <= 7 or (22 <= x <= 30 and y <= 8))]
+    im, _ = s.ground()
+    rng = random.Random(17)
+    for row, base in enumerate([40, 64, 88, 110]):
+        x = -20 + row * 13
+        while x < W:  # pines on the hill, the back ones first, none in front of the mouth
+            spr = T("woods/pine_tree.png")
+            if not 330 < x + spr.width // 2 < 470:
+                im.alpha_composite(spr, (x, base + rng.randrange(-4, 4) - spr.height))
+            x += spr.width + rng.randrange(4, 40)
+    for n, x, b in [("mine/mine_entrance.png", 368, 144), ("mine/lantern.png", 346, 150), ("mine/lantern.png", 438, 150),
+                    ("mine/mine_cart.png", 560, 176), ("mine/ore_rock.png", 150, 168), ("mine/rubble.png", 250, 172),
+                    ("mine/rubble.png", 640, 160), ("objects/rock.png", 60, 160), ("objects/rock.png", 720, 170)]:
+        spr = T(n)
+        im.alpha_composite(spr, (x, b - spr.height))
+    im.save(os.path.join(OUT, "battle_hill.png"))
+
+
+def mine():
+    # a gallery of the Old Mine: the rock wall across the top, lanterns and supports along it, ore and a cart on
+    # rails; dark away from the lanterns (scenes.darken, as the mine's maps)
+    from scenes import darken
+    s = Scene("mine_floor", cols=W // 16, rows=H // 16, w=W, h=H)
+    s.areas = [("rock", lambda x, y: y <= 7)]
+    s.rails = {(x, 12) for x in range(W // 16)}
+    im, _ = s.ground()
+    s.draw_rails(im)
+    things = [("mine/support.png", 96, 150), ("mine/lantern.png", 180, 146), ("mine/ore_rock.png", 250, 160),
+              ("mine/support.png", 380, 150), ("mine/lantern.png", 470, 146), ("mine/mine_cart.png", 540, 204),
+              ("mine/support.png", 660, 150), ("mine/lantern.png", 744, 146), ("mine/rubble.png", 30, 164),
+              ("mine/rubble.png", 320, 168), ("mine/scrap.png", 610, 160)]
+    lights = []
+    for n, x, b in things:
+        spr = T(n)
+        im.alpha_composite(spr, (x, b - spr.height))
+        if "lantern" in n:
+            lights.append((x + 10, b - 20))
+    im = darken(im, lights, radius=90, unlit=lambda x, y: y < 7 * 16 - 8)
+    im.save(os.path.join(OUT, "battle_mine.png"))
+
+
 # The rows of a backdrop a phone held sideways shows behind the fighters' heads. Scenery has to be there, not above
 # it (the first woods backdrop put its trees above, and its fights looked like an empty lawn).
 SHOWN = (90, 170)
@@ -160,13 +205,14 @@ def check(name):
     return None if plain < 0.8 else f"battle_{name}.png: the part a phone shows is {plain:.0%} bare ground"
 
 
+ALL = {"yard": yard, "cellar": cellar, "fields": fields, "woods": woods, "river": river, "hill": hill, "mine": mine}
+
 if __name__ == "__main__":
+    import sys
     os.makedirs(OUT, exist_ok=True)
-    yard()
-    cellar()
-    fields()
-    woods()
-    river()
-    problems = [p for p in map(check, ["yard", "cellar", "fields", "woods", "river"]) if p]
+    names = sys.argv[1:] or list(ALL)  # e.g. `backdrops.py mine`: only that one
+    for n in names:
+        ALL[n]()
+    problems = [p for p in map(check, names) if p]
     if problems:
         raise SystemExit("\n".join(problems))

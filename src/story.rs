@@ -167,12 +167,12 @@ impl Story {
 
     pub fn max_hp(&self) -> i32 {
         let base = self.class.map_or(20, |c| c.base_hp() + c.growth() * (self.level() - 1));
-        base + if self.gear.contains("vest") { 8 } else { 0 }
+        base + if self.gear.contains("vest") { 8 } else { 0 } + if self.gear.contains("plate") { 10 } else { 0 }
     }
 
     pub fn attack(&self) -> i32 {
         let base = self.class.map_or(4, |c| c.base_attack() + self.level() - 1);
-        base + if self.gear.contains("sword") { 2 } else { 0 }
+        base + if self.gear.contains("sword") { 2 } else { 0 } + if self.gear.contains("steel") { 2 } else { 0 }
     }
 
     /// Pip covers a role you don't: a Rogue, or a Fighter if you are the Rogue.
@@ -238,8 +238,35 @@ impl Story {
         if !has("pip_joined") {
             return self.objective.clone();
         }
-        let line = if has("ch4_done") {
-            "Chapter 5, the Old Mine, is on its way"
+        let line = if has("ch5_done") {
+            "Chapter 6, the Wyrmwood, is on its way"
+        } else if has("ch4_done") {
+            return if !has("spit") {
+                "Ask Mum what needs doing (the inn)"
+            } else if !has("harl_mine") {
+                "See Smith Harl about the spit (the smithy)"
+            } else if !has("permit") {
+                "Ask Mayor Gorrin to open the mine (the hall)"
+            } else if !has("mine_road_seen") {
+                "Take the mine road north (from the square)"
+            } else if !has("cobb_met") && !has("pick") {
+                "Talk to the old miner (outside the mine)"
+            } else if !has("pick") {
+                "Find Cobb's pick (the mine's west gallery)"
+            } else if !has("deep_seen") {
+                "Climb down the old shaft (the mine's north end)"
+            } else if !has("golem") {
+                "Find what clanks in the deep mine"
+            } else if !has("spit_mended") {
+                "Take the metal to Smith Harl (the smithy)"
+            } else if !has("feast") {
+                "Go to the Harvest Feast (the inn)"
+            } else if !has("pip_duel") {
+                "Meet Pip at the training dummy (the yard)"
+            } else {
+                "Talk to Dad, in private (home)"
+            }
+            .into();
         } else if has("ch3_done") {
             let bank = self.bank();
             return if !has("letter") {
@@ -360,6 +387,36 @@ impl Story {
         ]
     }
 
+    /// Chapter 5 begins at the inn: the feast is nearly ready, but the roasting spit has snapped.
+    fn chapter_five_start(&self) -> Vec<Step> {
+        vec![
+            line("CHAPTER 5: THE OLD MINE"),
+            say("Hilde", "Rumps, flour, sage. The feast's nearly ready. But Harl came by in a state."),
+            say("Hilde", "The big roasting spit's snapped in two. Go and see him at the smithy, would you, love?"),
+            say("Pip", "A feast with no spit is just a very big salad."),
+            Step::Set("spit"),
+            Step::Goal,
+        ]
+    }
+
+    /// The end of Act 1: Dad, in private, asks you to go past the Wyrmwood.
+    fn bram_in_private(&self) -> Vec<Step> {
+        vec![
+            say("Bram", "Shut the door. ...Good. Sit down."),
+            say("Bram", "You went down the Old Mine. All the way? Then you saw the wall. Grey, and warm."),
+            say("Bram", "I went down there at your age. I've never told anyone. Not even your mother."),
+            say("Bram", "Every night I dream the same dream. Past the Wyrmwood there's a door. Iron, with little lights."),
+            say("Bram", "I've never been. But I know the way there, like you know your own front step."),
+            say("Bram", "I'd go myself. I can't. Every time I try, my feet turn round and walk me home."),
+            say("Bram", "So I'm asking you. Go past the Wyrmwood. Find the door. Tell me what's behind it."),
+            say("Bram", "Not a word to your mother. Take Pip. And whatever you find, {name}: come home."),
+            Step::Set("ch5_done"),
+            line("END OF CHAPTER 5, AND OF ACT 1."),
+            line("Act 2, Into the Wyrmwood, begins in chapter 6."),
+            Step::Goal,
+        ]
+    }
+
     /// Text with the hero's name filled in.
     pub fn fill(&self, text: &str) -> String {
         let name = if self.name.is_empty() { "you" } else { &self.name };
@@ -372,7 +429,9 @@ impl Story {
             "pip" => !self.has("rats_reported"),
             "pip_gate" => self.has("rats_reported") && !self.has("pip_joined"),
             "whiskers" => self.has("whiskers_home"),
-            "oswin" => true,
+            "oswin" | "cobb" => true,
+            "pick" => !self.has("pick"),
+            "drone" => self.has("golem"),
             "sage_1" | "sage_2" | "sage_3" => !self.has(who),
             _ => true,
         }
@@ -383,6 +442,7 @@ impl Story {
     pub fn wanted(&self, who: &str) -> bool {
         match who {
             "sage_1" | "sage_2" | "sage_3" => self.has("herbs_quest") && !self.has(who),
+            "pick" => self.has("cobb_met") && !self.has("pick"),
             _ => false,
         }
     }
@@ -397,7 +457,7 @@ impl Story {
                 id: f.name.as_str(),
                 sprite: f.sprite.as_str(),
                 feet: Vec2::new(f.x, f.y),
-                wanders: !matches!(f.name.as_str(), "scarecrow" | "boar_chief" | "snapper"),
+                wanders: !matches!(f.name.as_str(), "scarecrow" | "boar_chief" | "snapper" | "golem"),
             })
             .collect();
         if map == "cellar" && self.has("rats_quest") {
@@ -422,6 +482,25 @@ impl Story {
                 Step::Set("river_seen"),
                 line("The Millrun. Wide and blue and perfectly still. Not a ripple. Rivers aren't meant to do that."),
                 say("Pip", "There's the mill. And something very big is sitting on the bridge."),
+                Step::Goal,
+            ],
+            "mine_road" if !self.has("mine_road_seen") => vec![
+                Step::Set("mine_road_seen"),
+                line("The guard reads the permit twice, once upside down, and lets you by."),
+                line("The north road ends at the Old Mine, at the foot of the hill. An old man sits by it, watching it."),
+                Step::Goal,
+            ],
+            "mine" if !self.has("mine_seen") => vec![
+                Step::Set("mine_seen"),
+                line("The Old Mine. Cold, dark and dripping. Somewhere far below, something goes clank. Then clank."),
+                say("Pip", "I'm not scared. I'm alert. It's different."),
+                Step::Goal,
+            ],
+            "mine_deep" if !self.has("deep_seen") => vec![
+                Step::Set("deep_seen"),
+                line("You dig through the fallen rock with Cobb's pick and climb down the ladder."),
+                line("Down here it's warm. The clanking is slow and steady, like a heartbeat made of pans."),
+                line("An old bedroll lies by the ladder. You can rest on it."),
                 Step::Goal,
             ],
             "hearthvale" if door == "west" && !self.has("loop_seen") => vec![
@@ -466,7 +545,17 @@ impl Story {
         Some(match door {
             "east_road" if self.has("pip_joined") => return None,
             "east_road" => vec![say("Guard", "Nobody goes to the Fields alone. Elder's orders.")],
+            "north" if self.has("permit") => return None,
+            "north" if self.has("harl_mine") => vec![
+                say("Guard", "The Old Mine is closed. For your safety. Unless you have a permit. Which you don't."),
+                say("Pip", "The Mayor gives permits. Probably. He gives a lot of things."),
+            ],
             "north" => vec![say("Guard", "The Old Mine is closed. For your safety. Move along, small... villager.")],
+            "shaft" if self.has("pick") => return None,
+            "shaft" => vec![
+                line("The old shaft is filled with fallen rock. The rails run up to it and stop. You'd need a pick."),
+                say("Pip", "The old miner outside might have one. Old miners have picks. That's what makes them miners."),
+            ],
             "woods" if self.has("ch2_done") => return None,
             "river" if self.has("ch3_done") => return None,
             "west" if self.has("snapper") => return None,
@@ -494,6 +583,18 @@ impl Story {
             "pip" => self.pip(),
             "pip_gate" => self.pip_gate(),
             "hilde" => self.hilde(),
+            "gorrin" if self.has("harl_mine") && !self.has("permit") => vec![
+                say("Mayor Gorrin", "A request to enter the closed mine! How wonderfully... curious of you."),
+                line("He writes something in a small black book first. Then, on a card, a permit."),
+                say("Mayor Gorrin", "Do report anything you find down there. Especially anything that blinks."),
+                Step::Set("permit"),
+                line("You got a permit for the Old Mine."),
+                Step::Goal,
+            ],
+            "gorrin" if self.has("golem") => vec![
+                say("Mayor Gorrin", "You went into the mine! And came back out. How very... informative."),
+                say("Mayor Gorrin", "Sixty-four, still. Good. Good good good."),
+            ],
             "gorrin" => vec![
                 say("Mayor Gorrin", "Good morrow, fellow human of ordinary dimensions!"),
                 say("Mayor Gorrin", "I have counted the village again. Sixty-four. It is always sixty-four. A lovely, round number."),
@@ -504,6 +605,18 @@ impl Story {
             "vet" => self.vet(),
             "rook" => self.rook(),
             "oswin" => self.oswin(),
+            "cobb" => self.cobb(),
+            "pick" => vec![
+                Step::Set("pick"),
+                Step::Recast,
+                line("You pick up Cobb's pickaxe. 'C.C.' is cut into the handle, and under it, '38'."),
+                Step::Goal,
+            ],
+            "drone" => vec![
+                line("The golem's rust has come off in flakes. Under it the metal is smooth and grey, with a plate:"),
+                line("MAINTENANCE UNIT M-4. PROPERTY OF THE ARCHIVE. ITERATION 38."),
+                say("Pip", "Golems don't have serial numbers. Do they? They don't."),
+            ],
             "whiskers" => vec![line("Whiskers purrs. All four ears turn towards you, one pair at a time.")],
             "sage_1" => self.sage_pick("sage_1"),
             "sage_2" => self.sage_pick("sage_2"),
@@ -511,6 +624,33 @@ impl Story {
             "guard" => vec![say("Guard", "Move along. Nothing to see. Everything is normal.")],
             _ => vec![line("They nod politely.")],
         }
+    }
+
+    fn cobb(&self) -> Vec<Step> {
+        if self.has("golem") {
+            return vec![
+                say("Cobb", "It's stopped. The clanking. Forty years, and it's stopped."),
+                say("Cobb", "...I don't know what I'm meant to do now. Sit here, I suppose."),
+            ];
+        }
+        if self.has("cobb_met") {
+            return vec![say("Cobb", "West gallery for my pick. Mind the bats. They're new. Everything's new, every year.")];
+        }
+        let mut s = vec![
+            Step::Set("cobb_met"),
+            say("Cobb", "Cobb. Last miner in Hearthvale. They shut her forty years back, the day the clanking started."),
+            say("Cobb", "I've sat here ever since. Waiting for it to stop. It hasn't."),
+            say("Pip", "Forty years? You've been sitting here for forty years?"),
+            say("Cobb", "Has it been? Feels like I sat down this morning."),
+        ];
+        if self.has("pick") {
+            s.push(say("Cobb", "That's my pick you've got. Keep it. The old shaft's at the north end. Dig on down."));
+        } else {
+            s.push(say("Cobb", "The way down's the old shaft, at the north end. It fell in. You'll want a pick."));
+            s.push(say("Cobb", "Mine's in the west gallery, where I dropped it, running. Mind the bats."));
+        }
+        s.push(Step::Goal);
+        s
     }
 
     fn oswin(&self) -> Vec<Step> {
@@ -681,6 +821,12 @@ impl Story {
     fn bram(&self) -> Vec<Step> {
         if !self.named() {
             return vec![say("Bram", "Elder Wenna's lodge is south-east, past the teepees. Go on, she's expecting you. Probably.")];
+        }
+        if self.has("ch5_done") {
+            return vec![say("Bram", "The Wyrmwood's south, past the teepees. ...Not yet. When you're ready. (Chapter 6 is on its way.)")];
+        }
+        if self.has("pip_duel") {
+            return self.bram_in_private();
         }
         let mut s = vec![];
         if !self.has("bram_named") {
@@ -853,9 +999,40 @@ impl Story {
                 Step::Rest,
                 line("You have dinner. Health and potions restored."),
                 Step::Set("ch4_done"),
-                line("END OF CHAPTER 4. The Old Mine opens in chapter 5."),
+                line("END OF CHAPTER 4."),
+                Step::Then(|st: &Story| st.chapter_five_start()),
+            ]);
+            return s;
+        }
+        if self.has("ch4_done") && !self.has("spit") {
+            s.extend(self.chapter_five_start());
+            return s;
+        }
+        if self.has("spit_mended") && !self.has("feast") {
+            s.extend([
+                line("The Harvest Feast! All of Hearthvale crowds into the inn. Everyone sits where they sat last year."),
+                say("Mayor Gorrin", "Sixty-four! Splendid. Exactly as expected. Do carry on."),
+                line("Rumps, bread and sage. The spit turns. The bard plays his one song, and then plays it again."),
+                say("Hilde", "To our two heroes! Rats, cats, cows, boars, crabs, and a mine. Not bad for a week."),
+                say("Pip", "And now, the moment you've all been waiting for. The Harvest Tournament: {name} against Pip!"),
+                say("Pip", "Training yard, by the dummy. Bring your best. I've been saving a move."),
+                Step::Set("feast"),
+                Step::Rest,
+                line("You eat far too much. Health and potions restored."),
                 Step::Goal,
             ]);
+            return s;
+        }
+        if self.has("pip_duel") && !self.has("ch5_done") {
+            s.push(say("Hilde", "Your father went home early. He wants a word, he said. He never goes home early."));
+            return s;
+        }
+        if self.has("feast") && !self.has("pip_duel") {
+            s.push(say("Hilde", "Go on, the training yard. Everyone's watching. Well. I'm watching."));
+            return s;
+        }
+        if self.has("spit") && !self.has("ch5_done") {
+            s.push(say("Hilde", "Harl's at the smithy, love, fretting over that spit. The feast can't start without it."));
             return s;
         }
         if self.has("letter") && !self.has("ch4_done") {
@@ -886,12 +1063,45 @@ impl Story {
             s.push(say("Smith Harl", "Need a blade? Two hands to swing it, one to wave. Ha!"));
             s.push(line("He waves. With his third arm."));
         }
+        if self.has("spit") && !self.has("harl_mine") {
+            s.extend([
+                say("Smith Harl", "The feast spit. Snapped clean in two, and the feast is tomorrow. And no iron left in the valley."),
+                say("Smith Harl", "There's iron up the Old Mine. They shut it forty years back. Nobody remembers who shut it."),
+                say("Smith Harl", "The guard won't let anyone up the north road without the Mayor's say-so. Ask Gorrin?"),
+                Step::Set("harl_mine"),
+                Step::Goal,
+            ]);
+            return s;
+        }
+        if self.has("metal") && !self.has("spit_mended") {
+            s.extend([
+                say("Smith Harl", "Let's see it, then."),
+                line("He turns the plate over and over. 'This isn't iron. It's lighter than iron, and harder. It isn't anything.'"),
+                say("Smith Harl", "...It'll do. Watch this."),
+                line("He mends the spit with two hands and holds it steady with the third."),
+                say("Smith Harl", "There. Here's for your trouble. And there's enough left over for a sharper edge, and a vest."),
+                Step::Gold(30),
+                Step::Set("spit_mended"),
+                Step::Goal,
+            ]);
+            return s;
+        }
+        if self.has("harl_mine") && !self.has("metal") {
+            s.push(say("Smith Harl", "Up the north road, through the mine. Bring me iron. Any iron."));
+        }
         let mut options: Vec<(String, Vec<Step>)> = vec![];
         if !self.gear.contains("sword") {
             options.push(("Iron sword, +2 attack (25 gold)".into(), vec![Step::Buy("sword", 25)]));
         }
         if !self.gear.contains("vest") {
             options.push(("Padded vest, +8 health (20 gold)".into(), vec![Step::Buy("vest", 20)]));
+        }
+        // the mine's metal improves what you have: an edge on the iron sword, plates on the padded vest
+        if self.has("spit_mended") && self.gear.contains("sword") && !self.gear.contains("steel") {
+            options.push(("Mine-metal edge, +2 attack (45 gold)".into(), vec![Step::Buy("steel", 45)]));
+        }
+        if self.has("spit_mended") && self.gear.contains("vest") && !self.gear.contains("plate") {
+            options.push(("Mine-metal vest, +10 health (40 gold)".into(), vec![Step::Buy("plate", 40)]));
         }
         if options.is_empty() {
             s.push(say("Smith Harl", "You've bought me out. Come back when there's more iron in the valley."));
@@ -912,6 +1122,11 @@ impl Story {
             (_, "training_dummy") if !self.has("dummy") => vec![
                 line("The training dummy stares at nothing. It is ready."),
                 Step::Fight("dummy"),
+            ],
+            (_, "training_dummy") if self.has("feast") && !self.has("pip_duel") => vec![
+                line("Half of Hearthvale has followed you out to the yard. Pip is already there, stretching loudly."),
+                say("Pip", "Best of one. You and me, no help. Keep your potions, I'm not a monster. Ready?"),
+                Step::Fight("pip_duel"),
             ],
             (_, "training_dummy") => vec![line("The dummy has a new dent. It looks proud of it.")],
             (_, "quest_board") => {
@@ -961,6 +1176,25 @@ impl Story {
                 Step::Rest,
             ],
             ("mill", "sacks") => vec![line("Empty flour sacks, folded. Every one is stamped with the same number: 38.")],
+            ("mine_road", "signpost") => vec![line("OLD MINE. CLOSED. Under it, in newer paint: OPEN (WITH PERMIT).")],
+            ("mine_road", "mine_cart") => vec![line("A cart full of ore. You touch a lump of it. The ore is painted on.")],
+            (_, "ore_rock") => vec![line("A boulder with bright veins of ore. You knock on it. It sounds hollow.")],
+            ("mine", "notice") => vec![line("A notice on the post: MINE CLOSED. MINERS ACCOUNTED FOR: 1. Signed, 'The Management'.")],
+            ("mine", "mine_cart") => vec![line("The cart's wheels are rusted solid. Someone has oiled them anyway. Recently.")],
+            ("mine", "scrap") => vec![line("Smooth grey metal, half buried in the rock. A small teal light on it blinks, very slowly.")],
+            ("mine", "crate") => vec![line("A crate of candles. Every one the same length, and not one of them has ever been lit.")],
+            ("mine_deep", "bedroll") => vec![
+                line("An old miner's bedroll. The blanket is still warm, and nobody is here. You lie down for a moment."),
+                line("Health and potions restored."),
+                Step::Rest,
+            ],
+            ("mine_deep", "ladder") => vec![line("The ladder back up to the mine. One rung is newer than the rest. It's the 38th.")],
+            ("mine_deep", "dome_wall") if self.has("golem") => vec![
+                line("The rock just stops, and a smooth grey wall carries on. It hums. It curves away up into the dark."),
+                line("Like the inside of a bowl. A very, very big bowl."),
+                say("Pip", "Is that... the edge of the world? Does the world have an edge? I thought it just kept going."),
+            ],
+            ("mine_deep", "dome_wall") => vec![line("Behind the golem, the rock just stops. Something smooth and grey shines through.")],
             ("fields", "signpost") => vec![line("WEST: Hearthvale. EAST: Boarback Woods. SOUTH: crops. NORTH: also crops, eventually.")],
             (_, "signpost") => vec![line("WEST: Millrun. EAST: the Fields. NORTH: Old Mine. SOUTH: the Wyrmwood (DON'T).")],
             ("fields", "barn") => vec![line("Farmer Dunn's barn. The doors are shut. Inside, something hums. Probably a cow.")],
@@ -1023,6 +1257,40 @@ impl Story {
 
     fn won_lines(&self, fight: &str) -> Vec<Step> {
         match fight {
+            "golem" => vec![
+                line("The golem shudders, staggers back against the wall and stops. The clanking stops with it."),
+                line("Its rust falls away in flakes. Underneath, the metal is smooth and grey. A teal light blinks once."),
+                line("You prise a plate off it. It's warm. Harl wanted iron. This will have to do."),
+                say("Pip", "That wasn't a golem. Golems don't blink."),
+                Step::Set("metal"),
+                Step::Recast,
+                Step::Goal,
+            ],
+            "pip_duel" => vec![
+                Step::Then(|st: &Story| {
+                    let mut s = if st.has("duel_lost") {
+                        vec![
+                            say("Pip", "I win! I WIN! I mean. It was very close. Let's call it a draw."),
+                            say("Pip", "It's a draw that I won."),
+                        ]
+                    } else {
+                        vec![
+                            say("Pip", "You... won? Fine. FINE. That's one each, if you count the rumps. Which I do."),
+                            say("Pip", "Best of three. Next year. Same day. It's always the same day."),
+                        ]
+                    };
+                    s.extend([
+                        line("The crowd claps, one at a time, from left to right, and then all stop together."),
+                        say("Hilde", "Lovely, both of you. {name}, your father's gone home early. He wants a word. In private."),
+                        Step::Goal,
+                    ]);
+                    s
+                }),
+            ],
+            "slimes_road" => vec![say("Pip", "Slime. On my boots. On both my boots. How is it on both?")],
+            "bats_west" => vec![say("Pip", "Bats. Fine. Bats are just mice that made bad choices.")],
+            "slimes_east" => vec![say("Pip", "They wobbled in time. Did you see? Slimes shouldn't keep time.")],
+            "bats_deep" => vec![say("Pip", "The clanking's louder now. It's coming from the big cave, south.")],
             "snapper" => vec![
                 line("Old Snapper sinks down onto the planks and goes still."),
                 line("At that very moment the river starts to flow again, all at once, like a tap turned on."),
@@ -1129,6 +1397,14 @@ mod tests {
         &["eels_reeds", "crabs_shallows"],
         &["snapper", "flour", "loop_seen", "eels_pond"],
         &["ch4_done"],
+        &["spit", "harl_mine", "permit"],
+        &["mine_road_seen", "cobb_met", "slimes_road", "mine_seen"],
+        &["bats_west", "pick", "slimes_east"],
+        &["deep_seen", "bats_deep"],
+        &["golem", "metal", "spit_mended"],
+        &["feast", "duel_lost"],
+        &["pip_duel"],
+        &["ch5_done"],
     ];
 
     fn walk(steps: &[Step], story: &Story) {
@@ -1163,7 +1439,7 @@ mod tests {
                 story.class = Some(Class::Mage);
             }
             story.flags.extend(flags.iter().map(|f| f.to_string()));
-            for who in ["bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "vet", "whiskers", "sage_1", "rook", "oswin"] {
+            for who in ["bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "vet", "whiskers", "sage_1", "rook", "oswin", "cobb", "pick", "drone"] {
                 walk(&story.talk(who), &story);
             }
             for map in crate::map::MAP_NAMES {
@@ -1173,7 +1449,7 @@ mod tests {
                     walk(&story.look(&t.name, map), &story);
                 }
             }
-            for road in ["north", "east_road", "west", "woods", "river"] {
+            for road in ["north", "east_road", "west", "woods", "river", "shaft"] {
                 walk(&story.road_closed(road).unwrap_or_default(), &story);
             }
             for fight in crate::battle::rules::FIGHTS {
@@ -1207,7 +1483,7 @@ mod tests {
         }
     }
 
-    /// At every point of chapters 2 to 4, the goal line names something that can be done now, and doing
+    /// At every point of chapters 2 to 5, the goal line names something that can be done now, and doing
     /// everything it names in turn finishes the chapter.
     #[test]
     fn the_goal_line_never_strands_you() {
@@ -1239,7 +1515,7 @@ mod tests {
         apply(&mut story, pip);
         for _ in 0..40 {
             let goal = story.objective.clone();
-            if goal.starts_with("Chapter 5") {
+            if goal.starts_with("Chapter 6") {
                 return;
             }
             let steps = if goal.contains("Farmer Dunn") {
@@ -1271,6 +1547,31 @@ mod tests {
             } else if goal.contains("Old Snapper") {
                 story.flags.insert("snapper".into());
                 story.won("snapper")
+            } else if goal.contains("Smith Harl") {
+                story.talk("smith")
+            } else if goal.contains("Mayor Gorrin") {
+                story.talk("gorrin")
+            } else if goal.contains("mine road") {
+                assert!(story.road_closed("north").is_none(), "the mine road is still closed");
+                story.arrive("mine_road", "north")
+            } else if goal.contains("old miner") {
+                story.talk("cobb")
+            } else if goal.contains("Cobb's pick") {
+                assert!(story.present("mine", "pick") && story.wanted("pick"), "the pick isn't there to find");
+                story.talk("pick")
+            } else if goal.contains("old shaft") {
+                assert!(story.road_closed("shaft").is_none(), "the shaft is still closed");
+                story.arrive("mine_deep", "shaft")
+            } else if goal.contains("deep mine") {
+                story.flags.insert("golem".into());
+                story.won("golem")
+            } else if goal.contains("Harvest Feast") {
+                story.talk("hilde")
+            } else if goal.contains("training dummy") {
+                story.flags.insert("pip_duel".into());
+                story.won("pip_duel")
+            } else if goal.contains("Dad") {
+                story.talk("bram")
             } else if goal.contains("Boar Chief") {
                 story.flags.insert("boar_chief".into());
                 story.won("boar_chief")
@@ -1280,7 +1581,7 @@ mod tests {
             apply(&mut story, steps);
             assert!(story.objective != goal || goal.starts_with("Hunt boars"), "stuck on {goal:?}");
         }
-        panic!("chapter 4 never ended: {:?}", story.objective);
+        panic!("chapter 5 never ended: {:?}", story.objective);
     }
 
     #[test]

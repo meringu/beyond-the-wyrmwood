@@ -25,6 +25,8 @@ pub enum Move {
     Guard(&'static str),
     /// Calls another of its kind (a rat, a crow), if there's room.
     Summon(&'static str),
+    /// Mends itself by this much (the rust golem). Stagger it while it gets ready, and it never happens.
+    Repair(&'static str, i32),
 }
 
 impl Move {
@@ -338,6 +340,32 @@ const SNAPPER: &[Move] = &[
     Move::Charge("Raises its great claw"),
     Move::Big("CRUSH", 20),
 ];
+const SLIME: &[Move] = &[Move::Hit("Slaps", 8), Move::Charge("Swells up"), Move::All("SPLATTER", 10)];
+const BAT: &[Move] = &[Move::Hit("Bites", 8), Move::Guard("Flits up to the roof"), Move::Hit("Swoops", 10)];
+const GOLEM: &[Move] = &[
+    Move::Hit("Swings its arm", 14),
+    Move::Guard("Locks its plates"),
+    Move::Charge("Its eye flickers: REPAIR"),
+    Move::Repair("SELF-REPAIR", 30),
+    Move::Hit("Swings its arm", 14),
+    Move::Charge("Vents steam"),
+    Move::All("STEAM BLAST", 13),
+    Move::Hit("Swings its arm", 14),
+    Move::Charge("Winds up its piston"),
+    Move::Big("PISTON PUNCH", 26),
+];
+const PIP_DUEL: &[Move] = &[
+    Move::Hit("Jabs", 9),
+    Move::Guard("Dances about"),
+    Move::Hit("Jabs", 9),
+    Move::Charge("Says 'watch this'"),
+    Move::Big("SHOW-OFF SPIN", 18),
+];
+pub const SLIME_SPRITE: &str = "textures/mine/slime.png";
+pub const BAT_SPRITE: &str = "textures/mine/bat.png";
+pub const GOLEM_SPRITE: &str = "textures/mine/rust_golem.png";
+/// Pip as a foe, in the Harvest Tournament: facing the hero, like every foe.
+pub const PIP_FOE_SPRITE: &str = "textures/hearthvale/characters/pip_west.png";
 pub const CRAB_SPRITE: &str = "textures/river/river_crab.png";
 pub const EEL_SPRITE: &str = "textures/river/eel.png";
 pub const SNAPPER_SPRITE: &str = "textures/river/old_snapper.png";
@@ -389,6 +417,20 @@ fn eel(n: usize) -> Fighter {
     let mut e = foe("Eel", EEL_SPRITE, 24, 7, Some(Kind::Shock), EEL);
     e.step = n;
     e
+}
+
+/// A cave slime: soft and slow, it swells up and splatters everyone. Lightning sets it fizzing.
+fn slime(n: usize) -> Fighter {
+    let mut s = foe("Cave slime", SLIME_SPRITE, 40, 7, Some(Kind::Shock), SLIME);
+    s.step = n;
+    s
+}
+
+/// A cave bat: quick, and it flits up out of reach. A splash of water brings it down.
+fn bat(n: usize) -> Fighter {
+    let mut b = foe("Cave bat", BAT_SPRITE, 28, 6, Some(Kind::Water), BAT);
+    b.step = n;
+    b
 }
 
 fn crow(n: usize) -> Fighter {
@@ -448,12 +490,17 @@ pub fn reward(id: &str) -> (i32, i32) {
         "crabs_shallows" => (12, 34),
         "eels_pond" => (12, 34),
         "snapper" => (40, 75),
+        "slimes_road" => (10, 28),
+        "bats_west" | "slimes_east" => (12, 30),
+        "bats_deep" => (14, 32),
+        "golem" => (50, 60),
+        "pip_duel" => (25, 0),
         _ => (3, 3),
     }
 }
 
 /// Every fight there is, in the order a player meets them.
-pub const FIGHTS: [&str; 19] = [
+pub const FIGHTS: [&str; 25] = [
     "dummy",
     "rats_1",
     "rats_2",
@@ -473,12 +520,19 @@ pub const FIGHTS: [&str; 19] = [
     "crabs_shallows",
     "snapper",
     "eels_pond",
+    "slimes_road",
+    "bats_west",
+    "slimes_east",
+    "bats_deep",
+    "golem",
+    "pip_duel",
 ];
 
 impl Fight {
     pub fn new(id: &str, story: &Story) -> Self {
         let mut fighters = vec![hero(story, false)];
-        if story.has("pip_joined") {
+        // the Harvest Tournament: you against Pip, one on one
+        if story.has("pip_joined") && id != "pip_duel" {
             fighters.push(hero(story, true));
         }
         let party = fighters.len();
@@ -516,6 +570,20 @@ impl Fight {
                 boss.def = 3;
                 fighters.push(boss);
             }
+            "slimes_road" => fighters.extend([slime(0), slime(1)]),
+            "bats_west" => fighters.extend([bat(0), bat(1)]),
+            "slimes_east" => fighters.extend([slime(0), slime(2)]),
+            "bats_deep" => fighters.extend([bat(0), slime(1), bat(2)]),
+            "golem" => {
+                let mut boss = foe("Rust golem", GOLEM_SPRITE, 230, 18, Some(Kind::Water), GOLEM);
+                boss.def = 3;
+                fighters.push(boss);
+            }
+            "pip_duel" => {
+                let mut pip = foe("Pip", PIP_FOE_SPRITE, story.pip_max_hp(), 12, None, PIP_DUEL);
+                pip.def = 1;
+                fighters.push(pip);
+            }
             _ => fighters.push(rat(0)),
         }
         let mut f = Fight {
@@ -548,6 +616,10 @@ impl Fight {
             "crabs_bank" => "River crabs! They click their claws at you, in time with each other.".into(),
             id if id.starts_with("eels") => "Eels! Out of the water and not one bit happy about it.".into(),
             "crabs_shallows" => "A crab and an eel. They seem to have come to an arrangement.".into(),
+            "slimes_road" | "slimes_east" => "Cave slimes! They wobble towards you, in step.".into(),
+            id if id.starts_with("bats") => "Cave bats! They drop off the roof, squeaking.".into(),
+            "golem" => "The rust golem turns. Its one teal eye finds you. CLANK.".into(),
+            "pip_duel" => "The Harvest Tournament! Pip bows, very low, and nearly falls over.".into(),
             _ => "Rats! They look hungry, and slightly offended.".into(),
         }
     }
@@ -883,6 +955,13 @@ impl Fight {
                     self.say(Some(i), Some(i), None, format!("{name} {}. Hits on it are halved.", what.to_lowercase()));
                     self.fx(Fx::Guard);
                 }
+                Move::Repair(what, p) => {
+                    let f = &mut self.fighters[i];
+                    let healed = p.min(f.max_hp - f.hp);
+                    f.hp += healed;
+                    self.say(Some(i), Some(i), Some((healed, true)), format!("{name}: {what}! It mends {healed}."));
+                    self.fx(Fx::Heal);
+                }
                 Move::Summon(what) => {
                     // a boss calls one helper at a time, two at most standing with it (a boar is a lot of helper: one)
                     let most = if matches!(self.fighters[i].name.as_str(), "Scarecrow" | "Old Snapper") { 1 } else { 2 };
@@ -959,6 +1038,7 @@ impl Fight {
             Move::Charge(w) => format!("{w}..."),
             Move::Guard(w) => w.to_string(),
             Move::Summon(w) => w.to_string(),
+            Move::Repair(w, p) => format!("{w}: +{p}"),
         })
     }
 
@@ -1281,6 +1361,71 @@ mod tests {
         }
     }
 
+    /// The rust golem is winnable at the level a player reaches it (7), coming down the shaft hurt from the
+    /// galleries with two potions, playing sensibly or the way the playtest plays; every mine fight is winnable;
+    /// and someone who skipped every gallery fight (level 6) can still win it from a rest on the bedroll.
+    #[test]
+    fn the_mine_is_winnable() {
+        for class in Class::ALL {
+            for id in ["slimes_road", "bats_west", "slimes_east", "bats_deep", "golem"] {
+                let mut s = story_for(class, id);
+                if id == "golem" {
+                    s.hp = s.max_hp() * 2 / 3;
+                    s.pip_hp = s.pip_max_hp() * 2 / 3;
+                    s.potions = 2;
+                }
+                for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+                    let (out, turns, hp, _) = play(&s, id);
+                    assert_eq!(out, Outcome::Won, "{class:?} L{} lost {id} playing {how}", s.level());
+                    if id == "golem" {
+                        println!("{class:?} L{} {how}: {turns} turns, {hp} hp left", s.level());
+                    }
+                }
+            }
+            let s = story_for(class, "slimes_road");
+            let (out, turns, hp, _) = sensible(&s, "golem");
+            println!("{class:?} L{} golem with no gallery fights: {out:?} in {turns} turns, {hp} hp left", s.level());
+            assert_eq!(out, Outcome::Won, "{class:?} L{} lost to the golem without the galleries", s.level());
+        }
+    }
+
+    /// Staggering the golem while its eye flickers stops the repair; left alone, it mends.
+    #[test]
+    fn staggering_the_golem_stops_its_repair() {
+        for stagger in [false, true] {
+            let mut f = Fight::new("golem", &story_for(Class::Fighter, "golem"));
+            let g = f.party;
+            f.fighters[g].step = 2; // its eye is flickering: REPAIR next
+            f.fighters[g].hp = 100;
+            f.fighters[g].staggered = stagger;
+            for _ in 0..f.party {
+                f.play(Action::Guard, g);
+            }
+            assert_eq!(f.fighters[g].hp, 100, "staggered: {stagger}: it mended while getting ready");
+            // and the next turn: the repair itself (or, staggered, the swing after it)
+            for _ in 0..f.party {
+                f.play(Action::Guard, g);
+            }
+            assert_eq!(f.fighters[g].hp > 100, !stagger, "staggered: {stagger}, hp {}", f.fighters[g].hp);
+        }
+    }
+
+    /// The Harvest Tournament is you against Pip alone, and every class can win it from the feast's rest.
+    #[test]
+    fn the_duel_is_one_on_one_and_winnable() {
+        for class in Class::ALL {
+            let s = story_for(class, "pip_duel");
+            let f = Fight::new("pip_duel", &s);
+            assert_eq!(f.party, 1, "Pip fights for both sides");
+            assert_eq!(f.fighters[1].name, "Pip");
+            for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+                let (out, turns, hp, _) = play(&s, "pip_duel");
+                println!("{class:?} L{} duel {how}: {out:?} in {turns} turns, {hp} hp left", s.level());
+                assert_eq!(out, Outcome::Won, "{class:?} lost the duel playing {how}");
+            }
+        }
+    }
+
     /// Every upgrade changes what its skill does, and Pip has one from level 4.
     #[test]
     fn every_upgrade_does_something() {
@@ -1453,7 +1598,7 @@ mod tests {
     #[test]
     fn bosses_punish_button_mashing() {
         for class in Class::ALL {
-            for id in ["rat_king", "scarecrow", "boar_chief", "snapper"] {
+            for id in ["rat_king", "scarecrow", "boar_chief", "snapper", "golem"] {
                 let mut f = Fight::new(id, &story_for(class, id));
                 while f.outcome() == Outcome::Going {
                     let t = f.foes().next().unwrap().0;

@@ -14,10 +14,21 @@ from scenes import ENTRANCES
 from sheets import ROOT, OUT, scale
 
 
+def dark(s, im):
+    """A mine is dark but for its lanterns (scenes.darken), the rock darkest. Only the ground is darkened in the game:
+    what stands on it is drawn as it is."""
+    if not getattr(s, "dark", False):
+        return im
+    from scenes import darken
+    lights = [(x + 10, b - 20) for n, spr, x, b in s.objects if n == "lantern"] + getattr(s, "lights", [])
+    return darken(im, lights, unlit=lambda x, y: s.terrain((x + 8) // 16, (y + 8) // 16) == "rock")
+
+
 def build(name):
     level = LEVELS[name]()
     s = level.scene
     im, problems = s.render(people=level.people + level.foes)
+    im = dark(s, im)
     problems += layout_problems(level)
     return level, im, problems
 
@@ -45,6 +56,8 @@ def export(name, level, levels):
     for n, spr, x, b in flat:
         ground.alpha_composite(spr, (x, b - spr.height))
     s.fences(ground)
+    s.draw_rails(ground)
+    ground = dark(s, ground)
     H = s.h
     up = lambda r: [r[0], H - r[3], r[2], H - r[1]]  # level rect (y down) -> game rect (y up)
     objects = []

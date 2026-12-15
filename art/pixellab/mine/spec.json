@@ -57,6 +57,15 @@
     "style": "foe_style",
     "seed": 5
    }
+  ],
+  "pick": [
+   32,
+   32,
+   "a miner's pickaxe lying flat: a curved iron head pointed at both ends, on a straight wooden handle, small in the middle of the canvas with empty space all round",
+   {
+    "seed": 12,
+    "cropped_from": "32x32, rows 6-24 (the canvas trimmed to the drawing)"
+   }
   ]
  }
 }

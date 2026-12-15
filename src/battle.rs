@@ -240,7 +240,12 @@ struct Finish<'w> {
 impl Finish<'_> {
     fn end(&mut self, fight: &Fight, story: &mut Story) {
         story.potions = fight.potions;
-        if fight.outcome() == Outcome::Won {
+        // the Harvest Tournament is friendly: lose it and the feast goes on (Pip wins, and calls it a draw)
+        let friendly = fight.id == "pip_duel" && fight.outcome() == Outcome::Lost;
+        if friendly {
+            story.flags.insert("duel_lost".into());
+        }
+        if fight.outcome() == Outcome::Won || friendly {
             // a hero who went down gets up with a little health
             let up = |h: &rules::Fighter| h.hp.max(h.max_hp / 4).max(1);
             story.hp = up(fight.hero());
@@ -374,7 +379,7 @@ fn scale(f: &rules::Fighter) -> f32 {
         // a crow is a bird, not a man in a hat: smaller than the scarecrow
         rules::CROW_SPRITE => SCALE * 0.75,
         // already drawn big: at twice its size it would fill a phone held sideways
-        rules::CHIEF_SPRITE | rules::SNAPPER_SPRITE => SCALE * 0.8,
+        rules::CHIEF_SPRITE | rules::SNAPPER_SPRITE | rules::GOLEM_SPRITE => SCALE * 0.8,
         // a young crab is half grown
         rules::CRAB_SPRITE if f.name == "Young crab" => SCALE * 0.75,
         _ => SCALE,
@@ -394,6 +399,10 @@ fn height(f: &rules::Fighter) -> f32 {
             rules::CRAB_SPRITE => 17.0,
             rules::EEL_SPRITE => 24.0,
             rules::SNAPPER_SPRITE => 36.0,
+            rules::SLIME_SPRITE => 12.0,
+            rules::BAT_SPRITE => 17.0,
+            rules::GOLEM_SPRITE => 44.0,
+            rules::PIP_FOE_SPRITE => 26.0,
             _ if f.hero => 26.0,
             _ => 30.0,
         }
@@ -443,6 +452,8 @@ fn draw(
         "fields" => "textures/ui/battle_fields.png",
         "woods" => "textures/ui/battle_woods.png",
         "river" => "textures/ui/battle_river.png",
+        "mine_road" => "textures/ui/battle_hill.png",
+        "mine" | "mine_deep" => "textures/ui/battle_mine.png",
         "hearthvale" => "textures/ui/battle_yard.png",
         _ => "textures/ui/battle_cellar.png",
     };

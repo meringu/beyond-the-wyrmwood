@@ -1,4 +1,4 @@
-// Plays chapters 1 to 4 in a phone-sized browser, tapping like a player, and saves screenshots on the way.
+// Plays chapters 1 to 5 in a phone-sized browser, tapping like a player, and saves screenshots on the way.
 //
 //   trunk build --release --dist /tmp/bw-dist
 //   node tools/playtest.cjs /tmp/bw-dist [out-dir] [class 1-3]
@@ -7,6 +7,7 @@
 //   FROM=woods node tools/playtest.cjs ...    starts from a save in the Fields by the road east, chapter 2 done
 //   FROM=den node tools/playtest.cjs ...      starts in the Boar Chief's den, every boar beaten: the walk home
 //   FROM=river node tools/playtest.cjs ...    starts in the inn at the start of chapter 4, the letter for the mill given
+//   FROM=mine node tools/playtest.cjs ...     starts in the inn at the end of chapter 4 (level 6, both upgrades): chapter 5
 //   UPRIGHT=1 node tools/playtest.cjs ...     plays with the phone held upright
 //
 // A tap that doesn't start what it should (a talk, a fight) is tried again, as a player would, and logged.
@@ -78,6 +79,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         "tonic", "bess_cured", "herbs_done", "ch2_done", "woods_seen", "rook_met", "boars_west", "boars_camp",
         "boars_hollow", "boars_ridge", "boar_chief", "up_" + { Fighter: "heavy_bash", Mage: "flood", Rogue: "deep_expose" }[cls],
         "ch3_done", "letter"], objective: "Take the letter to the mill (east, past Rook's camp)" };
+    await page.evaluate((t) => localStorage.setItem("beyond-the-wyrmwood/slot0", t), JSON.stringify({ version: 2, story }));
+  } else if (from === "mine") {
+    // chapter 4 done, flour delivered, dinner eaten (level 6, both upgrades); Mum has the next job
+    const ups = { Fighter: ["heavy_bash", "wide_cleave"], Mage: ["flood", "chain_spark"], Rogue: ["deep_expose", "keen_twin"] }[cls];
+    const story = { map: "inn", position: [144, 34], name: "Rowan", class: cls, hp: { Fighter: 59, Mage: 43, Rogue: 50 }[cls], pip_hp: cls === "Rogue" ? 59 : 50, potions: 3, gold: 330, xp: 524,
+      flags: ["intro", "bram_named", "hilde_named", "board", "dummy", "rats_quest", "cellar_seen", "rats_1", "rats_2",
+        "rat_king", "rats_reported", "pip_joined", "herbs_quest", "bess_quest", "fields_seen", "vet_met", "sage_1",
+        "sage_2", "sage_3", "crows_road", "rats_meadow", "crows_crops", "pasture", "scarecrow", "whiskers_home",
+        "tonic", "bess_cured", "herbs_done", "ch2_done", "woods_seen", "rook_met", "boars_west", "boars_camp",
+        "boars_hollow", "boars_ridge", "boar_chief", "up_" + ups[0], "up_" + ups[1], "ch3_done", "letter", "river_seen",
+        "oswin_met", "crabs_bank", "eels_reeds", "crabs_shallows", "snapper", "flour", "eels_pond", "loop_seen", "ch4_done"],
+      objective: "Chapter 5, the Old Mine, is on its way" };
     await page.evaluate((t) => localStorage.setItem("beyond-the-wyrmwood/slot0", t), JSON.stringify({ version: 2, story }));
   } else if (from === "woods") {
     // chapter 2 done, Mum has asked for the rumps; standing in the Fields by the road east
@@ -308,7 +321,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 60 && (await state()).mode === "Title"; i++) { await key("Enter"); await sleep(500); }
 
   let s;
-  if (from !== "river") {
+  if (from !== "river" && from !== "mine") {
   if (from === "woods" || from === "den") {
     const start = from === "den" ? "woods" : "fields";
     await until(`the ${start} map`, (s) => s.map === start, 90);
@@ -482,6 +495,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
 
   // ---- chapter 4: Millrun River
+  if (from !== "mine") {
   // 1. out of the inn, east through the Fields and the woods to the Millrun
   const innOut4 = (await map("inn")).exits.find((e) => e.to === "hearthvale");
   await walkTo(innOut4.x, innOut4.y, "hearthvale");
@@ -543,6 +557,110 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   s = await state();
   console.log("end of chapter 4:", s.objective, `level ${s.level}`, `xp ${s.xp}`, `gold ${s.gold}`);
   if (!s.flags.includes("ch4_done")) throw new Error("chapter 4 not finished");
+  } else {
+    await until("the inn", (s) => s.map === "inn", 90);
+    await sleep(1500);
+  }
+
+  // ---- chapter 5: the Old Mine
+  // 1. Mum (the spit), Harl (iron in the mine), the Mayor (a permit)
+  if (!(await state()).flags.includes("spit")) await talkTo("inn", "hilde");
+  console.log("chapter 5:", (await state()).objective);
+  const innOut5 = (await map("inn")).exits.find((e) => e.to === "hearthvale");
+  await walkTo(innOut5.x, innOut5.y, "hearthvale");
+  const smithy5 = await exit("hearthvale", "smithy");
+  await tapUntil("the smithy", async () => [smithy5.x, smithy5.y], (s) => s.map === "smithy", 4, 60);
+  await talkTo("smithy", "smith");
+  console.log("after Harl:", (await state()).objective);
+  const smithyOut = (await map("smithy")).exits[0];
+  await walkTo(smithyOut.x, smithyOut.y, "hearthvale");
+  const north5 = await exit("hearthvale", "north");
+  await tapUntil("the mine road (closed)", async () => [north5.x, north5.y], (s) => s.mode === "Talk", 4, 60);
+  await snap("mine-road-closed");
+  await talkThrough();
+  const hall5 = await exit("hearthvale", "mayors_hall");
+  await tapUntil("the hall", async () => [hall5.x, hall5.y], (s) => s.map === "hall", 4, 60);
+  await talkTo("hall", "gorrin");
+  console.log("after Gorrin:", (await state()).objective);
+  const hallOut = (await map("hall")).exits[0];
+  await walkTo(hallOut.x, hallOut.y, "hearthvale");
+  // 2. up the north road to the mine: Cobb, the slimes by the cart
+  await tapUntil("the mine road", async () => [north5.x, north5.y], (s) => s.map === "mine_road", 4, 60);
+  await sleep(1500);
+  await snap("mine-road");
+  await talkThrough();
+  await talkTo("mine_road", "cobb");
+  console.log("after Cobb:", (await state()).objective);
+  await fightFoe("slimes_road");
+  // 3. the mine: the closed shaft, bats and the pick in the west gallery, slimes in the east
+  const mouth = await exit("mine_road", "mine_mouth");
+  await tapUntil("the mine's mouth", async () => [mouth.x, mouth.y], (s) => s.map === "mine", 4, 60);
+  await sleep(1500);
+  await snap("mine");
+  await talkThrough();
+  const shaft = await exit("mine", "shaft");
+  await tapUntil("the shaft (closed)", async () => [shaft.x, shaft.y], (s) => s.mode === "Talk", 4, 60);
+  await snap("shaft-closed");
+  await talkThrough();
+  await fightFoe("bats_west");
+  await talkTo("mine", "pick");
+  await snap("pick");
+  const notice = await thing("mine", "notice");
+  await tapUntil("the notice", async () => [notice.x, notice.y], (s) => s.mode === "Talk");
+  await talkThrough();
+  await fightFoe("slimes_east");
+  // 4. down the shaft: the deep mine, a rest, the golem
+  await tapUntil("the shaft", async () => [shaft.x, shaft.y], (s) => s.map === "mine_deep", 4, 60);
+  await sleep(1500);
+  await snap("mine-deep");
+  await talkThrough();
+  await fightFoe("bats_deep");
+  const bed = await thing("mine_deep", "bedroll");
+  await tapUntil("the bedroll", async () => [bed.x, bed.y], (s) => s.mode === "Talk");
+  await talkThrough();
+  await fightFoe("golem");
+  await snap("golem-won");
+  await talkTo("mine_deep", "drone");
+  const wall = await thing("mine_deep", "dome_wall");
+  await tapUntil("the wall", async () => [wall.x, wall.y], (s) => s.mode === "Talk");
+  await snap("dome-wall");
+  await talkThrough();
+  if (!(await state()).flags.includes("metal")) throw new Error("no metal from the golem");
+  // 5. back up and home: Harl mends the spit
+  const ladder5 = await exit("mine_deep", "shaft");
+  await tapUntil("the ladder", async () => [ladder5.x, ladder5.y], (s) => s.map === "mine", 4, 60);
+  await sleep(800);
+  const out5 = await exit("mine", "mine_mouth");
+  await tapUntil("the way out", async () => [out5.x, out5.y], (s) => s.map === "mine_road", 4, 60);
+  await sleep(800);
+  const road5 = await exit("mine_road", "north");
+  await tapUntil("the road home", async () => [road5.x, road5.y], (s) => s.map === "hearthvale", 4, 60);
+  await sleep(800);
+  await tapUntil("the smithy", async () => [smithy5.x, smithy5.y], (s) => s.map === "smithy", 4, 60);
+  await talkTo("smithy", "smith");
+  if (!(await state()).flags.includes("spit_mended")) throw new Error("the spit isn't mended");
+  await walkTo(smithyOut.x, smithyOut.y, "hearthvale");
+  // 6. the feast, the tournament, Dad in private
+  const inn5 = await exit("hearthvale", "inn");
+  await tapUntil("the inn", async () => [inn5.x, inn5.y], (s) => s.map === "inn", 4, 60);
+  await talkTo("inn", "hilde");
+  await snap("feast");
+  await walkTo(innOut5.x, innOut5.y, "hearthvale");
+  const dummy5 = await thing("hearthvale", "training_dummy");
+  await tapUntil("the dummy", async () => [dummy5.x, dummy5.y], (s) => s.mode !== "Explore");
+  await talkThrough();
+  await fight("pip_duel");
+  await talkThrough();
+  s = await state();
+  console.log("after the duel:", s.objective, s.flags.includes("duel_lost") ? "(Pip won)" : "(you won)");
+  if (!s.flags.includes("pip_duel")) throw new Error("no duel");
+  const home5 = await exit("hearthvale", "cottage_blue");
+  await tapUntil("home", async () => [home5.x, home5.y], (s) => s.map === "home", 4, 60);
+  await talkTo("home", "bram");
+  await snap("end-5");
+  s = await state();
+  console.log("end of chapter 5:", s.objective, `level ${s.level}`, `xp ${s.xp}`, `gold ${s.gold}`);
+  if (!s.flags.includes("ch5_done")) throw new Error("chapter 5 not finished");
   await browser.close();
   server.close();
 })().catch(async (e) => {

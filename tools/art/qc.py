@@ -56,8 +56,8 @@ def ground(im, box):
         out.append("ground: bottom rows wider than the body (a slab?)")
     return out
 
-ACT1 = ("hearthvale", "interiors", "fields", "woods", "river")
-TECH_ALLOWED = ("mine/drone", "hearthvale/characters/guard_")  # Curator-made things; the guards are Curators in disguise
+ACT1 = ("hearthvale", "interiors", "fields", "woods", "river", "mine")
+TECH_ALLOWED = ("mine/drone", "mine/dome_wall", "mine/rust_golem", "mine/scrap", "hearthvale/characters/guard_")  # Curator-made things; the guards are Curators in disguise
 
 def tech(tex):
     """Built Act 1 sprites that use the tech ramp."""

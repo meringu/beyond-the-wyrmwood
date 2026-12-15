@@ -446,6 +446,116 @@ def lantern():
                         px("gold") if (x == 10 and 11 <= y <= 13) else px("amber"))
     save(im, "mine/lantern.png")
 
+def shaft():
+    """The way down into the deep mine, 32x32, seen from above (drawn flat into the ground): a square timber collar
+    round a black hole, a ladder's two rails and its rungs going down into the dark."""
+    im = Image.new("RGBA", (32, 32))
+    d = ImageDraw.Draw(im)
+    d.rectangle((2, 2, 29, 29), fill=px("bark"))
+    d.rectangle((3, 3, 28, 28), fill=px("timber"))
+    d.line((3, 3, 28, 3), fill=px("straw"))
+    d.line((3, 3, 3, 28), fill=px("straw"))
+    for x in (10, 21):  # plank joints in the collar
+        d.line((x, 3, x, 5), fill=px("oak"))
+        d.line((x, 26, x, 28), fill=px("oak"))
+    d.rectangle((6, 6, 25, 25), fill=px("ink"))
+    d.line((6, 6, 25, 6), fill=px("shadow"))
+    # the ladder: rails and rungs, lit at the top and lost in the dark below
+    for x in (11, 20):
+        d.line((x, 4, x, 14), fill=px("straw"))
+        d.line((x, 15, x, 20), fill=px("oak"))
+    for y, c in ((7, "straw"), (10, "straw"), (13, "timber"), (16, "oak"), (19, "bark")):
+        d.line((12, y, 19, y), fill=px(c))
+    save(im, "mine/shaft.png")
+
+def ladder():
+    """The foot of the shaft, from the deep mine, 16x32: a ladder up the rock wall into a dark hole in the roof."""
+    im = Image.new("RGBA", (16, 32))
+    d = ImageDraw.Draw(im)
+    d.rectangle((1, 1, 14, 7), fill=px("ink"))
+    d.line((1, 8, 14, 8), fill=px("bark"))
+    for x in (3, 12):
+        d.line((x - 1, 2, x - 1, 31), fill=px("bark"))
+        d.line((x, 2, x, 31), fill=px("timber"))
+    for y in range(5, 31, 4):
+        d.line((4, y, 11, y), fill=px("straw") if y > 8 else px("oak"))
+        d.line((4, y + 1, 11, y + 1), fill=px("oak"))
+    save(im, "mine/ladder.png")
+
+def bedroll():
+    """An old miner's bedroll, 32x16, seen from above (drawn flat into the ground): a red blanket over a straw
+    mattress, a rolled sack for a pillow."""
+    im = Image.new("RGBA", (32, 16))
+    d = ImageDraw.Draw(im)
+    d.rectangle((1, 2, 30, 13), fill=px("straw"), outline=px("bark"))
+    d.rectangle((9, 2, 30, 13), fill=px("brick"), outline=px("bark"))
+    d.line((10, 3, 29, 3), fill=px("flame"))
+    for x in (15, 21, 27):
+        d.line((x, 4, x, 12), fill=px("wine"))
+    d.rectangle((2, 4, 7, 11), fill=px("sand"), outline=px("oak"))
+    d.line((3, 7, 6, 7), fill=px("straw"))
+    save(im, "mine/bedroll.png")
+
+def dome_wall():
+    """Where the deep mine's rock stops, 64x48: a smooth grey wall, curving away, with panel seams and one thin teal
+    line running along it (Curator-made: art direction §1). Rock overlaps its edges, so it reads as dug out."""
+    im = Image.new("RGBA", (64, 48))
+    d = ImageDraw.Draw(im)
+    d.rectangle((4, 2, 59, 47), fill=px("stone"))
+    for x in range(4, 60):  # lighter in the middle, the way a curved surface takes the light
+        if 18 <= x <= 44:
+            d.line((x, 2, x, 47), fill=px("ash"))
+    for x in (17, 31, 45):  # panel seams
+        d.line((x, 2, x, 47), fill=px("slate"))
+        d.line((x + 1, 2, x + 1, 47), fill=px("bone") if 18 <= x <= 44 else px("ash"))
+    d.line((4, 24, 59, 24), fill=px("slate"))
+    for x in range(4, 60):
+        d.point((x, 30), fill=px("vat") if x % 9 else px("glow"))
+    for x in (10, 38, 52):  # rivets
+        d.point((x, 9), fill=px("slate"))
+        d.point((x, 39), fill=px("slate"))
+    # rock round the dug-out edges, uneven
+    import random
+    rng = random.Random(4)
+    for y in range(0, 48):
+        for side in (0, 1):
+            w = 4 + rng.randrange(0, 4) + (2 if y < 4 else 0)
+            xs = range(0, w) if side == 0 else range(64 - w, 64)
+            for x in xs:
+                im.putpixel((x, y), px("slate") if (x + y) % 5 else px("shadow"))
+            edge = w if side == 0 else 63 - w
+            im.putpixel((edge, y), px("ink"))
+    for x in range(64):
+        if rng.random() < 0.5:
+            im.putpixel((x, 0), px("slate"))
+            im.putpixel((x, 1), px("ink"))
+    for x in range(64):  # a pixel clear at the top and sides (qc.py: nothing touches the canvas edge)
+        im.putpixel((x, 0), (0, 0, 0, 0))
+    for y in range(48):
+        im.putpixel((0, y), (0, 0, 0, 0))
+        im.putpixel((63, y), (0, 0, 0, 0))
+    save(im, "mine/dome_wall.png")
+
+def drone_wreck():
+    """The rust golem once beaten: the same sprite with its eye gone dark and a plate of smooth grey metal showing
+    where the rust flaked off its chest."""
+    im = Image.open(os.path.join(OUT, "mine", "rust_golem.png")).convert("RGBA")
+    teal = {NAMED["vat"], NAMED["glow"]}
+    for y in range(im.height):
+        for x in range(im.width):
+            p = im.getpixel((x, y))
+            if p[3] and p[:3] in teal:
+                im.putpixel((x, y), px("shadow"))
+    box = im.getchannel("A").getbbox()
+    cx, cy = (box[0] + box[2]) // 2, box[1] + (box[3] - box[1]) * 2 // 5
+    for y in range(cy - 3, cy + 3):  # the bare plate on its chest
+        for x in range(cx - 4, cx + 4):
+            if im.getpixel((x, y))[3]:
+                edge = y in (cy - 3, cy + 2) or x in (cx - 4, cx + 3)
+                im.putpixel((x, y), px("slate") if edge else px("ash"))
+    im.putpixel((cx - 2, cy - 1), px("vat"))  # one dim light still on
+    save(im, "mine/drone_wreck.png")
+
 def millstone():
     """The mill's grinding stones, 32x32: a round runner stone on its bedstone, seen from the front and a little
     above, a wooden hopper over the eye. Drawn here: PixelLab's ran off its canvas twice."""
@@ -740,7 +850,7 @@ def whiskers():
 AREAS = ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring",
          "undercroft", "vats", "archive", "surface", "interiors")
 # What else each area's build draws in code, after its PixelLab sprites. "core" is the loose sprites and tilesets.
-EXTRA = {"fields": [fences, whiskers], "river": [millstone], "mine": [support, lantern, rails],
+EXTRA = {"fields": [fences, whiskers], "river": [millstone], "mine": [support, lantern, rails, shaft, ladder, bedroll, dome_wall, drone_wreck],
          "wyrmwood": [derived], "burning": [burnt]}
 
 def core():

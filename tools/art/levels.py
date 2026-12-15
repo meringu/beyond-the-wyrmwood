@@ -28,11 +28,14 @@ def foot(n, s, x, b):
     """The ground an object blocks, in level pixels (y down): a building's lower half, a tree's trunk, a prop's base."""
     if n in scenes.IN_WATER and n not in FLAT:  # a boat on the water: the water blocks already
         return None
-    x0, x1, _, _ = Scene.bases(n, s)[0]
+    if n in FLAT or n == "support":
+        return None
+    base = Scene.bases(n, s)
+    x0, x1 = (base[0][0], base[0][1]) if base else (s.getchannel("A").getbbox()[0], s.getchannel("A").getbbox()[2] - 1)
     if n in {"oak_tree", "pine_tree"}:
         mid = (x0 + x1) // 2
         x0, x1, depth = mid - 5, mid + 5, 6
-    elif n in FLAT:
+    elif n in FLAT or n == "support":  # a support frame is walked through, under its beam
         return None
     else:
         depth = FOOT_DEPTH.get(n, 8 if s.height <= 32 else s.height // 2)
@@ -43,9 +46,9 @@ def foot(n, s, x, b):
     return x + x0, b - depth, x + x1 + 1, b
 
 
-FLAT = {"gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole"}
+FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole"}
 scenes.WALKABLE |= FLAT  # flat things lie on the floor: walked over, drawn into the ground
-FOOT_DEPTH = {"bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
+FOOT_DEPTH = {"dome_wall": 4, "ladder": 4, "bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
               "weapon_rack": 6, "kegs": 12, "table": 14, "inn_table": 14}
 
 
@@ -77,7 +80,8 @@ class Level:
             block(x - 5, y - 9, x + 5, y + 1)
         for cy in range(rows):
             for cx in range(cols):
-                wet = sum(s.terrain(cx + i, cy + j) in BLOCKED for i in (0, 1) for j in (0, 1))
+                solid = BLOCKED | getattr(s, "solid", set())
+                wet = sum(s.terrain(cx + i, cy + j) in solid for i in (0, 1) for j in (0, 1))
                 if wet >= 2:
                     grid[cy][cx] = True
         for x0, y0, x1, y1 in getattr(s, "walls", []):
@@ -224,12 +228,12 @@ def hearthvale():
     # the roads out of town: east to the Fields (open once Pip is with you); the others are closed for now, and
     # walking to their ends says why
     exits += [(4, st * CELL + 8, "river", "west"), (TOWN_COLS * CELL - 4, st * CELL + 8, "fields", "east_road"),
-              (33 * CELL + 8, 4, "", "north")]
+              (33 * CELL + 8, 4, "mine_road", "north")]
     _woods(s, people, pond)
     return Level(s, people, spawn=(128, 260), exits=exits, things=things)
 
 
-def _woods(s, people, pond, clear=(3, 8, 57, 33), seed=7):
+def _woods(s, people, pond, clear=(3, 8, 57, 33), seed=7, kinds=("oak_tree", "oak_tree", "pine_tree", "bush")):
     """Trees thicken towards the map's edge; the town and its roads stay clear. `clear` is the rectangle of tiles
     kept free of trees, besides the roads' own margins; `pond(x, y)` is true on tiles to keep clear too."""
     rng = random.Random(seed)
@@ -241,7 +245,7 @@ def _woods(s, people, pond, clear=(3, 8, 57, 33), seed=7):
     taken = [(x, b - min(o.height, 12), x + o.width, b) for _, o, x, b in s.objects]
     taken += [(x - 12, y - 12, x + 12, y + 4) for _, _, x, y in people]
     for _ in range(4000):
-        n = rng.choice(["oak_tree", "oak_tree", "pine_tree", "bush"])
+        n = rng.choice(kinds)
         spr = T(sprites[n])
         x, b = rng.randrange(-8, s.w - spr.width + 8), rng.randrange(spr.height // 2, s.h + 12)
         tx, ty = (x + spr.width // 2) // CELL, b // CELL
@@ -416,6 +420,113 @@ def river():
     wet = lambda x, y: any(millrun_at(x + i, y + j) for i in (-1, 0, 1, 2) for j in (-1, 0, 1, 2))
     _woods(s, foes, wet, clear=(7, 9, 53, 32), seed=31)
     return Level(s, [], spawn=(40, 20 * CELL + 8), exits=exits, things=things, foes=foes)
+
+
+# ---------------------------------------------------------------------------------------------- the Old Mine
+
+ROAD_COLS, ROAD_ROWS = 40, 24
+MINE_COLS, MINE_ROWS = 44, 30
+DEEP_COLS, DEEP_ROWS = 36, 24
+
+
+def lanterns(s, spots):
+    for x, b in spots:
+        s.put("lantern", "mine/lantern.png", x, b)
+
+
+def mine_road():
+    """The end of the north road: it comes up from Hearthvale's square (the south edge) to the tunnel at the foot of
+    a rocky hill. Old Cobb waits by the mouth; slimes ooze about by the old cart."""
+    s = Scene("grass", cols=ROAD_COLS, rows=ROAD_ROWS, w=ROAD_COLS * CELL, h=ROAD_ROWS * CELL)
+    s.min_gap = 16
+    s.solid = {"hill"}  # the hill is a cliff: nobody walks on it
+    s.routes = [([(20, ROAD_ROWS), (20, 9)], 2)]
+    s.plazas = []
+    hill = lambda x, y: y <= 4 or (15 <= x <= 26 and y <= 7) or (x <= 6 and y <= 8) or (x >= 33 and y <= 7) or \
+        (7 <= x <= 14 and y <= 5) or (27 <= x <= 32 and y <= 5)
+    s.areas = [("hill", hill)]
+    s.put("mine_entrance", "mine/mine_entrance.png", 296, 144)
+    lanterns(s, [(270, 150), (372, 150)])
+    s.put("mine_cart", "mine/mine_cart.png", 452, 236)
+    s.put("ore_rock", "mine/ore_rock.png", 176, 168)
+    for x, b in ((236, 190), (440, 168), (520, 300)):
+        s.put("rubble", "mine/rubble.png", x, b)
+    for x, b in ((120, 230), (560, 200), (96, 330), (480, 344), (248, 300)):
+        s.put("rock", "objects/rock.png", x, b + 2)  # the sprite has 2 px clear under it
+    s.put("signpost", "hearthvale/signpost.png", 288, 336)
+    people = [("cobb", "mine/characters/cobb_south.png", 392, 196)]
+    things = [("signpost", 296, 344), ("mine_cart", 468, 236), ("ore_rock", 192, 168)]
+    exits = [(20 * CELL + 16, ROAD_ROWS * CELL - 4, "hearthvale", "north"), (296 + 32, 144, "mine", "mine_mouth")]
+    foes = [("slimes_road", "mine/slime.png", 176, 276)]
+    keep = lambda x, y: hill(x, y) and (13 <= x <= 28) or (13 <= x <= 28 and y <= 11)
+    _woods(s, people + foes, keep, clear=(5, 7, 35, 22), seed=41, kinds=("pine_tree",))
+    return Level(s, people, spawn=(336, ROAD_ROWS * CELL - 24), exits=exits, things=things, foes=foes)
+
+
+def mine_floor_at(x, y):
+    """The Old Mine's tunnels (vertex coordinates): in from the south to the great hall, the west gallery, the east
+    gallery, and up the north passage to the old shaft."""
+    return (20 <= x <= 24 and y >= 21) or (12 <= x <= 32 and 14 <= y <= 22) or \
+        (6 <= x <= 12 and 16 <= y <= 20) or (3 <= x <= 10 and 7 <= y <= 20) or \
+        (32 <= x <= 36 and 15 <= y <= 19) or (34 <= x <= 41 and 6 <= y <= 19) or \
+        (20 <= x <= 24 and 6 <= y <= 14) or (16 <= x <= 28 and 2 <= y <= 7)
+
+
+def mine():
+    """The Old Mine: the tunnel in from the road, the great hall with its rails and cart, bats in the west gallery
+    (where Cobb dropped his pick), slimes and the strange scrap in the east gallery, and the fallen-in shaft at the
+    north end that leads down to the deep mine. Dark but for the lanterns."""
+    s = Scene("rock", cols=MINE_COLS, rows=MINE_ROWS, w=MINE_COLS * CELL, h=MINE_ROWS * CELL)
+    s.min_gap = 16
+    s.routes, s.plazas = [], []
+    s.areas = [("mine_floor", mine_floor_at)]
+    s.rails = {(22, y) for y in range(8, MINE_ROWS)} | {(x, 17) for x in range(14, 22)}
+    s.dark = True
+    s.put("shaft", "mine/shaft.png", 336, 80)
+    for x, b in ((300, 76), (380, 66), (404, 100), (282, 104)):
+        s.put("rubble", "mine/rubble.png", x, b)
+    s.put("mine_cart", "mine/mine_cart.png", 212, 292)
+    for x, b in ((610, 128), (600, 200)):
+        s.put("ore_rock", "mine/ore_rock.png", x, b)
+    s.put("scrap", "mine/scrap.png", 552, 200)
+    s.put("crate", "hearthvale/crate.png", 72, 150)
+    s.put("barrel", "hearthvale/barrel.png", 132, 136)
+    lanterns(s, [(322, 400), (366, 400), (232, 252), (456, 252), (104, 140), (560, 120), (272, 56), (424, 56)])
+    people = [("pick", "mine/pick.png", 100, 176)]
+    things = [("notice", 328, 404), ("mine_cart", 228, 292), ("scrap", 560, 204), ("ore_rock", 626, 132),
+              ("crate", 80, 154)]
+    exits = [(22 * CELL, MINE_ROWS * CELL - 4, "mine_road", "mine_mouth"), (352, 64, "mine_deep", "shaft")]
+    foes = [("bats_west", "mine/bat.png", 120, 264), ("slimes_east", "mine/slime.png", 616, 248)]
+    return Level(s, people, spawn=(352, MINE_ROWS * CELL - 24), exits=exits, things=things, foes=foes)
+
+
+def deep_floor_at(x, y):
+    return (3 <= x <= 10 and 2 <= y <= 8) or (10 <= x <= 26 and 4 <= y <= 8) or (21 <= x <= 25 and 8 <= y <= 13) or \
+        (12 <= x <= 33 and 12 <= y <= 21)
+
+
+def mine_deep():
+    """The deep mine, at the foot of the shaft: an old miners' camp by the ladder (rest here), bats and a slime in
+    the long tunnel east, and the great chamber where the rust golem clanks in front of a wall that isn't rock."""
+    s = Scene("rock", cols=DEEP_COLS, rows=DEEP_ROWS, w=DEEP_COLS * CELL, h=DEEP_ROWS * CELL)
+    s.min_gap = 16
+    s.routes, s.plazas = [], []
+    s.areas = [("mine_floor", deep_floor_at)]
+    s.rails = {(x, 17) for x in range(14, 30)}
+    s.dark = True
+    s.put("ladder", "mine/ladder.png", 80, 56)
+    s.put("bedroll", "mine/bedroll.png", 112, 124)
+    s.put("crate", "hearthvale/crate.png", 60, 130)
+    s.put("dome_wall", "mine/dome_wall.png", 432, 204)
+    s.put("mine_cart", "mine/mine_cart.png", 236, 296)
+    for x, b in ((400, 300), (356, 220), (508, 316)):
+        s.put("rubble", "mine/rubble.png", x, b)
+    lanterns(s, [(152, 100), (232, 72), (384, 72), (240, 216), (400, 216)])
+    people = [("drone", "mine/drone_wreck.png", 512, 232)]  # where the golem staggers back to, by the wall
+    things = [("bedroll", 136, 112), ("dome_wall", 464, 200), ("ladder", 88, 60)]
+    exits = [(88, 60, "mine", "shaft")]
+    foes = [("bats_deep", "mine/bat.png", 280, 104), ("golem", "mine/rust_golem.png", 448, 272)]
+    return Level(s, people, spawn=(88, 80), exits=exits, things=things, foes=foes)
 
 
 # ---------------------------------------------------------------------------------------------- rooms
@@ -650,5 +761,6 @@ def mill():
                  things=[("millstone", 88, 84), ("marks", 154, 52), ("bed", 184, 108), ("sacks", 36, 80)])
 
 
-LEVELS = {"hearthvale": hearthvale, "fields": fields, "woods": woods, "river": river, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
+LEVELS = {"hearthvale": hearthvale, "fields": fields, "woods": woods, "river": river, "mine_road": mine_road,
+          "mine": mine, "mine_deep": mine_deep, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
           "pips_house": pips_house, "smithy": smithy, "lodge": lodge, "mill": mill}
