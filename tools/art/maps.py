@@ -19,6 +19,8 @@ from sheets import ROOT, OUT, scale
 ANIMS = {"mill": ("wheel", 58, 47, [f"river/wheel_{k}.png" for k in range(5)]),
          "millstone": ("millstone", 0, 0, ["river/millstone.png", "river/millstone_1.png", "river/millstone_2.png"])}
 
+SET_IN_ROCK = {"dome_wall"}  # drawn over rock cells, but lit like the floor in front of them
+
 RADIUS = 72  # how far a lantern lights, fully, before the dark steps in
 SHADE = (0, 165, 220)  # the dark's alpha: lit, one step out, two steps out (and rock). The game blends in linear
 # light, which makes ink paler than the same alpha blended in sRGB: these are set for the game (dark() shows it)
@@ -38,6 +40,7 @@ def overlay(s):
         return None
     from PIL import Image
     ls = lights(s)
+    boxes = [(x, b - spr.height, x + spr.width, b) for n, spr, x, b in s.objects if n in SET_IN_ROCK]
     im = Image.new("RGBA", (s.w, s.h), (0, 0, 0, 0))
     px = im.load()
     for y in range(s.h):
@@ -47,6 +50,8 @@ def overlay(s):
             k = 0 if d < RADIUS else 1 if d < 2 * RADIUS else 2
             if s.terrain((x + 8) // 16, (y + 8) // 16) == "rock" and d >= 14:
                 k = 2
+            if k == 2 and any(x0 <= x < x1 and y0 <= y < y1 for x0, y0, x1, y1 in boxes):
+                k = 1  # a thing set into the rock (the grey door) is part of the room, not the rock's dark
             if k:
                 px[x, y] = (0x14, 0x10, 0x1a, SHADE[k])
     return im
