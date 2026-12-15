@@ -1,4 +1,4 @@
-// Plays chapters 1 to 5 in a phone-sized browser, tapping like a player, and saves screenshots on the way.
+// Plays the story (stages 1 to 5, our build order) in a phone-sized browser, tapping like a player, and saves screenshots on the way.
 //
 //   trunk build --release --dist /tmp/bw-dist
 //   node tools/playtest.cjs /tmp/bw-dist [out-dir] [class 1-3]
@@ -60,7 +60,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // a chapter 1 save from just after Pip joined (version 2: the game brings it up to date)
     const story = { map: "hearthvale", position: [880, 290], name: "Rowan", class: cls, hp, potions: 3, gold: 40,
       flags: ["intro", "bram_named", "hilde_named", "board", "dummy", "rats_quest", "cellar_seen", "rats_1", "rats_2",
-        "rat_king", "rats_reported", "pip_joined"], objective: "Chapter 2, the Fields, is on its way" };
+        "rat_king", "rats_reported", "pip_joined"], objective: "Ask Farmer Dunn about Bess (by the paddock)" };
     await page.evaluate((t) => localStorage.setItem("beyond-the-wyrmwood/slot0", t), JSON.stringify({ version: 2, story }));
   } else if (from === "den") {
     const story = { map: "woods", position: [776, 506], name: "Rowan", class: cls, hp, potions: 3, gold: 186,
@@ -90,7 +90,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         "tonic", "bess_cured", "herbs_done", "ch2_done", "woods_seen", "rook_met", "boars_west", "boars_camp",
         "boars_hollow", "boars_ridge", "boar_chief", "up_" + ups[0], "up_" + ups[1], "ch3_done", "letter", "river_seen",
         "oswin_met", "crabs_bank", "eels_reeds", "crabs_shallows", "snapper", "flour", "eels_pond", "loop_seen", "ch4_done"],
-      objective: "Chapter 5, the Old Mine, is on its way" };
+      objective: "Ask Mum what needs doing (the inn)" };
     await page.evaluate((t) => localStorage.setItem("beyond-the-wyrmwood/slot0", t), JSON.stringify({ version: 2, story }));
   } else if (from === "woods") {
     // chapter 2 done, Mum has asked for the rumps; standing in the Fields by the road east
@@ -398,8 +398,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await snap("pip-gate");
   s = await talkThrough();
   await snap("pip-joined");
-  console.log("end of chapter 1:", s.objective, s.flags);
-  if (!s.flags.includes("pip_joined")) throw new Error("chapter 1 not finished");
+  console.log("end of stage 1:", s.objective, s.flags);
+  if (!s.flags.includes("pip_joined")) throw new Error("stage 1 not finished");
   }
 
   // ---- chapter 2: the Fields
@@ -445,7 +445,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await snap("end");
   s = await state();
   console.log("end:", s.objective, `level ${s.level}`, `xp ${s.xp}`, `gold ${s.gold}`);
-  if (!s.flags.includes("ch2_done")) throw new Error("chapter 2 not finished");
+  if (!s.flags.includes("ch2_done")) throw new Error("stage 2 not finished");
   const innOut = (await map("inn")).exits.find((e) => e.to === "hearthvale");
   await walkTo(innOut.x, innOut.y, "hearthvale");
   const east2 = await exit("hearthvale", "east_road");
@@ -487,8 +487,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await talkTo("inn", "hilde");
   await snap("end-3");
   s = await state();
-  console.log("end of chapter 3:", s.objective, `level ${s.level}`, `xp ${s.xp}`, `gold ${s.gold}`);
-  if (!s.flags.includes("ch3_done")) throw new Error("chapter 3 not finished");
+  console.log("end of stage 3:", s.objective, `level ${s.level}`, `xp ${s.xp}`, `gold ${s.gold}`);
+  if (!s.flags.includes("ch3_done")) throw new Error("stage 3 not finished");
   } else {
     await until("the inn", (s) => s.map === "inn", 90);
     await sleep(1500);
@@ -555,8 +555,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await talkTo("inn", "hilde");
   await snap("end-4");
   s = await state();
-  console.log("end of chapter 4:", s.objective, `level ${s.level}`, `xp ${s.xp}`, `gold ${s.gold}`);
-  if (!s.flags.includes("ch4_done")) throw new Error("chapter 4 not finished");
+  console.log("end of stage 4:", s.objective, `level ${s.level}`, `xp ${s.xp}`, `gold ${s.gold}`);
+  if (!s.flags.includes("ch4_done")) throw new Error("stage 4 not finished");
   } else {
     await until("the inn", (s) => s.map === "inn", 90);
     await sleep(1500);
@@ -565,7 +565,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // ---- chapter 5: the Old Mine
   // 1. Mum (the spit), Harl (iron in the mine), the Mayor (a permit)
   if (!(await state()).flags.includes("spit")) await talkTo("inn", "hilde");
-  console.log("chapter 5:", (await state()).objective);
+  console.log("the mine begins:", (await state()).objective);
   const innOut5 = (await map("inn")).exits.find((e) => e.to === "hearthvale");
   await walkTo(innOut5.x, innOut5.y, "hearthvale");
   const smithy5 = await exit("hearthvale", "smithy");
@@ -659,8 +659,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await talkTo("home", "bram");
   await snap("end-5");
   s = await state();
-  console.log("end of chapter 5:", s.objective, `level ${s.level}`, `xp ${s.xp}`, `gold ${s.gold}`);
-  if (!s.flags.includes("ch5_done")) throw new Error("chapter 5 not finished");
+  console.log("end of stage 5:", s.objective, `level ${s.level}`, `xp ${s.xp}`, `gold ${s.gold}`);
+  if (!s.flags.includes("ch5_done")) throw new Error("stage 5 not finished");
   await browser.close();
   server.close();
 })().catch(async (e) => {

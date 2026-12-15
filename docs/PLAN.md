@@ -5,7 +5,7 @@ The game is **Beyond the Wyrmwood**, at https://beyond-the-wyrmwood.henare.dev.
 Goal: a complete RPG of about 4 hours that plays well on a phone and in a desktop browser, built on this Bevy
 codebase.
 
-**How we work (from 2026-12-13):** the game is built chapter by chapter, one area per chapter in the
+**How we work (from 2026-12-13):** the game is built chapter by chapter (our build order only: from 2026-12-15 the game itself never mentions chapters, Henry's call; the story flows on from one area to the next, checked by `every_line_fits_the_box`), one area per chapter in the
 [brief's order](design/brief.md#8-world-map-and-areas), and it is playable from the start: every push to `main` publishes
 to the site, so each chapter grows a game you can already play on a phone. There are no sign-off gates; art is
 reworked whenever playing shows it needs it. Every piece of feedback becomes a check (in `tools/art/qc.py`,
@@ -15,13 +15,14 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
 |---|---|
 | Brief | [`design/brief.md`](design/brief.md), approved 2026-12-12 |
 | Art direction | [`design/art-direction.md`](design/art-direction.md): palette, rules, a mock per area (§6–14) |
-| Art | Areas 1–14 drawn; to do: the Spire, walk cycles, combat frames, items, portraits, interface. Drawn as chapters need them |
+| Art | Areas 1–14 drawn (`tools/art/build.py <area>` rebuilds one area only); to do: the Spire, walk cycles, combat frames, items, portraits, interface. Drawn as chapters need them |
 | Chapter 1: Hearthvale | Done 2026-12-13: [`design/chapter-1.md`](design/chapter-1.md). The town laid out again with room to walk, six rooms and a cellar behind its doors, talking, the prologue, Rat in the Cellar, fights, a shop, Pip joins |
 | Feedback round 2026-12-14 | Done: tighter blocking, taps on people, fight animation, a sideways notice you can dismiss, a title screen (below) |
 | Chapter 2: Hearthvale Fields | Playable 2026-12-14: [`design/chapter-2.md`](design/chapter-2.md). The Fields map, Pip fighting beside you and walking behind you, foes you can see wandering the grass, XP and levels, Herbs for Dinner, Lost Cat, Bess and the vet, the Scarecrow |
 | Chapter 3: Boarback Woods | Playable 2026-12-14 (playtest passes upright and sideways): [`design/chapter-3.md`](design/chapter-3.md). The woods map, Rook's camp, Ten Boar Rumps, boars you can see, the Boar Chief, the first skill upgrade at level 4 |
 | Chapter 4: Millrun River | Playable 2026-12-15 (playtest passes upright and sideways): [`design/chapter-4.md`](design/chapter-4.md). The river map and the mill, Oswin, the letter for Tamsin, crabs and eels, Old Snapper on the bridge, level 6 and the second upgrade, the road home east into town from the west |
-| Chapters 5–15 | One area each, in order |
+| Chapter 5: The Old Mine | Built 2026-12-15: [`design/chapter-5.md`](design/chapter-5.md). The mine road, the mine and the deep mine (dark but for lanterns), Cobb and his pick, slimes and bats, the rust golem that is a maintenance drone (a foe that repairs itself), the grey wall, the feast, the duel with Pip, Bram's request: the end of Act 1. Open calls: level 8 (early chapter 6) has no third upgrade pair yet; the duel can be lost and the story goes on. PixelLab: about $0.04 (Cobb, the pick); about $6.68 left |
+| Chapters 6–15 | One area each, in order |
 
 ## Phone base (chapter 1, done 2026-12-13)
 

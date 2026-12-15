@@ -45,7 +45,14 @@ impl SaveData {
                 Some(data)
             }
             v if v < VERSION => Some(Self::default()),
-            _ => Some(data),
+            _ => {
+                // saves from when the game had chapters kept goal lines like "Chapter 5, the Old Mine, is on its
+                // way": the goal line is worked out again from the story
+                if data.story.has("pip_joined") {
+                    data.story.objective = data.story.goal();
+                }
+                Some(data)
+            }
         }
     }
 }

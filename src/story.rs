@@ -239,7 +239,7 @@ impl Story {
             return self.objective.clone();
         }
         let line = if has("ch5_done") {
-            "Chapter 6, the Wyrmwood, is on its way"
+            "More of the story is on its way"
         } else if has("ch4_done") {
             return if !has("spit") {
                 "Ask Mum what needs doing (the inn)"
@@ -364,8 +364,6 @@ impl Story {
         vec![
             Step::Set("ch2_done"),
             say("Pip", "Cat found, cow fixed, dinner sorted. We're basically heroes now."),
-            line("END OF CHAPTER 2."),
-            line("CHAPTER 3: BOARBACK WOODS"),
             say("Hilde", "Oh, and the Harvest Feast! I need ten boar rumps. Ten. It's always ten."),
             say("Hilde", "Rook, the hunter in Boarback Woods, owes me a favour. Past the Fields, east."),
             say("Pip", "Ten Boar Rumps. I've been practising my boar face."),
@@ -376,7 +374,6 @@ impl Story {
     /// Chapter 4 begins at the inn: Mum needs flour, and has a letter for someone who isn't there.
     fn chapter_four_start(&self) -> Vec<Step> {
         vec![
-            line("CHAPTER 4: MILLRUN RIVER"),
             say("Hilde", "One more thing. No flour's come from the mill this week, and a feast needs bread."),
             say("Hilde", "And this came for 'Tamsin Reed, at the mill'. There's no Tamsin. Oswin the miller lives alone."),
             say("Hilde", "Take it to him anyway. The bridge on the west road is out, so go round: east through the woods."),
@@ -390,7 +387,6 @@ impl Story {
     /// Chapter 5 begins at the inn: the feast is nearly ready, but the roasting spit has snapped.
     fn chapter_five_start(&self) -> Vec<Step> {
         vec![
-            line("CHAPTER 5: THE OLD MINE"),
             say("Hilde", "Rumps, flour, sage. The feast's nearly ready. But Harl came by in a state."),
             say("Hilde", "The big roasting spit's snapped in two. Go and see him at the smithy, would you, love?"),
             say("Pip", "A feast with no spit is just a very big salad."),
@@ -411,8 +407,7 @@ impl Story {
             say("Bram", "So I'm asking you. Go past the Wyrmwood. Find the door. Tell me what's behind it."),
             say("Bram", "Not a word to your mother. Take Pip. And whatever you find, {name}: come home."),
             Step::Set("ch5_done"),
-            line("END OF CHAPTER 5, AND OF ACT 1."),
-            line("Act 2, Into the Wyrmwood, begins in chapter 6."),
+            line("Dad looks at the fire for a long time. You don't think he has ever told anyone this."),
             Step::Goal,
         ]
     }
@@ -565,7 +560,7 @@ impl Story {
             ],
             "river" => vec![
                 line("The path runs on east to the Millrun. You can hear the mill wheel, turning and grinding nothing."),
-                say("Pip", "Rumps first. (Chapter 4 is on its way.)"),
+                say("Pip", "Rumps first. The river can wait."),
             ],
             "west" if self.has("letter") => vec![
                 line("The road west leads to the Millrun. The bridge is out again. It's always out."),
@@ -823,7 +818,7 @@ impl Story {
             return vec![say("Bram", "Elder Wenna's lodge is south-east, past the teepees. Go on, she's expecting you. Probably.")];
         }
         if self.has("ch5_done") {
-            return vec![say("Bram", "The Wyrmwood's south, past the teepees. ...Not yet. When you're ready. (Chapter 6 is on its way.)")];
+            return vec![say("Bram", "The Wyrmwood's south, past the teepees. ...Not yet. When you're ready. (More of the story is on its way.)")];
         }
         if self.has("pip_duel") {
             return self.bram_in_private();
@@ -980,7 +975,6 @@ impl Story {
                 line("You have dinner. Health and potions restored."),
                 say("Pip", "Five each. A draw. I demand a rematch."),
                 Step::Set("ch3_done"),
-                line("END OF CHAPTER 3."),
                 Step::Then(|st: &Story| st.chapter_four_start()),
             ]);
             return s;
@@ -999,7 +993,6 @@ impl Story {
                 Step::Rest,
                 line("You have dinner. Health and potions restored."),
                 Step::Set("ch4_done"),
-                line("END OF CHAPTER 4."),
                 Step::Then(|st: &Story| st.chapter_five_start()),
             ]);
             return s;
@@ -1237,7 +1230,7 @@ impl Story {
             (_, "chest") => vec![line("Empty.")],
             ("inn", "fireplace") => vec![line("A bard's lute hangs by the fire. Someone has scratched 'only knows one song' on it.")],
             ("hall", "bookshelf") => vec![line("'Ordinary Human Customs, Vol. 1'. Volume 2 is missing.")],
-            ("hall", "desk") => vec![line("'Ordinary Human Customs, Vol. 2', open at the chapter 'Smiling, and When'.")],
+            ("hall", "desk") => vec![line("'Ordinary Human Customs, Vol. 2', open at the page 'Smiling, and When'.")],
             ("smithy", "forge") => vec![line("The coals glow. The smith tends them with whichever hand is free.")],
             ("smithy", "weapon_rack") => vec![line("Swords, a spear, and three gloves. Only one is a left.")],
             ("smithy", "anvil") => vec![line("A good anvil. Dented in three places at once.")],
@@ -1411,6 +1404,8 @@ mod tests {
         for s in steps {
             match s {
                 Step::Say(_, text) => {
+                    // the story flows on from one place to the next: the game never speaks of chapters (Henry 2026-12-15)
+                    assert!(!text.to_lowercase().contains("chapter"), "a line mentions chapters: {text}");
                     let lines = crate::font::wrap(&story.fill(text), crate::talk::TEXT_WIDTH);
                     assert!(lines.len() <= 3, "too long: {text}");
                 }
@@ -1457,6 +1452,7 @@ mod tests {
             }
             walk(&story.pip_gate(), &story);
             assert!(crate::font::width(&story.goal()) < 300.0, "{}", story.goal());
+            assert!(!story.goal().to_lowercase().contains("chapter"), "{}", story.goal());
         }
     }
 
@@ -1515,7 +1511,7 @@ mod tests {
         apply(&mut story, pip);
         for _ in 0..40 {
             let goal = story.objective.clone();
-            if goal.starts_with("Chapter 6") {
+            if goal.starts_with("More of the story") {
                 return;
             }
             let steps = if goal.contains("Farmer Dunn") {
@@ -1581,7 +1577,7 @@ mod tests {
             apply(&mut story, steps);
             assert!(story.objective != goal || goal.starts_with("Hunt boars"), "stuck on {goal:?}");
         }
-        panic!("chapter 5 never ended: {:?}", story.objective);
+        panic!("the mine's story never ended: {:?}", story.objective);
     }
 
     #[test]
