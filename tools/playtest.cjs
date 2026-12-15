@@ -129,11 +129,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await sleep(250);
     }
   };
-  const approach = async (x, y) => {
+  // `done`: what the walk is for has already happened (on the way to a door, the hero walked through it)
+  const approach = async (x, y, done = () => false) => {
     const start = (await state()).map;
     for (let i = 0; i < 40; i++) {
       await settle();
       const s = await state();
+      if (done(s)) return true;
       if (s.map !== start && s.mode === "Explore") {
         // walked through a door on the way: a player would step back out
         console.log(`walked into ${s.map} on the way to ${x},${y} in ${start}; going back out`);
@@ -214,8 +216,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     return pick && Math.hypot(pick[0] - s.feet[0], pick[1] - s.feet[1]) > 20 ? pick : null;
   };
-  const tapWorld = async (x, y) => {
-    await approach(x, y);
+  const tapWorld = async (x, y, done) => {
+    if (await approach(x, y, done)) return;
     await rawTap(x, y);
   };
   const rawTap = async (x, y) => {
@@ -240,6 +242,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     throw new Error("talk never ended");
   };
+  // reload the page and Continue: the game comes back on the same map with the same flags (Henry 2026-12-15)
+  const reloadGame = async () => {
+    const before = await state();
+    await page.reload();
+    await until("the title after a reload", (s) => s.mode === "Title", 90);
+    await sleep(2500);
+    for (let i = 0; i < 60 && (await state()).mode === "Title"; i++) { await key("Enter"); await sleep(500); }
+    await talkThrough();
+    const after = await until("back in the game", (s) => s.mode === "Explore", 30);
+    console.log(`reloaded: ${before.map} ${before.feet} -> ${after.map} ${after.feet}, ${after.flags.length} flags`);
+    if (after.map !== before.map || JSON.stringify(after.flags) !== JSON.stringify(before.flags)) throw new Error("the reload lost the game");
+    return after;
+  };
   const walkTo = async (x, y, mapName, seconds = 40) => {
     await tapWorld(x, y);
     if (mapName) return until(`reach ${mapName}`, (s) => s.map === mapName, seconds);
@@ -251,7 +266,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const tapUntil = async (what, aim, test, tries = 4, seconds = 25) => {
     for (let k = 0; k < tries; k++) {
       const [x, y] = await aim();
-      await tapWorld(x, y);
+      await tapWorld(x, y, test);
       for (let i = 0; i < seconds * 5; i++) {
         const s = await state();
         if (test(s)) return s;
@@ -561,6 +576,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(800);
   await snap("town-from-the-west");
   await talkThrough();
+  // reload after Snapper, then the west road to the Millrun is still open (Henry 2026-12-15: after a reload
+  // he had to go round by the woods again), and the wheel still turns
+  await reloadGame();
+  const westAgain = await exit("hearthvale", "west");
+  await tapUntil("the west road after a reload", async () => [westAgain.x, westAgain.y], (s) => s.map === "river", 4, 60);
+  await sleep(800);
+  await talkThrough();
+  await lookAtWheel("wheel-after-reload");
+  const backAgain = await exit("river", "west");
+  await tapUntil("back to town", async () => [backAgain.x, backAgain.y], (s) => s.map === "hearthvale", 4, 60);
+  await sleep(800);
+  await talkThrough();
   const inn4 = await exit("hearthvale", "inn");
   await tapUntil("the inn", async () => [inn4.x, inn4.y], (s) => s.map === "inn", 4, 60);
   await talkTo("inn", "hilde");
@@ -614,17 +641,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await snap("mine");
   await talkThrough();
   // reload mid-mine (Henry 2026-12-15: a reload in the mine put him back in town): Continue goes on in the mine
-  {
-    const before = await state();
-    await page.reload();
-    await until("the title after a reload", (s) => s.mode === "Title", 90);
-    await sleep(2500);
-    for (let i = 0; i < 60 && (await state()).mode === "Title"; i++) { await key("Enter"); await sleep(500); }
-    await talkThrough();
-    const after = await until("back in the game", (s) => s.mode === "Explore", 30);
-    console.log(`reloaded: ${before.map} ${before.feet} -> ${after.map} ${after.feet}, ${after.flags.length} flags`);
-    if (after.map !== before.map || after.flags.length !== before.flags.length) throw new Error("the reload lost the game");
-  }
+  await reloadGame();
   const shaft = await exit("mine", "shaft");
   await tapUntil("the shaft (closed)", async () => [shaft.x, shaft.y], (s) => s.mode === "Talk", 4, 60);
   await snap("shaft-closed");

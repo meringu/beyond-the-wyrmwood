@@ -18,7 +18,8 @@ trapdoor was behind the bar when it is across the room.
 | Whoever speaks in what happens on a map (talking, looking, arriving, winning a fight there) is on that map at that point of the story, or is Pip walking with you | `story.rs` test `whoever_speaks_is_there` |
 | A line that says something moves, flows, turns, glows, burns, blinks or is lit is shown so: an animation the story switches on with its flag, the river's ripples, a sprite drawn that way, or (gestures, figures of speech) classed as said | `story.rs` test `what_lines_say_moves_moves_on_screen` (the `MOVES` table) |
 | Every door has a partner door back; as the story goes on, no map you could reach becomes unreachable, home is always reachable, the town's west road opens once you have seen the Millrun | `story.rs` test `every_road_goes_both_ways_and_stays_open` |
-| A game saved on any map (at each arrival, the spawn, even on a door) loads back onto that map, on free ground, off every door | `map.rs` test `a_game_saved_on_any_map_loads_back_there`; the playtest reloads in the mine |
+| A game saved on any map (at each arrival, the spawn, even on a door) loads back onto that map, on free ground, off every door | `map.rs` test `a_game_saved_on_any_map_loads_back_there`; the playtest reloads in the mine (same map, same flags) |
+| A game saved at any point in the story loads back into the same world: every road open or shut, who stands where, foes left, the wheel and the river, Pip, what each door says, the goal line | `story.rs` test `a_saved_world_loads_back_the_same` (every stage of the story, round-tripped through the save); the playtest reloads after Snapper and walks the west road to the Millrun and back |
 | A look spot never sits on a door | `map.rs` test `no_look_spot_sits_on_a_door` |
 
 What no test can catch, check by hand when writing: who is in the room when a line is spoken, the time of day, and

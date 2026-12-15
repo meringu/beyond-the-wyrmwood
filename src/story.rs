@@ -1575,6 +1575,65 @@ mod tests {
         }
     }
 
+    /// What the world looks like for a story: every road open or shut, who stands where, which foes are left,
+    /// what moves, where Pip is, what greets you at each door, and the goal line.
+    fn world(story: &Story) -> Vec<String> {
+        use crate::map::{MAP_NAMES, get};
+        let mut w = vec![format!("goal {}", story.goal())];
+        for m in MAP_NAMES {
+            let map = get(m);
+            w.push(format!("{m} reach {:?} pip {} flowing {}", reach(story, m), story.pip_along(m), story.flowing(m)));
+            for e in &map.exits {
+                w.push(format!("{m} door {} closed {:?} arrive {}", e.door, story.road_closed(&e.door).map(|s| s.len()), story.arrive(m, &e.door).len()));
+            }
+            for p in &map.people {
+                w.push(format!("{m} {} present {}", p.name, story.present(m, &p.name)));
+            }
+            for f in &map.foes {
+                w.push(format!("{m} foe {} beaten {}", f.name, story.has(&f.name)));
+            }
+            for a in &map.animations {
+                w.push(format!("{m} {} moving {}", a.name, story.animated(m, &a.name)));
+            }
+        }
+        w.push(format!("feasting {}", story.feasting()));
+        w
+    }
+
+    /// A game saved at any point loads back into the same world: every flag that opens a road, moves a wheel,
+    /// runs a river or puts someone on a map comes back from the save (Henry 2026-12-15: after a reload he had to
+    /// go round by the woods again to reach the Millrun).
+    #[test]
+    fn a_saved_world_loads_back_the_same() {
+        use crate::save::SaveData;
+        let mut story = Story {
+            name: "Rowan".into(),
+            class: Some(Class::Fighter),
+            ..default()
+        };
+        for flags in ALONG {
+            story.flags.extend(flags.iter().map(|f| f.to_string()));
+            story.xp = crate::battle::rules::FIGHTS.iter().filter(|f| story.has(f)).map(|f| crate::battle::rules::reward(f).1).sum();
+            story.map = "river".into();
+            // the game keeps the goal line up to date as it goes (and a load works it out again)
+            story.objective = story.goal();
+            let saved = SaveData { story: story.clone(), ..default() }.to_json();
+            let loaded = SaveData::from_json(&saved).expect("a save loads").story;
+            assert_eq!(loaded, story, "after {flags:?}, the save didn't come back as it was");
+            assert_eq!(world(&loaded), world(&story), "after {flags:?}, the world loads back different");
+        }
+        // the case Henry hit: the Millrun seen, saved, loaded into a fresh game: the west road is still open,
+        // and once Snapper is beaten the wheel still turns and the river still runs
+        let mut at = Story::default();
+        at.flags.extend(["pip_joined", "ch3_done", "letter", "river_seen"].map(String::from));
+        let back = SaveData::from_json(&SaveData { story: at, ..default() }.to_json()).unwrap().story;
+        assert!(back.road_closed("west").is_none() && reach(&back, "hearthvale").contains("river"));
+        let mut at = back;
+        at.flags.insert("snapper".into());
+        let back = SaveData::from_json(&SaveData { story: at, ..default() }.to_json()).unwrap().story;
+        assert!(back.animated("river", "wheel") && back.animated("mill", "millstone") && back.flowing("river"));
+    }
+
     /// The maps you can walk to from `from` with the roads the story has open.
     fn reach(story: &Story, from: &str) -> std::collections::BTreeSet<String> {
         let mut seen = std::collections::BTreeSet::from([from.to_string()]);
