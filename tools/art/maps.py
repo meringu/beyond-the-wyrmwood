@@ -16,7 +16,8 @@ from sheets import ROOT, OUT, scale
 
 
 RADIUS = 72  # how far a lantern lights, fully, before the dark steps in
-SHADE = (0, 120, 185)  # the dark's alpha: lit, one step out, two steps out (and rock)
+SHADE = (0, 165, 220)  # the dark's alpha: lit, one step out, two steps out (and rock). The game blends in linear
+# light, which makes ink paler than the same alpha blended in sRGB: these are set for the game (dark() shows it)
 
 
 def lights(s):
@@ -65,13 +66,22 @@ def lit_problems(s, sheet):
 
 
 def dark(s, im):
-    """`im` as the game shows it: the dark sheet laid over it."""
+    """`im` as the game shows it: the dark sheet laid over it, blended in linear light like the game."""
     sheet = overlay(s)
     if sheet is None:
         return im
-    im = im.copy()
-    im.alpha_composite(sheet)
-    return im
+    lin = [((c / 255) / 12.92 if c / 255 <= 0.04045 else ((c / 255 + 0.055) / 1.055) ** 2.4) for c in range(256)]
+    srgb = lambda v: round(255 * (12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055))
+    out = im.convert("RGBA").copy()
+    po, ps = out.load(), sheet.load()
+    for y in range(s.h):
+        for x in range(s.w):
+            r, g, b, a = ps[x, y]
+            if a:
+                k = a / 255
+                p = po[x, y]
+                po[x, y] = tuple(srgb(lin[d] * (1 - k) + lin[c] * k) for d, c in zip(p[:3], (r, g, b))) + (p[3],)
+    return out
 
 
 def build(name):

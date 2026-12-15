@@ -57,7 +57,7 @@ Three maps, laid out by the same rules as the others (`tools/art/levels.py`, che
 
 Both mine maps are dark but for their lanterns. The dark is one sheet (`assets/maps/<map>/dark.png`, the map JSON's
 `dark`) drawn over everything on the map, ground, props, the hero, Pip and foes alike, under the interface: clear
-within 72 px of a flame, ink at alpha 120 a step out and 185 beyond and on the rock, dithered at each edge
+within 72 px of a flame, ink at alpha 165 a step out and 220 beyond and on the rock (the game blends in linear light, which pales ink, so the alphas are high; the map pictures blend the same way), dithered at each edge
 (`maps.py` `overlay`). So whoever walks by a lantern is lit, and whoever stands away from one is in the dark
 (Henry 2026-12-15: the first version darkened the ground only, so the lanterns lit just the rails). `maps.py`
 checks every lantern stands on floor and the sheet is clear around its flame. The rails are drawn into the ground now (`maps.py` draws them, as the
