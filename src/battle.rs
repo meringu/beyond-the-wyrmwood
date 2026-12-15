@@ -12,7 +12,7 @@ use crate::map::{GoTo, Recast};
 use crate::player::PointerInput;
 use crate::save::SaveNow;
 use crate::screen::GameCamera;
-use crate::story::{Step, Story, level_for};
+use crate::story::{Story, level_for};
 use crate::talk::StartTalk;
 use crate::ui::{self, Hit, ShowNote, UiRoot, View};
 use bevy::{prelude::*, sprite::Anchor};
@@ -239,51 +239,19 @@ struct Finish<'w> {
 
 impl Finish<'_> {
     fn end(&mut self, fight: &Fight, story: &mut Story) {
-        story.potions = fight.potions;
-        // the Harvest Tournament is friendly: lose it and the feast goes on (Pip wins, and calls it a draw)
-        let friendly = fight.id == "pip_duel" && fight.outcome() == Outcome::Lost;
-        if friendly {
-            story.flags.insert("duel_lost".into());
+        let done = rules::finish(fight, story);
+        if let Some(note) = done.note {
+            self.notes.write(ShowNote(note));
         }
-        if fight.outcome() == Outcome::Won || friendly {
-            // a hero who went down gets up with a little health
-            let up = |h: &rules::Fighter| h.hp.max(h.max_hp / 4).max(1);
-            story.hp = up(fight.hero());
-            if let Some(pip) = fight.fighters.get(1).filter(|f| f.hero) {
-                story.pip_hp = up(pip);
-            }
-            story.flags.insert(fight.id.clone());
-            let (gold, xp) = fight.reward();
-            let before = story.level();
-            story.gold += gold;
-            story.xp += xp;
-            self.notes.write(ShowNote(format!("+{gold} gold  +{xp} XP")));
-            if story.level() > before {
-                let class = story.class.unwrap_or(rules::hero(story, false).class.unwrap());
-                story.rest();
-                self.talk.0.push(Step::Say(
-                    "",
-                    format!(
-                        "Level {}! Health +{}, attack +1. Everyone is fully healed.",
-                        story.level(),
-                        class.growth()
-                    ),
-                ));
-            }
-            self.talk.0.extend(story.won(&fight.id));
-        } else {
+        if done.blackout {
             // no game over: you wake up at home, rested, and the foe is still there
-            story.rest();
             let home = crate::map::get("home");
             self.goto.write(GoTo {
                 map: "home".into(),
                 feet: Vec2::from_array(home.spawn),
             });
-            self.talk.0.extend([
-                Step::Say("", "You black out...".into()),
-                Step::Say("Bram", "Easy now. Your mother found you and carried you home. Rest, then try again.".into()),
-            ]);
         }
+        self.talk.0.extend(done.steps);
         self.recast.write(Recast);
         self.save.write(SaveNow);
         self.mode.set(Mode::Explore);

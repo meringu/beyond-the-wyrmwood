@@ -1,7 +1,7 @@
 //! The rules of a fight, kept apart from drawing it so they can be tested: who has what, what each move does,
 //! and the beats (one line of what happened, with everyone's health after it) to show.
 
-use crate::story::{Class, Story};
+use crate::story::{Class, Step, Story};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -496,6 +496,61 @@ pub fn reward(id: &str) -> (i32, i32) {
         "golem" => (50, 60),
         "pip_duel" => (25, 0),
         _ => (3, 3),
+    }
+}
+
+/// What the end of a fight did to the story (`finish`).
+pub struct Finished {
+    /// The lines that follow it: a new level, the story's words on winning, or waking up at home.
+    pub steps: Vec<Step>,
+    /// The reward, to flash.
+    pub note: Option<String>,
+    /// Lost: you wake up at home, rested, and the foe is still there.
+    pub blackout: bool,
+}
+
+/// The end of a fight, won or lost: the flag, the reward, levels, health and potions, and what is said after.
+/// The game (`battle.rs`) and the story runner (`crate::runner`) both end fights through this.
+pub fn finish(fight: &Fight, story: &mut Story) -> Finished {
+    story.potions = fight.potions;
+    // the Harvest Tournament is friendly: lose it and the feast goes on (Pip wins, and calls it a draw)
+    let friendly = fight.id == "pip_duel" && fight.outcome() == Outcome::Lost;
+    if friendly {
+        story.flags.insert("duel_lost".into());
+    }
+    if fight.outcome() == Outcome::Won || friendly {
+        // a hero who went down gets up with a little health
+        let up = |h: &Fighter| h.hp.max(h.max_hp / 4).max(1);
+        story.hp = up(fight.hero());
+        if let Some(pip) = fight.fighters.get(1).filter(|f| f.hero) {
+            story.pip_hp = up(pip);
+        }
+        story.flags.insert(fight.id.clone());
+        let (gold, xp) = fight.reward();
+        let before = story.level();
+        story.gold += gold;
+        story.xp += xp;
+        let mut steps = vec![];
+        if story.level() > before {
+            let class = story.class.unwrap_or(hero(story, false).class.unwrap());
+            story.rest();
+            steps.push(Step::Say(
+                "",
+                format!("Level {}! Health +{}, attack +1. Everyone is fully healed.", story.level(), class.growth()),
+            ));
+        }
+        steps.extend(story.won(&fight.id));
+        Finished { steps, note: Some(format!("+{gold} gold  +{xp} XP")), blackout: false }
+    } else {
+        story.rest();
+        Finished {
+            steps: vec![
+                Step::Say("", "You black out...".into()),
+                Step::Say("Bram", "Easy now. Your mother found you and carried you home. Rest, then try again.".into()),
+            ],
+            note: None,
+            blackout: true,
+        }
     }
 }
 
@@ -1058,6 +1113,47 @@ impl Fight {
     }
 }
 
+/// How a sensible player picks a move (the balance tests and the story runner, `crate::runner`, play this way).
+#[cfg(test)]
+impl Fight {
+    /// Guard before a big move, drink when someone is low, otherwise the best skill: soak then shock as a Mage
+    /// (`soaked` carries that from one move to the next), expose then strike as a Rogue. The move and its target.
+    pub fn sensible(&self, soaked: &mut bool) -> (Action, usize) {
+        let f = self;
+        let target = f
+            .foes()
+            .find(|&(i, _)| f.danger(i) || matches!(f.fighters[i].intent(), Some(Move::Charge(_))))
+            .or_else(|| f.foes().max_by_key(|(_, x)| x.max_hp))
+            .map(|(i, _)| i)
+            .unwrap();
+        let me = f.active;
+        let big = f.danger_to(me);
+        let h = f.actor();
+        let hurt = &f.fighters[f.most_hurt()];
+        let [a, b] = Skill::of(h.class.unwrap());
+        let action = if hurt.hp * 3 < hurt.max_hp && f.can(Action::Potion) {
+            Action::Potion
+        } else if big && f.fighters[target].stagger + 3 < f.fighters[target].stagger_max {
+            Action::Guard
+        } else if f.can(Action::Skill(a))
+            && ((a == Skill::Splash && !*soaked && f.fighters[target].wet == 0 && !(f.fighters[target].hp <= 8 && f.foes().count() == 1))
+                || (a == Skill::Expose && f.fighters[target].exposed == 0 && f.fighters[target].hp > 8))
+        {
+            Action::Skill(a)
+        } else if f.can(Action::Skill(b)) && (b != Skill::Cleave || f.foes().count() > 1) {
+            Action::Skill(b)
+        } else if f.can(Action::Skill(a)) && a == Skill::Bash {
+            Action::Skill(a)
+        } else {
+            Action::Attack
+        };
+        if a == Skill::Splash {
+            *soaked = action == Action::Skill(Skill::Splash);
+        }
+        (action, target)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1187,36 +1283,8 @@ mod tests {
         let mut f = Fight::new(id, story);
         let mut soaked = false;
         while f.outcome() == Outcome::Going && f.turn < 40 {
-            let target = f
-                .foes()
-                .find(|&(i, _)| f.danger(i) || matches!(f.fighters[i].intent(), Some(Move::Charge(_))))
-                .or_else(|| f.foes().max_by_key(|(_, x)| x.max_hp))
-                .map(|(i, _)| i)
-                .unwrap();
             let me = f.active;
-            let big = f.danger_to(me);
-            let h = f.actor();
-            let hurt = &f.fighters[f.most_hurt()];
-            let [a, b] = Skill::of(h.class.unwrap());
-            let action = if hurt.hp * 3 < hurt.max_hp && f.can(Action::Potion) {
-                Action::Potion
-            } else if big && f.fighters[target].stagger + 3 < f.fighters[target].stagger_max {
-                Action::Guard
-            } else if f.can(Action::Skill(a))
-                && ((a == Skill::Splash && !soaked && f.fighters[target].wet == 0 && !(f.fighters[target].hp <= 8 && f.foes().count() == 1))
-                    || (a == Skill::Expose && f.fighters[target].exposed == 0 && f.fighters[target].hp > 8))
-            {
-                Action::Skill(a)
-            } else if f.can(Action::Skill(b)) && (b != Skill::Cleave || f.foes().count() > 1) {
-                Action::Skill(b)
-            } else if f.can(Action::Skill(a)) && a == Skill::Bash {
-                Action::Skill(a)
-            } else {
-                Action::Attack
-            };
-            if a == Skill::Splash {
-                soaked = action == Action::Skill(Skill::Splash);
-            }
+            let (action, target) = f.sensible(&mut soaked);
             f.play(action, target);
             if std::env::var("FIGHT_LOG").is_ok() {
                 println!("-- {} {action:?} -> {target}", f.fighters[me].name);

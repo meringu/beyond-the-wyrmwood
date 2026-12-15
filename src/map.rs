@@ -4,7 +4,7 @@ mod data;
 mod objects;
 
 pub use data::{Exit, MAP_NAMES, MAPS, MapData, Thing, get};
-pub use objects::{Body, ExitSpot, Foe, Npc, ThingSpot, WANDER, face_towards};
+pub use objects::{Body, DIRECTIONS, ExitSpot, Foe, Npc, ThingSpot, WANDER, block, body_sprite, face_towards};
 
 use crate::nav::NavGrid;
 

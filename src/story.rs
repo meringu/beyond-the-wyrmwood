@@ -129,6 +129,19 @@ pub enum Step {
     Then(fn(&Story) -> Vec<Step>),
 }
 
+/// What applying a step did, for whoever plays it (`Story::apply`).
+#[derive(Default)]
+pub struct Applied {
+    /// A note to flash ("+10 gold", "New goal").
+    pub note: Option<String>,
+    /// Steps to play next, before the rest.
+    pub then: Vec<Step>,
+    /// The talk ends and this fight starts.
+    pub fight: Option<&'static str>,
+    /// Someone moved: place the map's people again.
+    pub recast: bool,
+}
+
 fn say(who: &'static str, text: &str) -> Step {
     Step::Say(who, text.to_string())
 }
@@ -412,6 +425,59 @@ impl Story {
             line("Dad looks at the fire for a long time. You don't think he has ever told anyone this."),
             Step::Goal,
         ]
+    }
+
+    /// Do one step that needs no one to read or tap (everything but `Say` and `Choose`, which the caller shows):
+    /// the game's talk box and the story runner (`crate::runner`) both play steps through this.
+    pub fn apply(&mut self, step: Step) -> Applied {
+        let mut out = Applied::default();
+        match step {
+            Step::Say(..) | Step::Choose(_) => panic!("lines and choices are shown, not applied"),
+            Step::Set(flag) => {
+                self.flags.insert(flag.to_string());
+            }
+            Step::Gold(n) => {
+                self.gold += n;
+                out.note = Some(format!("+{n} gold"));
+            }
+            Step::Objective(o) => {
+                if self.objective != o {
+                    self.objective = o.to_string();
+                    out.note = Some("New goal".into());
+                }
+            }
+            Step::Goal => {
+                let goal = self.goal();
+                if self.objective != goal {
+                    self.objective = goal;
+                    out.note = Some("New goal".into());
+                }
+            }
+            Step::Rest => self.rest(),
+            Step::Name(n) => self.name = n.to_string(),
+            Step::Lean(c) => self.lean[c as usize] += 1,
+            Step::Class(c) => {
+                self.class = Some(c);
+                self.hp = self.max_hp();
+                out.note = Some(format!("You are a {}", c.name()));
+            }
+            Step::Buy(item, price) => {
+                if self.gold >= price {
+                    self.gold -= price;
+                    self.gear.insert(item.to_string());
+                    if item == "vest" {
+                        self.hp += 8;
+                    }
+                    out.then.push(say("Smith Harl", "Pleasure doing business. All three hands shake on it."));
+                } else {
+                    out.then.push(Step::Say("Smith Harl", format!("That's {price} gold. You've got {}. Rats pay, I hear.", self.gold)));
+                }
+            }
+            Step::Fight(id) => out.fight = Some(id),
+            Step::Recast => out.recast = true,
+            Step::Then(f) => out.then = f(self),
+        }
+        out
     }
 
     /// Text with the hero's name filled in.

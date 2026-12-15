@@ -115,55 +115,19 @@ fn advance(talk: &mut Talk, story: &mut Story, mode: &mut NextState<Mode>, ctx: 
                 talk.shown = Some(Shown::Choice { options, hits });
                 return;
             }
-            Step::Set(flag) => {
-                story.flags.insert(flag.to_string());
-            }
-            Step::Gold(n) => {
-                story.gold += n;
-                ctx.notes.write(ShowNote(format!("+{n} gold")));
-            }
-            Step::Objective(o) => {
-                if story.objective != o {
-                    story.objective = o.to_string();
-                    ctx.notes.write(ShowNote("New goal".into()));
+            step => {
+                let done = story.apply(step);
+                if let Some(note) = done.note {
+                    ctx.notes.write(ShowNote(note));
                 }
-            }
-            Step::Goal => {
-                let goal = story.goal();
-                if story.objective != goal {
-                    story.objective = goal;
-                    ctx.notes.write(ShowNote("New goal".into()));
+                if let Some(id) = done.fight {
+                    talk.queue.clear();
+                    talk.fight = Some(id);
                 }
-            }
-            Step::Rest => story.rest(),
-            Step::Name(n) => story.name = n.to_string(),
-            Step::Lean(c) => story.lean[c as usize] += 1,
-            Step::Class(c) => {
-                story.class = Some(c);
-                story.hp = story.max_hp();
-                ctx.notes.write(ShowNote(format!("You are a {}", c.name())));
-            }
-            Step::Buy(item, price) => {
-                if story.gold >= price {
-                    story.gold -= price;
-                    story.gear.insert(item.to_string());
-                    if item == "vest" {
-                        story.hp += 8;
-                    }
-                    talk.queue.push_front(Step::Say("Smith Harl", "Pleasure doing business. All three hands shake on it.".into()));
-                } else {
-                    talk.queue.push_front(Step::Say("Smith Harl", format!("That's {price} gold. You've got {}. Rats pay, I hear.", story.gold)));
+                if done.recast {
+                    ctx.recast.write(Recast);
                 }
-            }
-            Step::Fight(id) => {
-                talk.queue.clear();
-                talk.fight = Some(id);
-            }
-            Step::Recast => {
-                ctx.recast.write(Recast);
-            }
-            Step::Then(f) => {
-                for s in f(story).into_iter().rev() {
+                for s in done.then.into_iter().rev() {
                     talk.queue.push_front(s);
                 }
             }

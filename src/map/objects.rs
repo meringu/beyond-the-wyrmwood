@@ -365,7 +365,7 @@ fn cast(commands: &mut Commands, asset_server: &AssetServer, name: &str, map: &M
     for p in map.people.iter().filter(|p| story.present(name, &p.name)) {
         // character sprites are 32 px wide with the feet in the middle of the bottom row
         let id = standing(commands, asset_server, &p.sprite, Vec2::new(p.x - 16.0, p.y));
-        let base = p.sprite.rsplit_once('_').map_or(p.sprite.as_str(), |(b, _)| b);
+        let base = body_sprite(&p.sprite);
         commands
             .entity(id)
             .insert((
@@ -460,6 +460,20 @@ pub fn recast(
     let present = |who: &str| story.present(&current.name, who);
     block(map, &mut nav, &present);
     cast(&mut commands, &asset_server, &current.name, map, &story);
+}
+
+/// The directions a person can be drawn facing (`<name>_<direction>.png`).
+pub const DIRECTIONS: [&str; 8] = ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"];
+
+/// A person's sprite for `Npc::sprite`: without the direction if they are drawn facing several ways
+/// ("textures/hearthvale/characters/pip" for "pip_west.png"), else the one sprite as it is. Henry 2026-12-15: talking
+/// to the beaten golem made it vanish: "drone_wreck.png" was taken for a "drone" facing "wreck", turned to
+/// "drone_south.png", which doesn't exist (the Boar Chief's remains and the feast's table and spit the same).
+pub fn body_sprite(sprite: &str) -> String {
+    match sprite.strip_suffix(".png").and_then(|s| s.rsplit_once('_')) {
+        Some((base, dir)) if DIRECTIONS.contains(&dir) => base.to_string(),
+        _ => sprite.to_string(),
+    }
 }
 
 /// Turn a person to look at a point: their sprite for that direction, if they have sprites by direction.

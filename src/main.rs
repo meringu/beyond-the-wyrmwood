@@ -11,6 +11,8 @@ pub mod preload;
 pub mod save;
 pub mod screen;
 pub mod story;
+#[cfg(test)]
+mod runner;
 pub mod talk;
 pub mod title;
 pub mod ui;

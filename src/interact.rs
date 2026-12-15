@@ -19,7 +19,7 @@ pub const EXIT_RADIUS: f32 = 9.0;
 /// Walks keep this far from doors they aren't going through.
 pub const DOOR_KEEP: f32 = EXIT_RADIUS + 2.0;
 /// Touching a foe starts its fight.
-const FOE_RADIUS: f32 = 14.0;
+pub const FOE_RADIUS: f32 = 14.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Aim {
