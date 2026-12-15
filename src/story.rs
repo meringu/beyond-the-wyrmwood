@@ -1255,14 +1255,15 @@ mod tests {
                 story.talk(next)
             } else if goal.contains("to Mum") || goal.contains("Ask Mum") {
                 story.talk("hilde")
+            } else if goal.contains("to the mill") || goal.contains("Tell Oswin") {
+                // before Rook: the mill's goal says "past Rook's camp"
+                story.talk("oswin")
             } else if goal.contains("Rook's camp") {
                 story.talk("rook")
             } else if goal.contains("Hunt boars") {
                 let next = ["boars_west", "boars_camp", "boars_hollow", "boars_ridge"].into_iter().find(|f| !story.has(f)).unwrap();
                 story.flags.insert(next.into());
                 story.won(next)
-            } else if goal.contains("to the mill") || goal.contains("Tell Oswin") {
-                story.talk("oswin")
             } else if goal.contains("Oswin's bank") {
                 let next = ["crabs_bank", "eels_reeds", "crabs_shallows"].into_iter().find(|f| !story.has(f)).unwrap();
                 story.flags.insert(next.into());
