@@ -15,6 +15,10 @@ from scenes import ENTRANCES
 from sheets import ROOT, OUT, scale
 
 
+# object name -> (what turns, its box's top-left inside the object's sprite, frames)
+ANIMS = {"mill": ("wheel", 58, 47, [f"river/wheel_{k}.png" for k in range(5)]),
+         "millstone": ("millstone", 0, 0, ["river/millstone.png", "river/millstone_1.png", "river/millstone_2.png"])}
+
 RADIUS = 72  # how far a lantern lights, fully, before the dark steps in
 SHADE = (0, 165, 220)  # the dark's alpha: lit, one step out, two steps out (and rock). The game blends in linear
 # light, which makes ink paler than the same alpha blended in sRGB: these are set for the game (dark() shows it)
@@ -148,6 +152,22 @@ def export(name, level, levels):
             "people": [{"name": n, "sprite": "textures/" + p, "x": x, "y": H - y} for n, p, x, y in level.people],
             "exits": exits, "things": [{"name": n, "x": x, "y": H - y} for n, x, y in level.things],
             "foes": [{"name": n, "sprite": "textures/" + p, "x": x, "y": H - y} for n, p, x, y in level.foes]}
+    # things that move (Henry 2026-12-15: what the story says turns or flows must, on screen): frames laid over
+    # an object, which the game steps through while the story says it moves (Story::animated), else shows frame 0
+    from PIL import Image as _Image
+    anims = []
+    for n, spr, x, b in s.objects:
+        if n in ANIMS:
+            what, ox, oy, frames = ANIMS[n]
+            fw, fh = _Image.open(os.path.join(ROOT, "assets", "textures", frames[0])).size
+            anims.append({"name": what, "x": x + ox, "y": H - (b - spr.height + oy + fh), "base": H - b,
+                          "frames": ["textures/" + f for f in frames]})
+    if anims:
+        data["animations"] = anims
+    if getattr(s, "stream", None):  # a river's channel, where ripples run while it flows (Story::flowing)
+        x0, x1 = s.stream
+        skip = [[H - b, H - b + spr.height] for n, spr, x, b in flat if x < x1 and x + spr.width > x0]
+        data["stream"] = {"x": [x0, x1], "skip": sorted(skip)}
     d = os.path.join(ROOT, "assets", "maps")
     os.makedirs(os.path.join(d, name), exist_ok=True)
     ground.save(os.path.join(d, name, "ground.png"))

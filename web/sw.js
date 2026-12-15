@@ -1,5 +1,7 @@
 // Plays offline: every same-origin file is fetched from the network when it can be and kept, and the kept
-// copy is used when there is no network.
+// copy is used when there is no network. The network fetch skips the browser's own cache ("no-cache": it asks the
+// server whether its copy is current), so a page cached from before a deploy never loads an older game than the
+// save was made with (Henry 2026-12-15: an older game doesn't know the mine and starts you in town).
 const CACHE = "wyrmwood";
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -14,7 +16,8 @@ self.addEventListener("fetch", (event) => {
     (async () => {
       const cache = await caches.open(CACHE);
       try {
-        const response = await fetch(request);
+        // (by URL: a page load's own request can't be given options)
+        const response = await fetch(request.url, { cache: "no-cache" });
         if (response.ok) {
           await cache.put(request, response.clone());
         }

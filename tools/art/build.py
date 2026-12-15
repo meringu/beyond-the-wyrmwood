@@ -497,8 +497,9 @@ def bedroll():
     save(im, "mine/bedroll.png")
 
 def dome_wall():
-    """Where the deep mine's rock stops, 64x48: a smooth grey wall, curving away, with panel seams and one thin teal
-    line running along it (Curator-made: art direction §1). Rock overlaps its edges, so it reads as dug out."""
+    """Where the deep mine's rock stops, 64x48: a huge smooth grey door in the rock, panel seams, one thin teal line
+    across it (Curator-made: art direction §1), standing open a crack. Rock overlaps its edges, so it reads as dug
+    out."""
     im = Image.new("RGBA", (64, 48))
     d = ImageDraw.Draw(im)
     d.rectangle((4, 2, 59, 47), fill=px("stone"))
@@ -514,6 +515,14 @@ def dome_wall():
     for x in (10, 38, 52):  # rivets
         d.point((x, 9), fill=px("slate"))
         d.point((x, 39), fill=px("slate"))
+    # it is a door, standing open a crack at its right-hand seam (Henry 2026-12-15: it read as a door, so the words
+    # call it one): dark inside, and through the crack a sliver of more grey, curving away up
+    d.rectangle((45, 3, 48, 46), fill=px("ink"))
+    for y in range(4, 46):
+        x = 46 + (1 if y < 14 or y > 36 else 0)
+        if y % 3:
+            d.point((x, y), fill=px("slate") if y % 4 else px("stone"))
+    d.line((49, 3, 49, 46), fill=px("bone"))  # the door's edge, catching the light
     # rock round the dug-out edges, uneven
     import random
     rng = random.Random(4)
@@ -536,9 +545,17 @@ def dome_wall():
         im.putpixel((63, y), (0, 0, 0, 0))
     save(im, "mine/dome_wall.png")
 
+def golem_rust():
+    """The rust golem's moss turned to rust (Henry 2026-12-15: it read as a mossy rock, not something made): the
+    leaf ramp mapped onto the wood and ember ramps."""
+    im = Image.open(os.path.join(OUT, "mine", "rust_golem.png")).convert("RGBA")
+    rust = {"pine": "bark", "moss": "oak", "leaf": "timber", "grass": "flame", "spring": "amber"}
+    save(swap(im, rust), "mine/rust_golem.png")
+
 def drone_wreck():
-    """The rust golem once beaten: the same sprite with its eye gone dark and a plate of smooth grey metal showing
-    where the rust flaked off its chest."""
+    """The rust golem once beaten, where it stood: the rust has flaked off its chest, and what shows is plainly a
+    machine (Henry 2026-12-15: nobody could tell it was one). A smooth grey chest with panel seams, a hatch hanging
+    open on two cogs, a piston and wires, the plate with its number, the eye dark, flakes of rust at its feet."""
     im = Image.open(os.path.join(OUT, "mine", "rust_golem.png")).convert("RGBA")
     teal = {NAMED["vat"], NAMED["glow"]}
     for y in range(im.height):
@@ -547,13 +564,38 @@ def drone_wreck():
             if p[3] and p[:3] in teal:
                 im.putpixel((x, y), px("shadow"))
     box = im.getchannel("A").getbbox()
-    cx, cy = (box[0] + box[2]) // 2, box[1] + (box[3] - box[1]) * 2 // 5
-    for y in range(cy - 3, cy + 3):  # the bare plate on its chest
-        for x in range(cx - 4, cx + 4):
-            if im.getpixel((x, y))[3]:
-                edge = y in (cy - 3, cy + 2) or x in (cx - 4, cx + 3)
-                im.putpixel((x, y), px("slate") if edge else px("ash"))
-    im.putpixel((cx - 2, cy - 1), px("vat"))  # one dim light still on
+    cx = (box[0] + box[2]) // 2
+    top = box[1] + (box[3] - box[1]) * 9 // 20  # under the (dark) eye, so the head still reads as its head
+    d = ImageDraw.Draw(im)
+    # the bare chest: grey metal, lighter down the middle, seams
+    x0, x1, y0, y1 = cx - 9, cx + 9, top, top + 14
+    d.rectangle((x0, y0, x1, y1), fill=px("stone"), outline=px("ink"))
+    d.rectangle((x0 + 4, y0 + 1, x1 - 4, y1 - 1), fill=px("ash"))
+    for x in (x0 + 2, x1 - 2):
+        d.point((x, y0 + 2), fill=px("slate"))
+        d.point((x, y1 - 2), fill=px("slate"))
+    # the hatch, open: dark inside, two cogs, a piston, red and teal wires
+    hx0, hy0, hx1, hy1 = cx - 6, y0 + 4, cx + 4, y1 - 1
+    d.rectangle((hx0, hy0, hx1, hy1), fill=px("shadow"), outline=px("ink"))
+    for ox, oy, r in ((hx0 + 3, hy0 + 3, 2), (hx0 + 7, hy0 + 5, 2)):
+        d.ellipse((ox - r, oy - r, ox + r, oy + r), fill=px("ash"), outline=px("stone"))
+        d.point((ox, oy), fill=px("slate"))
+        for dx, dy in ((0, -r - 1), (0, r + 1), (-r - 1, 0), (r + 1, 0)):
+            d.point((ox + dx, oy + dy), fill=px("ash"))
+    d.line((hx1 - 1, hy0 + 1, hx1 - 1, hy1 - 1), fill=px("stone"))  # the piston rod
+    d.point((hx1 - 1, hy0 + 1), fill=px("bone"))
+    d.line((hx0 + 1, hy1 - 1, hx0 + 4, hy1 - 2), fill=px("brick"))
+    d.line((hx0 + 6, hy1 - 1, hx0 + 9, hy1 - 2), fill=px("vat"))
+    # the door of the hatch hanging off its hinge on the right
+    d.rectangle((hx1 + 1, hy0 + 1, hx1 + 4, hy1 + 1), fill=px("stone"), outline=px("ink"))
+    # the plate, top left of the chest, its number a scratch of dark
+    d.rectangle((x1 - 7, y0 + 1, x1 - 2, y0 + 3), fill=px("bone"), outline=px("slate"))
+    d.point((x1 - 5, y0 + 2), fill=px("slate"))
+    # rust flakes fallen at its feet
+    for i, x in enumerate(range(box[0] + 4, box[2] - 4, 5)):
+        y = box[3] - 2 - (i % 2)
+        if not im.getpixel((x, y))[3]:
+            im.putpixel((x, y), px("flame") if i % 3 else px("timber"))
     save(im, "mine/drone_wreck.png")
 
 def millstone():
@@ -569,16 +611,46 @@ def millstone():
     d.line((2, 20, 2, 25), fill=px("ink"))
     d.line((29, 20, 29, 25), fill=px("ink"))
     d.ellipse((3, 10, 28, 21), fill=px("ash"), outline=px("ink"))
-    for x0, y0, x1, y1 in ((8, 13, 12, 15), (19, 13, 23, 15), (7, 17, 11, 18), (20, 17, 24, 18)):  # grooves
-        d.line((x0, y0, x1, y1), fill=px("stone"))
-    # the hopper over the eye: a little wooden funnel on two legs
-    outlined(im, 11, 3, 20, 8)
-    outlined(im, 13, 8, 18, 12, fill="oak", hi="timber")
-    d.rectangle((11, 1, 20, 2), fill=px("bark"))
-    box = im.getchannel("A").getbbox()
-    out = Image.new("RGBA", (32, 32))
-    out.alpha_composite(im.crop(box), (box[0], 32 - (box[3] - box[1])))  # standing on the canvas's bottom row
-    save(out, "river/millstone.png")
+    base = im.copy()
+    # three frames of the runner stone turning (Henry 2026-12-15: what the story says turns, turns on screen): its
+    # four grooves stepped round a third of a quarter turn each frame, in whole pixels; frame 0 is the still stone
+    import math
+    for k in range(3):
+        im = base.copy()
+        d = ImageDraw.Draw(im)
+        for q in range(4):
+            a = math.radians(q * 90 + k * 30 + 45)
+            x0, y0 = 15.5 + 5 * math.cos(a), 15.5 + 2.2 * math.sin(a)
+            x1, y1 = 15.5 + 10 * math.cos(a), 15.5 + 4.4 * math.sin(a)
+            d.line((round(x0), round(y0), round(x1), round(y1)), fill=px("stone"))
+        # the hopper over the eye: a little wooden funnel on two legs
+        outlined(im, 11, 3, 20, 8)
+        outlined(im, 13, 8, 18, 12, fill="oak", hi="timber")
+        d.rectangle((11, 1, 20, 2), fill=px("bark"))
+        box = (2, 1, 30, 29)
+        out = Image.new("RGBA", (32, 32))
+        out.alpha_composite(im.crop(box), (box[0], 32 - (box[3] - box[1])))  # standing on the canvas's bottom row
+        save(out, "river/millstone.png" if k == 0 else f"river/millstone_{k}.png")
+
+def wheel_frames():
+    """The mill wheel, seen edge on at the mill's east wall, turning: five frames of its paddles stepped down a
+    pixel at a time (they repeat every five rows), cut from the mill sprite to lie over it (at 58, 47 in it). Frame 0 is the wheel as
+    the mill sprite has it, stopped."""
+    mill = Image.open(os.path.join(OUT, "river", "mill.png")).convert("RGBA")
+    x0, y0, x1, y1 = 59, 48, 72, 80  # the wheel's box in the mill sprite
+    wheel = mill.crop((x0, y0, x1, y1))
+    band = (2, 2, 11, 29)  # its paddles, inside the rim
+    for k in range(5):
+        im = wheel.copy()
+        strip = wheel.crop(band)
+        h = strip.height
+        moved = Image.new("RGBA", strip.size)
+        moved.paste(strip.crop((0, h - k, strip.width, h)), (0, 0))
+        moved.paste(strip.crop((0, 0, strip.width, h - k)), (0, k))
+        im.paste(moved, band[:2])
+        out = Image.new("RGBA", (im.width + 2, im.height + 1))  # a clear pixel round it but at the bottom (qc.py)
+        out.paste(im, (1, 1))
+        save(out, f"river/wheel_{k}.png")
 
 def rails():
     """A 4x4 auto-join rail sheet, top-down, index = N*1 + E*2 + S*4 + W*8 for neighbours that are rail too.
@@ -847,11 +919,60 @@ def whiskers():
         padded.alpha_composite(im, ((32 - im.width) // 2, 0))
         save(padded, f"fields/{name}.png")
 
+def feast_table():
+    """The Harvest Feast's long table, 64x28, laid (Henry 2026-12-15: the feast was all talk): planks on trestles,
+    a roast rump, Oswin's loaves, a bowl of Mum's sage, plates and mugs."""
+    im = Image.new("RGBA", (64, 28))
+    d = ImageDraw.Draw(im)
+    d.rectangle((2, 12, 61, 19), fill=px("timber"), outline=px("bark"))  # the top, seen a little from above
+    d.line((3, 13, 60, 13), fill=px("straw"))
+    d.rectangle((2, 20, 61, 21), fill=px("oak"), outline=px("bark"))  # its front edge
+    for x in (6, 30, 54):  # trestle legs
+        d.rectangle((x, 22, x + 3, 26), fill=px("oak"), outline=px("bark"))
+    for x in (8, 22, 40, 52):  # plates
+        d.ellipse((x - 3, 15, x + 3, 18), fill=px("bone"), outline=px("ash"))
+    d.ellipse((24, 6, 38, 15), fill=px("oak"), outline=px("bark"))  # the rump, glazed
+    d.ellipse((26, 7, 34, 11), fill=px("timber"))
+    d.point((28, 8), fill=px("amber"))
+    d.line((37, 8, 41, 6), fill=px("bone"))  # its bone
+    d.point((42, 5), fill=px("bone"))
+    for x in (8, 15):  # loaves
+        d.ellipse((x - 3, 9, x + 4, 15), fill=px("straw"), outline=px("timber"))
+        d.line((x - 1, 11, x + 2, 11), fill=px("sand"))
+    d.ellipse((45, 10, 53, 16), fill=px("stone"), outline=px("slate"))  # the sage, in a bowl
+    for x, y in ((47, 10), (49, 9), (51, 10), (48, 11), (50, 11)):
+        d.point((x, y), fill=px("leaf"))
+    for x in (57, 60):  # mugs
+        d.rectangle((x - 1, 10, x + 1, 15), fill=px("ash"), outline=px("slate"))
+        d.point((x, 10), fill=px("amber"))
+    save(im, "interiors/feast_table.png")
+
+def spit_roast():
+    """The mended roasting spit before the inn's fire, 32x28: two iron stands, the new grey rod Harl made from the
+    golem's plate, a rump on it, a drip tray."""
+    im = Image.new("RGBA", (32, 28))
+    d = ImageDraw.Draw(im)
+    for x in (3, 27):  # forked stands
+        d.line((x, 8, x, 25), fill=px("slate"))
+        d.line((x + 1, 8, x + 1, 25), fill=px("shadow"))
+        d.point((x - 1, 7), fill=px("slate"))
+        d.point((x + 2, 7), fill=px("slate"))
+        d.line((x - 2, 26, x + 3, 26), fill=px("shadow"))
+    d.line((2, 9, 29, 9), fill=px("ash"))  # the rod: grey, not iron
+    d.line((2, 10, 29, 10), fill=px("stone"))
+    d.ellipse((9, 5, 22, 16), fill=px("oak"), outline=px("bark"))  # the rump
+    d.ellipse((11, 6, 18, 10), fill=px("timber"))
+    d.point((13, 7), fill=px("amber"))
+    d.rectangle((8, 21, 23, 23), fill=px("slate"), outline=px("shadow"))  # drip tray
+    d.line((10, 22, 21, 22), fill=px("straw"))
+    save(im, "interiors/spit_roast.png")
+
 AREAS = ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring",
          "undercroft", "vats", "archive", "surface", "interiors")
 # What else each area's build draws in code, after its PixelLab sprites. "core" is the loose sprites and tilesets.
-EXTRA = {"fields": [fences, whiskers], "river": [millstone], "mine": [support, lantern, rails, shaft, ladder, bedroll, dome_wall, drone_wreck],
-         "wyrmwood": [derived], "burning": [burnt]}
+EXTRA = {"fields": [fences, whiskers], "river": [millstone, wheel_frames], "mine": [support, lantern, rails, shaft, ladder, bedroll, dome_wall, golem_rust, drone_wreck],
+         "wyrmwood": [derived], "burning": [burnt],
+         "interiors": [feast_table, spit_roast]}
 
 def core():
     elf()

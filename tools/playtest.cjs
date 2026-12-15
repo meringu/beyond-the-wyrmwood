@@ -528,6 +528,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const millOut = (await map("mill")).exits[0];
   await walkTo(millOut.x, millOut.y, "river");
   await sleep(800);
+  // the wheel stopped and the water still, before Snapper (Henry 2026-12-15: what the story says moves, moves)
+  const wheel = await thing("river", "wheel");
+  const lookAtWheel = async (name) => {
+    await tapUntil("the wheel", async () => [wheel.x, wheel.y], (s) => s.mode === "Talk");
+    await snap(`${name}-a`);
+    await sleep(250);
+    await snap(`${name}-b`);
+    await talkThrough();
+  };
+  await lookAtWheel("wheel-still");
   // 3. the bank, then Old Snapper on the bridge (the third bank fight reaches level 6: the other upgrade)
   for (const id of ["eels_reeds", "crabs_bank", "crabs_shallows"]) {
     s = await fightFoe(id);
@@ -535,6 +545,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   await fightFoe("snapper");
   await snap("snapper-won");
+  await lookAtWheel("wheel-turning");
   s = await state();
   if (s.flags.filter((f) => f.startsWith("up_")).length < 2) throw new Error(`no second upgrade: ${s.flags}`);
   // 4. Oswin's flour, the eels by the pond, then home over the bridge and east
@@ -602,6 +613,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(1500);
   await snap("mine");
   await talkThrough();
+  // reload mid-mine (Henry 2026-12-15: a reload in the mine put him back in town): Continue goes on in the mine
+  {
+    const before = await state();
+    await page.reload();
+    await until("the title after a reload", (s) => s.mode === "Title", 90);
+    await sleep(2500);
+    for (let i = 0; i < 60 && (await state()).mode === "Title"; i++) { await key("Enter"); await sleep(500); }
+    await talkThrough();
+    const after = await until("back in the game", (s) => s.mode === "Explore", 30);
+    console.log(`reloaded: ${before.map} ${before.feet} -> ${after.map} ${after.feet}, ${after.flags.length} flags`);
+    if (after.map !== before.map || after.flags.length !== before.flags.length) throw new Error("the reload lost the game");
+  }
   const shaft = await exit("mine", "shaft");
   await tapUntil("the shaft (closed)", async () => [shaft.x, shaft.y], (s) => s.mode === "Talk", 4, 60);
   await snap("shaft-closed");
@@ -647,8 +670,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // 6. the feast, the tournament, Dad in private
   const inn5 = await exit("hearthvale", "inn");
   await tapUntil("the inn", async () => [inn5.x, inn5.y], (s) => s.map === "inn", 4, 60);
-  await talkTo("inn", "hilde");
+  // walking in on the feast starts it: the table laid, the guests sat round it
+  await until("the feast", (s) => s.mode === "Talk", 20);
   await snap("feast");
+  await talkThrough();
+  if (!(await state()).flags.includes("feast")) throw new Error("no feast");
+  await snap("after-the-feast");
   await walkTo(innOut5.x, innOut5.y, "hearthvale");
   const dummy5 = await thing("hearthvale", "training_dummy");
   await tapUntil("the dummy", async () => [dummy5.x, dummy5.y], (s) => s.mode !== "Explore");

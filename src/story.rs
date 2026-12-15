@@ -401,7 +401,7 @@ impl Story {
     fn bram_in_private(&self) -> Vec<Step> {
         vec![
             say("Bram", "Shut the door. ...Good. Sit down."),
-            say("Bram", "You went down the Old Mine. All the way? Then you saw the wall. Grey, and warm."),
+            say("Bram", "You went down the Old Mine. All the way? Then you saw the door. Grey, and warm, and no handle."),
             say("Bram", "I went down there at your age. I've never told anyone. Not even your mother."),
             say("Bram", "Every night I dream the same dream. Past the Wyrmwood there's a door. Iron, with little lights."),
             say("Bram", "I've never been. But I know the way there, like you know your own front step."),
@@ -427,6 +427,44 @@ impl Story {
         self.has("pip_joined") && !(map == "home" && self.has("pip_duel"))
     }
 
+    /// Whether something that can move (a map's `animations`) is moving now: the mill wheel and the millstones
+    /// stand still until Old Snapper is off the bridge and the Millrun flows again.
+    pub fn animated(&self, map: &str, what: &str) -> bool {
+        match (map, what) {
+            ("river", "wheel") | ("mill", "millstone") => self.has("snapper"),
+            _ => true,
+        }
+    }
+
+    /// Whether a map's river flows (ripples running down its channel): the Millrun, once Snapper is beaten.
+    pub fn flowing(&self, map: &str) -> bool {
+        map == "river" && self.has("snapper")
+    }
+
+    /// The Harvest Feast is on at the inn: from Harl mending the spit until the duel.
+    pub fn feasting(&self) -> bool {
+        self.has("spit_mended") && !self.has("pip_duel")
+    }
+
+    /// The Harvest Feast, staged in the inn: the table laid, the spit before the fire, and only the people who are
+    /// sat there speak or are spoken of (Henry 2026-12-15: the feast was talk while you stood by Mum).
+    fn feast(&self) -> Vec<Step> {
+        vec![
+            line("The Harvest Feast. The long table is laid: a rump off the spit, Oswin's bread, Mum's sage."),
+            line("The Mayor, Smith Harl, Farmer Dunn and Dad sit where they sat last year."),
+            say("Mayor Gorrin", "Sixty-four! Splendid. Exactly as expected. Do carry on."),
+            say("Smith Harl", "The spit's holding. Don't ask me what it's made of. I don't know."),
+            line("Dad stands up and sings the one song everyone knows. Then he sings it again. Everyone joins in, both times."),
+            say("Hilde", "To our two heroes! Rats, cats, cows, boars, crabs, and a mine. Not bad for a week."),
+            say("Pip", "And now, the moment you've all been waiting for. The Harvest Tournament: {name} against Pip!"),
+            say("Pip", "Training yard, by the dummy. Bring your best. I've been saving a move."),
+            Step::Set("feast"),
+            Step::Rest,
+            line("You eat far too much. Health and potions restored."),
+            Step::Goal,
+        ]
+    }
+
     /// Whether a person stands on a map right now.
     pub fn present(&self, _map: &str, who: &str) -> bool {
         match who {
@@ -436,6 +474,10 @@ impl Story {
             "oswin" | "cobb" => true,
             "pick" => !self.has("pick"),
             "drone" => self.has("golem"),
+            "boar_chief_down" => self.has("boar_chief"),
+            // the Harvest Feast, from the mended spit to the duel: they're at the inn, not at their own places
+            "feast_table" | "spit_roast" | "gorrin_feast" | "farmer_feast" | "smith_feast" | "bram_feast" => self.feasting(),
+            "gorrin" | "farmer" | "smith" | "bram" => !self.feasting(),
             "sage_1" | "sage_2" | "sage_3" => !self.has(who),
             _ => true,
         }
@@ -488,6 +530,13 @@ impl Story {
                 say("Pip", "There's the mill. And something very big is sitting on the bridge."),
                 Step::Goal,
             ],
+            "river" if door == "west" && !self.has("snapper") && !self.has("bridge_east_seen") => vec![
+                Step::Set("bridge_east_seen"),
+                line("The bridge isn't out at all. Old Snapper is sitting on it, the size of a cart."),
+                say("Pip", "So that's what 'out' means. Out of the question."),
+            ],
+            // walking in on the feast starts it
+            "inn" if self.has("spit_mended") && !self.has("feast") => self.feast(),
             "mine_road" if !self.has("mine_road_seen") => vec![
                 Step::Set("mine_road_seen"),
                 line("The north road ends at the Old Mine, at the foot of the hill. An old man sits by it, watching it."),
@@ -507,7 +556,7 @@ impl Story {
                 line("An old bedroll lies by the ladder. You can rest on it."),
                 Step::Goal,
             ],
-            "hearthvale" if door == "west" && !self.has("loop_seen") => vec![
+            "hearthvale" if door == "west" && self.has("snapper") && !self.has("loop_seen") => vec![
                 Step::Set("loop_seen"),
                 line("Hearthvale's west gate. You set out east this morning, and kept going east."),
                 say("Pip", "East, east, east, and home from the west. It's a big valley. It probably curves."),
@@ -575,13 +624,15 @@ impl Story {
             ],
             "woods" if self.has("ch2_done") => return None,
             "river" if self.has("ch3_done") => return None,
-            "west" if self.has("snapper") => return None,
+            // open both ways once you have seen the Millrun: the bridge isn't out, Old Snapper sits on it, and
+            // going back the way you came never waits on going round (Henry 2026-12-15)
+            "west" if self.has("snapper") || self.has("river_seen") => return None,
             "woods" => vec![
                 line("The road runs on into Boarback Woods. Something grunts in there. Several somethings."),
                 say("Pip", "Let's sort out Bess and Mum's sage first. The woods aren't going anywhere."),
             ],
             "river" => vec![
-                line("The path runs on east to the Millrun. You can hear the mill wheel, turning and grinding nothing."),
+                line("The path runs on east to the Millrun. It's very quiet that way. Too quiet for a river."),
                 say("Pip", "Rumps first. The river can wait."),
             ],
             "west" if self.has("letter") => vec![
@@ -629,12 +680,22 @@ impl Story {
                 line("You pick up Cobb's pickaxe. 'C.C.' is cut into the handle, and under it, '38'."),
                 Step::Goal,
             ],
-            "drone" => vec![
-                line("The golem's rust has come off in flakes. Under it the metal is smooth and grey, with a plate:"),
-                line("MAINTENANCE UNIT M-4. PROPERTY OF THE ARCHIVE. ITERATION 38."),
-                say("Pip", "Golems don't have serial numbers. Do they? They don't."),
+            "boar_chief_down" => vec![
+                line("The Boar Chief lies in its den, perfectly still. It doesn't breathe. It doesn't seem to need to."),
             ],
-            "whiskers" => vec![line("Whiskers purrs. All four ears turn towards you, one pair at a time.")],
+            "feast_table" if self.has("feast") => vec![line("Rumps, bread and sage, mostly gone. You've already had thirds.")],
+            "feast_table" => vec![line("Rumps, bread and sage, laid out for the feast.")],
+            "spit_roast" => vec![line("The mended spit. Harl's new rod is grey, smooth and warm, and holds the rump over the fire.")],
+            "gorrin_feast" => vec![say("Mayor Gorrin", "Sixty-four, and every one of them eating. Splendid.")],
+            "farmer_feast" => vec![say("Farmer Dunn", "Bess sends her regards. All four eyes' worth.")],
+            "smith_feast" => vec![say("Smith Harl", "Holding up. The spit, I mean. Me too, mostly.")],
+            "bram_feast" => vec![say("Bram", "Go easy on Pip in the yard. Or don't. Pip won't.")],
+            "drone" => vec![
+                line("It kneels where it fell. Where the rust came off: grey metal, a hatch hanging open, cogs that don't turn."),
+                line("A plate on its chest: MAINTENANCE UNIT M-4. PROPERTY OF THE ARCHIVE. ITERATION 38."),
+                say("Pip", "Golems don't have serial numbers. Or cogs. Do they? They don't."),
+            ],
+            "whiskers" => vec![line("Whiskers purrs. All four ears are pointed at you.")],
             "sage_1" => self.sage_pick("sage_1"),
             "sage_2" => self.sage_pick("sage_2"),
             "sage_3" => self.sage_pick("sage_3"),
@@ -1027,18 +1088,7 @@ impl Story {
             return s;
         }
         if self.has("spit_mended") && !self.has("feast") {
-            s.extend([
-                line("The Harvest Feast! All of Hearthvale crowds into the inn. Everyone sits where they sat last year."),
-                say("Mayor Gorrin", "Sixty-four! Splendid. Exactly as expected. Do carry on."),
-                line("Rumps, bread and sage. The spit turns. Someone plays the one song everyone knows, and then plays it again."),
-                say("Hilde", "To our two heroes! Rats, cats, cows, boars, crabs, and a mine. Not bad for a week."),
-                say("Pip", "And now, the moment you've all been waiting for. The Harvest Tournament: {name} against Pip!"),
-                say("Pip", "Training yard, by the dummy. Bring your best. I've been saving a move."),
-                Step::Set("feast"),
-                Step::Rest,
-                line("You eat far too much. Health and potions restored."),
-                Step::Goal,
-            ]);
+            s.extend(self.feast());
             return s;
         }
         if self.has("pip_duel") && !self.has("ch5_done") {
@@ -1182,7 +1232,7 @@ impl Story {
             }
             ("river", "bridge") => vec![line("Old Snapper is sitting on the bridge. He takes up all of it.")],
             ("river", "rowboat") => vec![line("A rowboat, tied up, the oars crossed neatly inside. Look closer: the knot is painted on.")],
-            ("river", "reeds") => vec![line("Reeds. They sway with no wind, all one way together, then all back.")],
+            ("river", "reeds") => vec![line("Reeds, every one exactly as tall as the next, and not one of them bent.")],
             ("mill", "millstone") if self.has("snapper") => vec![
                 line("The stones grind away. There's no grain in the hopper, but flour comes out anyway."),
             ],
@@ -1199,7 +1249,7 @@ impl Story {
             (_, "ore_rock") => vec![line("A boulder with bright veins of ore. You knock on it. It sounds hollow.")],
             ("mine", "notice") => vec![line("A notice on the post: MINE CLOSED. MINERS ACCOUNTED FOR: 1. Signed, 'The Management'.")],
             ("mine", "mine_cart") => vec![line("The cart's wheels are rusted solid. Someone has oiled them anyway. Recently.")],
-            ("mine", "scrap") => vec![line("Smooth grey metal, half buried in the rock. A small teal light on it blinks, very slowly.")],
+            ("mine", "scrap") => vec![line("Smooth grey metal, half buried in the rock. A small teal light on it, steady, like an eye that never shuts.")],
             ("mine", "crate") => vec![line("A crate of candles. Every one the same length, and not one of them has ever been lit.")],
             ("mine_deep", "bedroll") => vec![
                 line("An old miner's bedroll. The blanket is still warm, and nobody is here. You lie down for a moment."),
@@ -1207,11 +1257,11 @@ impl Story {
                 Step::Rest,
             ],
             ("mine_deep", "dome_wall") if self.has("golem") => vec![
-                line("The rock just stops, and a smooth grey wall carries on. It hums. It curves away up into the dark."),
-                line("Like the inside of a bowl. A very, very big bowl."),
+                line("A huge grey door in the rock. Smooth and warm, no handle, no hinges. It hums. It stands open a crack."),
+                line("Through the crack: more grey, curving away up into the dark. Like the inside of a bowl. A very big bowl."),
                 say("Pip", "Is that... the edge of the world? Does the world have an edge? I thought it just kept going."),
             ],
-            ("mine_deep", "dome_wall") => vec![line("Behind the golem, the rock just stops. Something smooth and grey shines through.")],
+            ("mine_deep", "dome_wall") => vec![line("Behind the golem, the rock just stops at a huge grey door. The golem won't let you near it.")],
             ("fields", "signpost") => vec![line("WEST: Hearthvale. EAST: Boarback Woods. SOUTH: crops. NORTH: also crops, eventually.")],
             (_, "signpost") => vec![line("WEST: Millrun. EAST: the Fields. NORTH: Old Mine. SOUTH: the Wyrmwood (DON'T).")],
             ("fields", "barn") => vec![line("Farmer Dunn's barn. The doors are shut. Inside, something hums. Probably a cow.")],
@@ -1220,11 +1270,11 @@ impl Story {
                 "A note pinned by the door: 'Specimen B. Ocular count: 4. Within tolerance.' Very neat handwriting.",
             )],
             ("fields", "cow") => vec![
-                line("Dunn's herd. Every cow has four eyes, and every cow turns its head when you move. All at once."),
+                line("Dunn's herd. Every cow has four eyes, and every one of them is looking at you. All of them. All the time."),
             ],
             (_, "cow") if self.has("tonic") && !self.has("bess_cured") => vec![
                 line("You give Bess the tonic. She drinks it all, and stops humming at once."),
-                line("For a moment her four eyes blink in turn, left to right. Then she moos."),
+                line("She looks at you with all four eyes, one after another, left to right. Then she moos."),
                 say("Farmer Dunn", "She's mooing! Proper mooing! Thank you both. Here's what I promised."),
                 Step::Gold(25),
                 Step::Set("bess_cured"),
@@ -1252,7 +1302,7 @@ impl Story {
                 Step::Gold(10),
             ],
             (_, "chest") => vec![line("Empty.")],
-            ("inn", "fireplace") => vec![line("A bard's lute hangs by the fire. Someone has scratched 'only knows one song' on it.")],
+            ("inn", "fireplace") => vec![line("A good fire. Mum keeps it going all year round, whatever the weather.")],
             ("hall", "bookshelf") => vec![line("'Ordinary Human Customs, Vol. 1'. Volume 2 is missing.")],
             ("hall", "desk") => vec![line("'Ordinary Human Customs, Vol. 2', open at the page 'Smiling, and When'.")],
             ("smithy", "forge") => vec![line("The coals glow. The smith tends them with whichever hand is free.")],
@@ -1275,10 +1325,10 @@ impl Story {
     fn won_lines(&self, fight: &str) -> Vec<Step> {
         match fight {
             "golem" => vec![
-                line("The golem shudders, staggers back against the wall and stops. The clanking stops with it."),
-                line("Its rust falls away in flakes. Underneath, the metal is smooth and grey. A teal light blinks once."),
-                line("You prise a plate off it. It's warm. Harl wanted iron. This will have to do."),
-                say("Pip", "That wasn't a golem. Golems don't blink."),
+                line("The golem shudders, sinks to its knees and stops. The clanking stops with it."),
+                line("Its rust falls off in flakes. Under it: grey metal, a hatch hanging open, cogs and a piston. A machine."),
+                line("Its teal eye blinks once and goes dark. You prise a plate off its back. It's warm. This will have to do."),
+                say("Pip", "That wasn't a golem. Golems don't have cogs. Or blink."),
                 Step::Set("metal"),
                 Step::Recast,
                 Step::Goal,
@@ -1309,7 +1359,7 @@ impl Story {
             "slimes_east" => vec![say("Pip", "They wobbled in time. Did you see? Slimes shouldn't keep time.")],
             "bats_deep" => vec![say("Pip", "The clanking's louder now. It's coming from the big cave, south.")],
             "snapper" => vec![
-                line("Old Snapper sinks down onto the planks and goes still."),
+                line("Old Snapper backs off the bridge, slides into the water and is gone."),
                 line("At that very moment the river starts to flow again, all at once, like a tap turned on."),
                 say("Pip", "Did the crab just... switch the river off? Is that a thing crabs do?"),
                 Step::Goal,
@@ -1329,7 +1379,7 @@ impl Story {
             ],
             "eels_pond" => vec![say("Pip", "Eels. On land. Lying in a neat row. I'm writing to someone about this.")],
             "boar_chief" => vec![
-                line("The Boar Chief lies down, slowly, like something switching off."),
+                line("The Boar Chief lies down in its den, slowly, like something switching off. It stays there."),
                 line("In the straw of its den: a metal tag. \"B-07. RESTOCK: SEASONAL.\""),
                 say("Pip", "That's two rumps. Big ones. We'll call it one each."),
                 Step::Goal,
@@ -1356,7 +1406,7 @@ impl Story {
                 Step::Rest,
             ],
             "rat_king" => vec![
-                line("The Rat King's crown rolls across the floor. It is a thimble."),
+                line("The Rat King squeaks once and bolts into its hole. Its crown rolls across the floor. It is a thimble."),
                 Step::Objective("Tell Mum the cellar is clear (the inn)"),
             ],
             "crows_road" => vec![say("Pip", "Two crows. I got one of them. Well. I scared one of them.")],
@@ -1491,6 +1541,203 @@ mod tests {
                 Rel::AtEastEnd => p.x > m.width * 0.75,
             };
             assert!(ok, "{said:?}: on {map}, {a} {p} is not {rel:?} {b}");
+        }
+    }
+
+    /// Henry 2026-12-15: he couldn't go west until he had gone all the way round east. Every door has a partner
+    /// door back (same name, on the map it leads to); as the story goes on, every map you could reach stays
+    /// reachable, home is always reachable from wherever you are, and once you have seen the Millrun the town's
+    /// west road takes you there.
+    #[test]
+    fn every_road_goes_both_ways_and_stays_open() {
+        use crate::map::{MAP_NAMES, get};
+        for m in MAP_NAMES {
+            for e in &get(m).exits {
+                assert!(
+                    get(&e.to).exits.iter().any(|b| b.door == e.door && b.to == *m),
+                    "{m}: the door {} to {} has no way back", e.door, e.to
+                );
+            }
+        }
+        let mut story = Story::default();
+        let mut before = reach(&story, "hearthvale");
+        for flags in ALONG {
+            story.flags.extend(flags.iter().map(|f| f.to_string()));
+            let now = reach(&story, "hearthvale");
+            assert!(before.is_subset(&now), "after {flags:?}, {:?} can't be reached any more", before.difference(&now));
+            for m in &now {
+                assert!(reach(&story, m).contains("hearthvale"), "after {flags:?}, no way home from {m}");
+            }
+            if story.has("river_seen") {
+                assert!(story.road_closed("west").is_none(), "the Millrun seen, the west road is still shut");
+            }
+            before = now;
+        }
+    }
+
+    /// The maps you can walk to from `from` with the roads the story has open.
+    fn reach(story: &Story, from: &str) -> std::collections::BTreeSet<String> {
+        let mut seen = std::collections::BTreeSet::from([from.to_string()]);
+        let mut todo = vec![from.to_string()];
+        while let Some(m) = todo.pop() {
+            for e in &crate::map::get(&m).exits {
+                if story.road_closed(&e.door).is_none() && seen.insert(e.to.clone()) {
+                    todo.push(e.to.clone());
+                }
+            }
+        }
+        seen
+    }
+
+    /// How a line that says something moves, flows, turns, glows, burns, blinks or is lit is shown on screen.
+    #[derive(Clone, Copy)]
+    enum Shown {
+        /// a map's animation (`animations`), moving while `Story::animated` says so after the flag, still before
+        Turns(&'static str, &'static str, &'static str),
+        /// the river's ripples, running while `Story::flowing` says so after the flag, gone before
+        Flows(&'static str, &'static str),
+        /// drawn that way, standing still (a lit fire, a stopped wheel, cogs that don't turn)
+        Drawn(&'static str),
+        /// not a thing on the map moving: a gesture, a figure of speech, a fight, a moment in a scene
+        Said,
+    }
+
+    /// Every line with a word of movement or light in it, and how the screen agrees with it. A new such line
+    /// gets a row here; the test fails until it does (Henry 2026-12-15: the story said the wheel turned again,
+    /// and it was a picture).
+    const MOVES: &[(&str, Shown)] = &[
+        ("River's running, wheel's turning.", Shown::Turns("river", "wheel", "snapper")),
+        ("The wheel turns. Watch it a while", Shown::Turns("river", "wheel", "snapper")),
+        ("The stones grind away.", Shown::Turns("mill", "millstone", "snapper")),
+        ("the river starts to flow again", Shown::Flows("river", "snapper")),
+        ("The mill wheel, stopped dead.", Shown::Drawn("textures/river/wheel_0.png")),
+        ("The millstones sit still. No river, no wheel, no grinding.", Shown::Drawn("textures/river/millstone.png")),
+        ("Three days back the river stopped.", Shown::Said),
+        ("cogs that don't turn", Shown::Drawn("textures/mine/drone_wreck.png")),
+        ("Its teal eye blinks once and goes dark.", Shown::Drawn("textures/mine/drone_wreck.png")),
+        ("Golems don't have cogs. Or blink.", Shown::Said),
+        ("Especially anything that blinks.", Shown::Said),
+        ("not one of them has ever been lit", Shown::Drawn("textures/hearthvale/crate.png")),
+        ("Dad's fire. It has been lit", Shown::Drawn("textures/interiors/fireplace.png")),
+        ("The coals glow.", Shown::Drawn("textures/interiors/forge.png")),
+        ("my feet turn round", Shown::Said),
+        ("I've been saving a move.", Shown::Said),
+        ("Today it's your turn.", Shown::Said),
+        ("Move along", Shown::Said),
+        ("He turns it over a few times", Shown::Said),
+        ("He turns the plate over and over.", Shown::Said),
+        ("It took me two turns.", Shown::Said),
+        ("They wobbled in time.", Shown::Said),
+        ("mid-flow", Shown::Said),
+        ("like a tap turned on", Shown::Said),
+        ("where I dropped it, running", Shown::Said),
+    ];
+
+    #[test]
+    fn what_lines_say_moves_moves_on_screen() {
+        const WORDS: &[&str] = &[
+            "turn", "turns", "turning", "turned", "flow", "flows", "flowing", "running", "glow", "glows", "glowing",
+            "burn", "burns", "burning", "lit", "blink", "blinks", "blinking", "spin", "spins", "spinning", "flicker",
+            "flickers", "grind", "grinds", "grinding", "sway", "sways", "wobble", "wobbled", "move", "moves", "moving",
+        ];
+        let source = include_str!("story.rs");
+        let tests = source.find("mod tests").unwrap();
+        for text in source[..tests].split('"').skip(1).step_by(2) {
+            let lower = text.to_lowercase();
+            let moving = lower.split(|c: char| !c.is_alphabetic()).any(|w| WORDS.contains(&w));
+            if !moving || !text.contains(' ') {
+                continue;
+            }
+            let Some((_, shown)) = MOVES.iter().find(|(f, _)| text.contains(f)) else {
+                panic!("{text:?} says something moves or shines: add it to MOVES with how the screen shows it");
+            };
+            let exists = |f: &str| std::path::Path::new("assets").join(f).exists();
+            match *shown {
+                Shown::Turns(map, what, flag) => {
+                    let anim = crate::map::get(map).animations.iter().find(|a| a.name == what);
+                    let anim = anim.unwrap_or_else(|| panic!("{text:?}: {map} has no {what} that moves"));
+                    assert!(anim.frames.len() > 1 && anim.frames.iter().all(|f| exists(f)), "{text:?}: frames");
+                    let mut story = Story::default();
+                    assert!(!story.animated(map, what), "{text:?}: {what} moves before {flag}");
+                    story.flags.insert(flag.into());
+                    assert!(story.animated(map, what), "{text:?}: {what} still after {flag}");
+                }
+                Shown::Flows(map, flag) => {
+                    assert!(crate::map::get(map).stream.is_some(), "{text:?}: {map} has no stream");
+                    let mut story = Story::default();
+                    assert!(!story.flowing(map), "{text:?}: flows before {flag}");
+                    story.flags.insert(flag.into());
+                    assert!(story.flowing(map), "{text:?}: still after {flag}");
+                }
+                Shown::Drawn(sprite) => assert!(exists(sprite), "{text:?}: no {sprite}"),
+                Shown::Said => {}
+            }
+        }
+    }
+
+    /// The people a speaker's name stands for on the maps.
+    const SPEAKERS: &[(&str, &[&str])] = &[
+        ("Bram", &["bram", "bram_feast"]), ("Hilde", &["hilde"]), ("Elder Wenna", &["wenna"]),
+        ("Mayor Gorrin", &["gorrin", "gorrin_feast"]), ("Smith Harl", &["smith", "smith_feast"]),
+        ("Farmer Dunn", &["farmer", "farmer_feast"]), ("Guard", &["guard", "guard_north"]), ("Vet Hollis", &["vet"]),
+        ("Rook", &["rook"]), ("Oswin", &["oswin"]), ("Cobb", &["cobb"]), ("Pip", &["pip", "pip_gate"]),
+    ];
+
+    /// Every line, with the lines decided when reached (`Then`) worked out, and the ones behind each choice.
+    fn said(story: &Story, steps: Vec<Step>, out: &mut Vec<(&'static str, String)>) {
+        for step in steps {
+            match step {
+                Step::Say(who, text) => out.push((who, text)),
+                Step::Then(f) => said(story, f(story), out),
+                Step::Choose(options) => {
+                    for (_, steps) in options {
+                        said(story, steps, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Henry 2026-12-15: the feast was talked about while you stood by Mum, and Mum spoke in the training yard. At
+    /// every point of the story, on every map, whoever speaks in what happens there (talking to the people there,
+    /// looking at things, arriving through each door, winning each fight there) is there: on that map right now,
+    /// or Pip walking with you.
+    #[test]
+    fn whoever_speaks_is_there() {
+        use crate::map::{MAP_NAMES, get};
+        let mut story = Story { name: "Rowan".into(), class: Some(Class::Rogue), ..default() };
+        for flags in ALONG {
+            story.flags.extend(flags.iter().map(|f| f.to_string()));
+            let open = reach(&story, "hearthvale");
+            for m in MAP_NAMES.iter().filter(|m| open.contains(**m)) {
+                let map = get(m);
+                let here: Vec<&str> =
+                    map.people.iter().filter(|p| story.present(m, &p.name)).map(|p| p.name.as_str()).collect();
+                let mut lines = vec![];
+                for p in &here {
+                    said(&story, story.talk(p), &mut lines);
+                }
+                for t in &map.things {
+                    said(&story, story.look(&t.name, m), &mut lines);
+                }
+                for e in MAP_NAMES.iter().flat_map(|n| get(n).exits.iter()).filter(|e| e.to == *m) {
+                    said(&story, story.arrive(m, &e.door), &mut lines);
+                }
+                for f in story.foes(m) {
+                    said(&story, story.won(f.id), &mut lines);
+                }
+                for (who, text) in lines {
+                    if who.is_empty() || (who == "Pip" && story.pip_along(m)) {
+                        continue;
+                    }
+                    let ids = SPEAKERS.iter().find(|(n, _)| *n == who).map(|(_, ids)| *ids).unwrap_or(&[]);
+                    assert!(
+                        ids.iter().any(|id| here.contains(id)),
+                        "after {flags:?}, on {m}, {who} says {text:?} but isn't there"
+                    );
+                }
+            }
         }
     }
 
@@ -1715,7 +1962,7 @@ mod tests {
                 story.flags.insert("golem".into());
                 story.won("golem")
             } else if goal.contains("Harvest Feast") {
-                story.talk("hilde")
+                story.arrive("inn", "inn")
             } else if goal.contains("training dummy") {
                 story.flags.insert("pip_duel".into());
                 story.won("pip_duel")

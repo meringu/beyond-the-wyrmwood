@@ -28,6 +28,33 @@ pub struct MapData {
     /// its lanterns.
     #[serde(default)]
     pub dark: Option<String>,
+    /// Things that move while the story says so (the mill wheel, the millstones): frames laid over an object.
+    #[serde(default)]
+    pub animations: Vec<Anim>,
+    /// A river's channel, where ripples run while it flows.
+    #[serde(default)]
+    pub stream: Option<Stream>,
+}
+
+#[derive(Deserialize)]
+pub struct Anim {
+    /// What moves, for `Story::animated`.
+    pub name: String,
+    /// The frames' bottom-left corner.
+    pub x: f32,
+    pub y: f32,
+    /// The base of the object it lies over, for its depth.
+    pub base: f32,
+    /// Frame 0 is the thing standing still.
+    pub frames: Vec<String>,
+}
+
+#[derive(Deserialize)]
+pub struct Stream {
+    /// The open water's left and right edges.
+    pub x: [f32; 2],
+    /// Rows where something flat lies over the water (a bridge, lily pads): no ripples there.
+    pub skip: Vec<[f32; 2]>,
 }
 
 #[derive(Deserialize)]

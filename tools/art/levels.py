@@ -143,8 +143,13 @@ def layout_problems(level):
     W = WANDER
     feet += [(n, (x - 5 - W, y - 9 - W, x + 5 + W, y + 1 + W)) for n, _, x, y in level.foes]
     buildings = set(DOORS) | {"teepee_blue", "teepee_red"}
+    # a beaten boss's remains stand in its place (never both at once); people sat round a table sit close
+    replaces = getattr(level, "replaces", {})
+    together = getattr(level, "together", set())
     for i, (n, a) in enumerate(feet):
         for m, c in feet[i + 1:]:
+            if replaces.get(n) == m or replaces.get(m) == n or (n in together and m in together):
+                continue
             gap = max(c[0] - a[2], a[0] - c[2], c[1] - a[3], a[1] - c[3])
             need = 48 if n in buildings and m in buildings else getattr(s, "min_gap", 16)
             if gap < need:
@@ -159,8 +164,12 @@ def layout_problems(level):
               [(f"exit to {to}", x, y) for x, y, to, _ in level.exits] + \
               [(n, x, y) for n, _, x, y in level.people + level.foes] + [(n, x, y) for n, x, y in level.things]
     for what, x, y in targets:
+        if what in together:  # a group round a table: reaching some of it will do
+            continue
         if not near(x, y) & seen:
             problems.append(f"{what} at ({x}, {y}) can't be reached")
+    if together and not any(near(x, y) & seen for n, _, x, y in level.people if n in together):
+        problems.append(f"nobody round the table ({', '.join(sorted(together))}) can be reached")
     return problems
 
 
@@ -356,7 +365,9 @@ def woods():
                     ("mushrooms", 900, 260), ("fern", 812, 176),
                     ("log", 672, 132), ("log", 880, 40), ("stump", 900, 108)]:
         s.put(n, wd(n), x, b)
-    people = [("rook", "woods/characters/rook_south.png", 336, 152)]
+    # the Boar Chief, once beaten, stays lying in its den (the story says it lies down there): a person, so it can
+    # be looked at, shown only after the fight
+    people = [("rook", "woods/characters/rook_south.png", 336, 152), ("boar_chief_down", "woods/boar_chief.png", 808, 72)]
     things = [("teepee", 292, 176), ("drying_rack", 396, 168), ("fire_pit", 360, 200), ("den", 712, 72),
               ("log", 196, 444)]
     exits = [(4, r * CELL + 8, "fields", "woods"), (WOODS_COLS * CELL - 4, 20 * CELL + 8, "river", "river")]
@@ -364,7 +375,9 @@ def woods():
     foes = [("boars_west", boar, 128, 392), ("boars_camp", boar, 480, 152), ("boars_hollow", boar, 672, 432),
             ("boars_ridge", boar, 864, 240), ("boar_chief", "woods/boar_chief.png", 808, 72)]
     _woods(s, people + foes, in_clearing, clear=(30, 18, 30, 18), seed=23)
-    return Level(s, people, spawn=(40, r * CELL + 8), exits=exits, things=things, foes=foes)
+    level = Level(s, people, spawn=(40, r * CELL + 8), exits=exits, things=things, foes=foes)
+    level.replaces = {"boar_chief_down": "boar_chief"}
+    return level
 
 
 # ---------------------------------------------------------------------------------------------- the Millrun
@@ -395,6 +408,7 @@ def river():
                 ([(46, r + 1), (46, 23)], 1)]                     # down to the jetty
     s.plazas = []
     s.areas = [("water", millrun_at)]
+    s.stream = (w0 * CELL + 6, w1 * CELL - 6)  # the channel's open water, where it flows once Snapper is gone
     # the mill: walls on the west bank, its wheel in the river (scenes.BASES); the bridge spans the river
     mill_x, mill_b = (w0 - 4) * CELL, (r - 2) * CELL + 5
     s.put("mill", "river/mill.png", mill_x, mill_b)
@@ -522,11 +536,13 @@ def mine_deep():
     for x, b in ((400, 300), (356, 220), (508, 316)):
         s.put("rubble", "mine/rubble.png", x, b)
     lanterns(s, [(152, 100), (232, 72), (384, 72), (240, 216), (400, 216)])
-    people = [("drone", "mine/drone_wreck.png", 512, 232)]  # where the golem staggers back to, by the wall
+    people = [("drone", "mine/drone_wreck.png", 448, 272)]  # the golem, beaten, kneels where it stood
     things = [("bedroll", 136, 112), ("dome_wall", 464, 200)]  # the ladder is the door up: no look spot on it
     exits = [(88, 60, "mine", "shaft")]
     foes = [("bats_deep", "mine/bat.png", 280, 104), ("golem", "mine/rust_golem.png", 448, 272)]
-    return Level(s, people, spawn=(88, 80), exits=exits, things=things, foes=foes)
+    level = Level(s, people, spawn=(88, 80), exits=exits, things=things, foes=foes)
+    level.replaces = {"drone": "golem"}
+    return level
 
 
 # ---------------------------------------------------------------------------------------------- rooms
@@ -691,9 +707,17 @@ def inn():
     r = Room(18, 11, "planks", "plaster")
     furniture(r, [("window", 168, 40), ("window", 248, 40), ("kegs", 48, 64), ("fireplace", 208, 62),
                   ("bar", 64, 104), ("inn_table", 176, 120), ("inn_table", 240, 148), ("trapdoor", 256, 100)])
-    people = [("hilde", char("hilde", "south"), 120, 96)]
-    return Level(r, people, spawn=(144, 150), exits=[room_exit(r, "hearthvale", "inn"), (256, 92, "cellar", "cellar_ladder")],
-                 things=[("fireplace", 208, 66)])
+    # the Harvest Feast (from the mended spit to the duel): the laid table, the spit before the fire, and the people
+    # the feast's lines name, sat where they sat last year (Story::present shows them only then)
+    people = [("hilde", char("hilde", "south"), 120, 96),
+              ("feast_table", "interiors/feast_table.png", 84, 146), ("spit_roast", "interiors/spit_roast.png", 216, 88),
+              ("gorrin_feast", char("gorrin", "south"), 66, 130), ("farmer_feast", char("farmer", "south"), 100, 130),
+              ("smith_feast", "interiors/characters/smith_east.png", 42, 148),
+              ("bram_feast", char("bram", "west"), 126, 148)]
+    level = Level(r, people, spawn=(144, 150), exits=[room_exit(r, "hearthvale", "inn"), (256, 92, "cellar", "cellar_ladder")],
+                  things=[("fireplace", 208, 66)])
+    level.together = {"feast_table", "gorrin_feast", "farmer_feast", "smith_feast", "bram_feast"}  # sat round it
+    return level
 
 
 def cellar():

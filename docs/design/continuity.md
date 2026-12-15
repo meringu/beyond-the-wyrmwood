@@ -15,6 +15,11 @@ trapdoor was behind the bar when it is across the room.
 | Every goal can be done: the person it names talks, the road it names opens, the thing it names is there | `story.rs` test `the_goal_line_never_strands_you` |
 | Underground maps are dark over everyone, and every lantern lights the floor round it | `map.rs` test `dark_maps_are_lit_by_their_lanterns_and_light_whoever_is_there`; `tools/art/maps.py` (`lit_problems`) |
 | A line names no chapter | `story.rs` test `every_line_fits_the_box` |
+| Whoever speaks in what happens on a map (talking, looking, arriving, winning a fight there) is on that map at that point of the story, or is Pip walking with you | `story.rs` test `whoever_speaks_is_there` |
+| A line that says something moves, flows, turns, glows, burns, blinks or is lit is shown so: an animation the story switches on with its flag, the river's ripples, a sprite drawn that way, or (gestures, figures of speech) classed as said | `story.rs` test `what_lines_say_moves_moves_on_screen` (the `MOVES` table) |
+| Every door has a partner door back; as the story goes on, no map you could reach becomes unreachable, home is always reachable, the town's west road opens once you have seen the Millrun | `story.rs` test `every_road_goes_both_ways_and_stays_open` |
+| A game saved on any map (at each arrival, the spawn, even on a door) loads back onto that map, on free ground, off every door | `map.rs` test `a_game_saved_on_any_map_loads_back_there`; the playtest reloads in the mine |
+| A look spot never sits on a door | `map.rs` test `no_look_spot_sits_on_a_door` |
 
 What no test can catch, check by hand when writing: who is in the room when a line is spoken, the time of day, and
 what each person can know.
@@ -29,6 +34,15 @@ what each person can know.
   east-road guard, the north-road guard (reads the permit), the fallen-in shaft.
 - A light lights everything near it: the dark on a dark map is one sheet over ground, objects, the hero, Pip and foes.
 - Pip is with you from the gate on (`Story::pip_along`), except at home after the duel: Dad talks to you alone.
+- A scene the story describes is staged on the map: the feast has its laid table, the spit before the fire and the
+  people it names sat round the table (`Story::feasting`); their usual places are empty meanwhile.
+- A beaten boss either stays where it fell, as a set piece you can look at (the Boar Chief in its den, the
+  maintenance drone kneeling where the golem stood), or the lines say where it went (Snapper slides into the river,
+  the Rat King bolts into its hole, the scarecrow falls apart). Nothing vanishes without a line.
+- Call a thing what the picture shows: the grey wall at the bottom of the mine is drawn as a huge door standing open
+  a crack, so the words call it a door; the hint of the world's edge is what you see through the crack.
+- What the story says moves, moves on screen, and what it says is still, is still: the mill wheel and millstones
+  stand still and the Millrun shows no ripples until Snapper is beaten (`Story::animated`, `Story::flowing`).
 
 ## Facts so far (chapters 1–5)
 
@@ -39,14 +53,14 @@ Bess's paddock, the well, the quest board. Roads: east to the Fields (guarded un
 home that way). South: the Wyrmwood (the signpost says DON'T; no road yet). Fields east of town, Boarback Woods east of
 the Fields, the Millrun east of the woods and west of Hearthvale: going east, east, east brings you home from the west.
 The mine road north, the Old Mine (west gallery, east gallery, old shaft at the north end), the deep mine (ladder,
-bedroll, the big cave south with the grey wall).
+bedroll, the big cave south with the huge grey door standing open a crack).
 
 **People and where they stand.** Bram (home), Hilde (inn, between the bar and the fire), Mayor Gorrin (hall),
 Smith Harl (smithy), Farmer Dunn (by the paddock), two guards (east road, north road), Elder Wenna (lodge), Pip (Pip's
 house, then with you), Vet Hollis and Whiskers (vet's cottage, Fields), Rook (camp, Boarback Woods), Oswin (mill),
 Cobb (outside the Old Mine).
 
-**Who knows what.** Bram went down the mine at your age, saw the grey wall, dreams of an iron door with little lights
+**Who knows what.** Bram went down the mine at your age, saw the grey door, dreams of an iron door with little lights
 past the Wyrmwood, can't go himself (his feet walk him home), has told no one, not even Hilde. You and Pip know the
 golem had a plate: MAINTENANCE UNIT M-4, PROPERTY OF THE ARCHIVE, ITERATION 38. Gorrin writes in a small black book and
 asked to hear about "anything that blinks". The vet knows the cows' four eyes aren't normal and says otherwise.
@@ -54,8 +68,10 @@ asked to hear about "anything that blinks". The vet knows the cows' four eyes ar
 **Running oddities (keep them consistent).** The number 38 (bridge plank, flour sacks, Cobb's pick, the golem's
 plate). Sixty-four people in Hearthvale, always. Painted-on things (the rowboat's knot, the mine cart's ore). Four
 eyes on Dunn's cows, four ears on Whiskers. Things that happen the same way every year (Pip's duel, Cobb's "everything's
-new, every year", Rook's notch-stick). Humming (Bess, the barn, the grey wall). The sun sets in the north (Wenna's
-test). The mine's grey wall is warm and curves away up into the dark.
+new, every year", Rook's notch-stick). Humming (Bess, the barn, the grey door). The sun sets in the north (Wenna's
+test). The mine's grey door is warm, with no handle; through its crack, more grey curves away up into the dark. The Millrun
+stopped three days before you came and flows again once Snapper is gone; the wheel and the millstones turn with it.
+The Boar Chief lies switched off in its den; the drone kneels in the deep mine, its hatch open on cogs.
 
 **Time.** Days are never counted exactly: Hilde at the feast says "not bad for a week"; the trip to the mill and
 home from the west is one day ("You set out east this morning"); the feast is the evening the spit is mended (Harl:

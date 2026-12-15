@@ -214,6 +214,7 @@ fn input(
     mut talk: ResMut<StartTalk>,
     mut goto: MessageWriter<GoTo>,
     mut mode: ResMut<NextState<Mode>>,
+    mut save: ResMut<crate::save::Save>,
 ) {
     let tapped = ui::tapped(&pointer, &camera, &view)
         .and_then(|p| title.buttons.iter().find(|(h, _)| h.contains(p)).map(|(_, c)| *c));
@@ -238,6 +239,7 @@ fn input(
         Choice::New | Choice::StartOver => {
             // from the very beginning: the first map, its spawn; going there saves over the old game
             *story = Story::default();
+            save.keep = false;
             let map = story.map.clone();
             goto.write(GoTo { feet: Vec2::from_array(crate::map::get(&map).spawn), map });
         }

@@ -77,6 +77,32 @@ pub struct Pose {
     walked: f32,
 }
 
+/// Where the hero's feet go when a saved game is loaded on `map`: where they were, moved to the nearest free spot
+/// if that is blocked (the map may have changed under the save), the map's spawn if off the map, and stepped off a
+/// door (towards the middle of the map) so loading never walks you through one (Henry 2026-12-15: a reload in the
+/// mine put him back in town).
+pub fn restore_feet(position: [f32; 2], map: &str, nav: &NavGrid) -> Vec2 {
+    let data = crate::map::get(map);
+    let size = Vec2::new(data.width, data.height);
+    let mut feet = Vec2::from_array(position) + FEET;
+    if feet.cmplt(Vec2::ZERO).any() || feet.cmpge(size).any() {
+        feet = Vec2::from_array(data.spawn);
+    }
+    let free = |feet: Vec2| {
+        nav.nearest_walkable(nav.cell_at(feet)).map_or(feet, |c| if c == nav.cell_at(feet) { feet } else { nav.centre(c) })
+    };
+    let mut feet = free(feet);
+    for _ in 0..8 {
+        let Some(door) = data.exits.iter().map(|e| Vec2::new(e.x, e.y)).find(|d| d.distance(feet) <= crate::interact::DOOR_KEEP)
+        else {
+            break;
+        };
+        let away = (feet - door).normalize_or(size / 2.0 - feet).normalize_or_zero();
+        feet = free(door + away * (crate::interact::DOOR_KEEP + 8.0));
+    }
+    feet
+}
+
 fn setup(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
@@ -85,19 +111,7 @@ fn setup(
     nav: Res<NavGrid>,
 ) {
 
-    // stand on the nearest free spot, in case the map changed under the save; off the map, start afresh
-    let mut feet = Vec2::from_array(story.position) + FEET;
-    if feet.cmplt(Vec2::ZERO).any() || feet.cmpge(current.size).any() {
-        feet = Vec2::from_array(crate::map::get(&current.name).spawn);
-    }
-    let feet = nav.nearest_walkable(nav.cell_at(feet)).map_or(feet, |c| {
-        if c == nav.cell_at(feet) {
-            feet
-        } else {
-            nav.centre(c)
-        }
-    });
-
+    let feet = restore_feet(story.position, &current.name, &nav);
     commands
         .spawn((
             Player,

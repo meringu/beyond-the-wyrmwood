@@ -68,6 +68,9 @@ pub fn has_save() -> bool {
 #[derive(Resource)]
 pub struct Save {
     pub slot: usize,
+    /// The save names a map this game doesn't have (it was made by a newer game, and an old copy of the page
+    /// loaded): play on, but never write over it, so the newer game finds it as it was.
+    pub keep: bool,
 }
 
 /// Ask for the game to be saved now.
@@ -87,7 +90,8 @@ impl Plugin for SavePlugin {
         let loaded = storage::read(slot)
             .and_then(|t| SaveData::from_json(&t))
             .unwrap_or_default();
-        app.insert_resource(Save { slot })
+        let keep = !crate::map::MAP_NAMES.contains(&loaded.story.map.as_str());
+        app.insert_resource(Save { slot, keep })
             .insert_resource(loaded.story)
             .add_message::<SaveNow>()
             .add_message::<NewGame>()
@@ -117,7 +121,7 @@ fn write(
     mut story: ResMut<Story>,
     player: Single<&Transform, With<Player>>,
 ) {
-    if requests.read().count() == 0 {
+    if requests.read().count() == 0 || save.keep {
         return;
     }
     story.position = player.translation.truncate().to_array();

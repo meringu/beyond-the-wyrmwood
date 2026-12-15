@@ -57,7 +57,7 @@ impl Plugin for MapPlugin {
             .add_systems(Startup, first_map.before(MapBuilt))
             .add_systems(Update, (go_to, objects::recast).chain())
             .add_systems(Update, objects::wander.run_if(in_state(crate::Mode::Explore)))
-            .add_systems(Update, objects::twinkle);
+            .add_systems(Update, (objects::twinkle, objects::turn, objects::flow));
     }
 }
 
@@ -203,6 +203,38 @@ mod tests {
                 for e in &map.exits {
                     let d = Vec2::new(t.x, t.y).distance(Vec2::new(e.x, e.y));
                     assert!(d > 16.0, "{name}: {} is on the door {}", t.name, e.door);
+                }
+            }
+        }
+    }
+
+    /// Henry 2026-12-15: reloading in the mine put him back in town. A game saved anywhere on any map (where you
+    /// arrive through each door, the map's spawn, even standing on a door) loads back onto that map, on free
+    /// ground, off every door, so it neither bounces through one nor sticks in a wall.
+    #[test]
+    fn a_game_saved_on_any_map_loads_back_there() {
+        use crate::save::SaveData;
+        for name in MAP_NAMES {
+            let map = get(name);
+            let nav = grid(map);
+            let arrivals = MAP_NAMES
+                .iter()
+                .flat_map(|m| get(m).exits.iter())
+                .filter(|e| e.to == *name)
+                .filter_map(|e| e.arrive.map(Vec2::from_array));
+            let doors = map.exits.iter().map(|e| Vec2::new(e.x, e.y));
+            for feet in arrivals.chain(doors).chain([Vec2::from_array(map.spawn)]) {
+                let mut data = SaveData::default();
+                data.story.map = name.to_string();
+                data.story.position = (feet - crate::player::FEET).to_array();
+                data.story.flags.insert("pip_joined".into());
+                let loaded = SaveData::from_json(&data.to_json()).expect("loads");
+                assert_eq!(loaded.story.map, *name);
+                let at = crate::player::restore_feet(loaded.story.position, &loaded.story.map, &nav);
+                assert!(nav.walkable(nav.cell_at(at)), "{name}: saved at {feet}, loads into a wall at {at}");
+                for e in &map.exits {
+                    let d = Vec2::new(e.x, e.y).distance(at);
+                    assert!(d > crate::interact::EXIT_RADIUS, "{name}: saved at {feet}, loads on the door {}", e.door);
                 }
             }
         }

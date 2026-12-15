@@ -135,6 +135,67 @@ pub fn twinkle(time: Res<Time>, mut q: Query<(&Glint, &mut Transform, &mut Visib
     }
 }
 
+/// Something that moves while the story says so: its frames, stepped through at `FRAME_SECONDS` each.
+#[derive(Component)]
+pub struct Turning {
+    pub what: String,
+    pub frames: Vec<Handle<Image>>,
+    pub shown: usize,
+}
+
+const FRAME_SECONDS: f32 = 0.12;
+
+/// A ripple on a flowing river: a short light streak running down the channel, in whole pixels.
+#[derive(Component)]
+pub struct Ripple {
+    x: f32,
+    y: f32,
+    speed: f32,
+}
+
+/// The frame each moving thing shows: stepping round while `Story::animated`, else frame 0 (standing still).
+pub fn turn(time: Res<Time>, story: Res<Story>, current: Res<CurrentMap>, mut q: Query<(&mut Turning, &mut Sprite)>) {
+    for (mut t, mut sprite) in &mut q {
+        let k = if story.animated(&current.name, &t.what) {
+            (time.elapsed_secs() / FRAME_SECONDS) as usize % t.frames.len()
+        } else {
+            0
+        };
+        if k != t.shown {
+            t.shown = k;
+            sprite.image = t.frames[k].clone();
+        }
+    }
+}
+
+/// Ripples run downstream (south) while the river flows, and are gone while it lies still.
+pub fn flow(
+    time: Res<Time>,
+    story: Res<Story>,
+    current: Res<CurrentMap>,
+    mut q: Query<(&mut Ripple, &mut Transform, &mut Visibility)>,
+) {
+    let flowing = story.flowing(&current.name);
+    let Some(stream) = super::get(&current.name).stream.as_ref() else {
+        return;
+    };
+    for (mut r, mut tf, mut vis) in &mut q {
+        if !flowing {
+            *vis = Visibility::Hidden;
+            continue;
+        }
+        r.y -= r.speed * time.delta_secs();
+        if r.y < 0.0 {
+            r.y += current.size.y;
+        }
+        let y = r.y.round();
+        let hidden = stream.skip.iter().any(|[a, b]| y >= a - 2.0 && y <= b + 1.0);
+        *vis = if hidden { Visibility::Hidden } else { Visibility::Inherited };
+        tf.translation.x = r.x;
+        tf.translation.y = y;
+    }
+}
+
 const FEET_RADIUS: f32 = 5.0;
 /// The z of a dark map's dark sheet: above anything standing (`z::depth` is about 10), below the interface (500).
 pub const DARK_Z: f32 = 20.0;
@@ -221,6 +282,35 @@ pub fn spawn(
     }
     for o in &map.objects {
         standing(commands, asset_server, &o.sprite, Vec2::new(o.x, o.y));
+    }
+    for a in &map.animations {
+        let frames: Vec<Handle<Image>> = a.frames.iter().map(|f| asset_server.load(f)).collect();
+        commands.spawn((
+            MapEntity,
+            Sprite::from_image(frames[0].clone()),
+            Anchor::BOTTOM_LEFT,
+            // just in front of the object it lies over
+            Transform::from_xyz(a.x, a.y, crate::z::depth(a.base) + 0.0005),
+            Turning { what: a.name.clone(), frames, shown: 0 },
+        ));
+    }
+    if let Some(stream) = &map.stream {
+        // ripples spread down the channel, each at its own pace (fixed, so every visit looks the same)
+        let n = (map.height / 24.0) as usize;
+        for i in 0..n {
+            let h = (i as u32).wrapping_mul(2_654_435_761);
+            let x = (stream.x[0] + (h % 1000) as f32 / 1000.0 * (stream.x[1] - stream.x[0] - 4.0)).round();
+            let y = i as f32 * map.height / n as f32 + (h >> 10) as f32 % 12.0;
+            let len = 2.0 + (h >> 4) as f32 % 3.0;
+            commands.spawn((
+                MapEntity,
+                Sprite::from_color(Color::srgb_u8(0xb8, 0xec, 0xf2), Vec2::new(1.0, len)),
+                Anchor::BOTTOM_LEFT,
+                Transform::from_xyz(x, y.round(), 0.5),
+                Visibility::Hidden,
+                Ripple { x, y, speed: 14.0 + (h >> 7) as f32 % 10.0 },
+            ));
+        }
     }
     for e in &map.exits {
         // in town, tapping the building goes in by its door
@@ -403,7 +493,9 @@ mod tests {
         for name in super::super::MAP_NAMES {
             let map = super::super::get(name);
             let mut nav = NavGrid::for_size(Vec2::new(map.width, map.height));
-            block(map, &mut nav, &|_| true);
+            // the people there at the start (a beaten boss's remains stand on its spot only once it's beaten)
+            let story = crate::story::Story::default();
+            block(map, &mut nav, &|n| story.present(name, n));
             for f in &map.foes {
                 let home = Vec2::new(f.x, f.y);
                 assert!(nav.walkable(nav.cell_at(home)), "{name}: {} stands on a blocked cell", f.name);
