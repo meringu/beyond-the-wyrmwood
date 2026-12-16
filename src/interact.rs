@@ -63,6 +63,7 @@ impl Targets<'_, '_> {
         let person = self
             .people
             .iter()
+            .filter(|(_, n)| !Story::overlay(&n.name))
             .filter(|(_, n)| body(n.feet).contains(p))
             .min_by(|a, b| middle(a.1.feet).total_cmp(&middle(b.1.feet)));
         if let Some((e, n)) = person {

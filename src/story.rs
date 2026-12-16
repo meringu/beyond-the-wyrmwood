@@ -1930,6 +1930,12 @@ impl Story {
     /// Whether a thing to look at can be tapped now. The Iron Door is looked at while it is shut; once it is open its
     /// picture is the way in (Henry 2026-12-16: a tap on the door gave the road's "doesn't know you" talk instead of
     /// the look, and the goal stayed).
+    /// Pictures laid over the map as people, so they appear and go with the story (an open door, a hatch, the sentry's
+    /// remains aside): not someone to talk to. Henry 2026-12-16: tapping the open Iron Door got "They nod politely".
+    pub fn overlay(who: &str) -> bool {
+        matches!(who, "door_open" | "sealed_door_open" | "hatch_open" | "vats_hatch_open")
+    }
+
     pub fn tappable(&self, thing: &str) -> bool {
         !(thing == "iron_door" && self.has("door_open"))
     }
@@ -2351,6 +2357,21 @@ impl Story {
 
 #[cfg(test)]
 mod tests {
+    /// Henry 2026-12-16: tapping the open Iron Door answered "They nod politely", the line for a person nobody wrote.
+    /// Everyone on a map who is someone has a line of their own (the pictures laid over a map are not someone).
+    #[test]
+    fn everyone_has_something_to_say() {
+        let nods = |steps: Vec<Step>| matches!(steps.as_slice(), [Step::Say(_, t)] if t == "They nod politely.");
+        for name in crate::map::MAP_NAMES {
+            for p in &crate::map::get(name).people {
+                if Story::overlay(&p.name) {
+                    continue;
+                }
+                assert!(!nods(Story::default().talk(&p.name)), "{name}: {} has no line", p.name);
+            }
+        }
+    }
+
     use super::*;
 
     /// Where a named person, thing, door, foe or object stands on a map (game coordinates, y up): a person's or
