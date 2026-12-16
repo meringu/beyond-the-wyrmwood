@@ -132,9 +132,13 @@ async function smoke({ page, state, until, key, talkThrough, cls }) {
         s = await talkThrough();
       }
       if (s.mode === "Battle") {
-        // the fight's opening, then leave it: the next state reloads
+        // the fight's opening, then leave it: the next state reloads. The battle screen must really be open (a
+        // fight with its heroes and foes drawn), both ways up: a fight that cleared itself shows the map instead.
+        await until("the battle screen", (s) => s.mode === "Battle" && s.heroes > 0, 20);
         await sleep(2500);
         await both(`${name}-${what}-fight`);
+        s = await state();
+        if (s.mode !== "Battle" || !(s.heroes > 0)) throw new Error(`${st.name}: the battle screen closed itself (mode ${s.mode}, ${s.heroes} heroes)`);
       } else {
         // after talking: everyone still there (Henry 2026-12-15: the golem's wreck vanished when talked to)
         await until("walking about again", (s) => s.mode === "Explore", 20);

@@ -158,8 +158,9 @@ fn act(
         }
         Some(("look", what)) => talk.0.extend(story.look(what, &current.name)),
         Some(("fight", id)) => {
+            // the battle plugin opens the screen itself (setting the mode here too made it leave and re-enter
+            // Battle a frame later, which clears the fight: the screenshot showed the map)
             fight.write(crate::battle::StartFight(id.to_string()));
-            next.set(Mode::Battle);
         }
         _ => warn!("unknown test order {order:?}"),
     }
