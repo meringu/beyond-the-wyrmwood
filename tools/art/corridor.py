@@ -171,8 +171,8 @@ def flash(n):
         d.rectangle((0, 0, 480, 270), fill=px("ink"))
         for k, left, step, base, shade in ((1, 44, 35, 78, "night"), (2, 34, 75, 238, "shadow")):   # rows going back into the dark
             for col in range(8 if k == 1 else 4):
-                name = "tank_drained" if (col + k) % 3 == 0 else "vat"
-                t = scaled(vat(name).crop((0, 0, 32, 56)), k)
+                name = "vat_broken" if k == 2 and col % 2 else "tank_drained" if (col + k) % 3 == 0 else "vat"
+                t = scaled(vat(name).crop((6, 0, 38, 56) if name == "vat_broken" else (0, 0, 32, 56)), k)
                 dark = Image.new("RGBA", t.size, P[shade] + (170 if k == 2 else 215,))
                 dark.putalpha(t.getchannel("A").point(lambda a, k=k: (150 if k == 2 else 205) if a else 0))
                 t.alpha_composite(dark)

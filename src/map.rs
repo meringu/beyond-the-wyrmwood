@@ -318,6 +318,7 @@ mod tests {
             let spots = map
                 .people
                 .iter()
+                .filter(|p| p.name != "alarm_light") // the light along the ring's wall: nobody walks up to it
                 .map(|p| (p.name.clone(), Vec2::new(p.x, p.y)))
                 .chain(map.things.iter().map(|t| (t.name.clone(), Vec2::new(t.x, t.y))))
                 .chain(map.exits.iter().map(|e| (e.door.clone(), Vec2::new(e.x, e.y))));

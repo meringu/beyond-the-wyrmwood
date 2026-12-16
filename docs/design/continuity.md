@@ -260,3 +260,8 @@ its right. The frost things have one eye. The logs say TOWN BURNED, and so does 
 copy of the hero is seen in the Vats before row nine's bright tank (the hall has Dunns, Brams and empty tanks). Dad's eyes
 are shut once he has said his last words (`bram_still`). The lift to the surface stops behind a low metal door. Vess holds
 his face at his side in the fight. Cobb stands; he doesn't sit. TURN BACK has a hand pointing north, to the town.
+
+**From the fifth review.** The Iron Door stands open while the Curators are out (`door_open`) and shuts once they have
+marched off. The ring's light strip is red (`alarm_light`) from the third console until the sentry falls. The way home from the
+Iron Door is the trail west. Dad's gold log is the night of the Harvest Feast, just after you leave. Logs 9 and 22 end in
+TOWN BURNED too. The standing stones are as tall as you. The burnt pond's water is black.

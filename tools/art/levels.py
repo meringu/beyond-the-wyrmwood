@@ -167,7 +167,7 @@ def layout_problems(level):
               [(f"exit to {to}", x, y) for x, y, to, _ in level.exits] + \
               [(n, x, y) for n, _, x, y in level.people + level.foes] + [(n, x, y) for n, x, y in level.things]
     for what, x, y in targets:
-        if what in together:  # a group round a table: reaching some of it will do
+        if what in together or what == "alarm_light":  # a group round a table: reaching some of it will do; a light on a wall
             continue
         if not near(x, y) & seen:
             problems.append(f"{what} at ({x}, {y}) can't be reached")
@@ -264,7 +264,7 @@ def _burning(s, hv, pond, st):
     """Hearthvale Burning, from `hearthvale(burnt=True)`: Dad lies by the ruin of home; fire on the roofs and in the
     camp, smoke over the town, a purge drone high over the square. The hall is whole (a clue on purpose: Gorrin is a
     Curator) and is the only building with a door; the roads out of town are the same, but shut."""
-    for n, x, b in [("flames", 104, 242), ("flames", 130, 249), ("flames", 262, 251), ("flames", 292, 247), ("flames", 650, 245),
+    for n, x, b in [("flames", 104, 249), ("flames", 130, 249), ("flames", 262, 251), ("flames", 292, 247), ("flames", 650, 245),
                     ("flames", 766, 254), ("flames", 722, 517), ("fire_small", 574, 470), ("fire_small", 880, 480), ("charred_beams", 78, 268),
                     ("charred_beams", 640, 372), ("fire_small", 232, 300)]:
         s.put(n, hv(n), x, b)
@@ -590,7 +590,7 @@ def mine_deep():
     s.put("ladder", "mine/ladder.png", 80, 56)
     s.put("bedroll", "mine/bedroll.png", 112, 124)
     s.put("crate", "hearthvale/crate.png", 60, 130)
-    s.put("dome_wall", "mine/dome_wall.png", 432, 204)
+    s.put("dome_wall", "mine/dome_wall.png", 432, 196)
     s.put("mine_cart", "mine/mine_cart.png", 236, 296)
     for x, b in ((400, 300), (356, 220), (508, 316)):
         s.put("rubble", "mine/rubble.png", x, b)
@@ -788,12 +788,13 @@ def ring():
     # drones patrol the walkway (fights), and the sentry drops from the ceiling at the hatch when the alarm goes
     drone = "ring/security_drone.png"
     foes = [("drones_west", drone, 330, 172), ("drones_east", drone, 700, 172), ("sentry", drone, W - 110, 172)]
-    people = [("sentry_down", "ring/sentry_down.png", W - 110, 172), ("hatch_open", "ring/hatch_open.png", W - 48, 168)]
+    people = [("sentry_down", "ring/sentry_down.png", W - 110, 172), ("hatch_open", "ring/hatch_open.png", W - 48, 168),
+              ("alarm_light", "ring/alarm_light.png", W // 2, 87)]   # the light along the wall, red while the alarm is on
     # the hatch is the way down once it is open (to the Undercroft): its look spot sits above it, off the door
     level = Level(s, people, spawn=(40, 150), exits=[(4, 150, "corridor", "ring_door"), (W - 48, 162, "undercroft", "under_hatch")],
                   things=things, foes=foes)
     level.arrivals = {"under_hatch": (W - 84, 148)}
-    level.staged = {"sentry_down", "hatch_open"}
+    level.staged = {"sentry_down", "hatch_open", "alarm_light"}
     level.replaces = {"sentry_down": "sentry", "hatch_open": "hatch"}
     level.together = {"sentry", "sentry_down"}
     return level
@@ -1256,7 +1257,7 @@ def inn():
               ("feast_table", "interiors/feast_table.png", 100, 146), ("spit_roast", "interiors/spit_roast.png", 216, 88),
               ("gorrin_feast", char("gorrin", "south"), 66, 130), ("farmer_feast", char("farmer", "south"), 100, 130),
               ("smith_feast", "interiors/characters/smith_east.png", 42, 148),
-              ("bram_feast", char("bram", "west"), 126, 148)]
+              ("bram_feast", char("bram", "west"), 135, 147)]
     level = Level(r, people, spawn=(144, 150), exits=[room_exit(r, "hearthvale", "inn"), (256, 92, "cellar", "cellar_ladder")],
                   things=[("fireplace", 208, 66)])
     level.together = {"feast_table", "gorrin_feast", "farmer_feast", "smith_feast", "bram_feast"}  # sat round it

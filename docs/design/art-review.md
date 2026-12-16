@@ -148,6 +148,14 @@ A third fresh reviewer: one serious finding, fifteen small ones. All fixed.
 
 ![The beast: asleep and awake before, asleep and awake now](../images/art-review/23.png)
 
+## The fifth look
+
+A fourth fresh reviewer: one borderline serious finding and eighteen small ones. All fixed.
+
+- The Iron Door "grinds open" for the Curators and now does. The ring's light goes red with the alarm.
+- The burnt pond is black inside its banks. Dad's feast place is beside the table, not in it.
+- "The south trail" home went west. Dad's log is from the night you left.
+
 ## The list to check (new art, and all of it before a release)
 
 Run `python3 tools/art/review.py /tmp/rv` and look at every sheet; then look at every `docs/images/<level>-map.png`.
@@ -167,3 +175,4 @@ Run `python3 tools/art/review.py /tmp/rv` and look at every sheet; then look at 
   picture for before and after is a finding.
 - A full-screen picture uses the same drawings as the maps, and shows what its line says: how dark, how many, who.
 - The same creature on the map, in its fight and lying beaten is recognisably the same creature.
+- When a line says something changes (opens, goes red, shuts), the map changes on that line.

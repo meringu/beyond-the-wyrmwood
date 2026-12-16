@@ -681,6 +681,36 @@ def fourth_look():
     save(dad, "burning/bram_still")
 
 
+def fifth_look():
+    im = Image.new("RGBA", (896, 2), px("brick"))
+    ImageDraw.Draw(im).line((0, 0, 895, 0), fill=px("flame"))
+    im.save(os.path.join(OUT, "ring/alarm_light.png"))
+    wall = load("mine/dome_wall")                      # the rock breaks off raggedly round it, not along a ruler
+    rng = random.Random(4)
+    for y in range(0, wall.height, 3):
+        left, right = rng.randint(1, 5), rng.randint(1, 5)
+        clear(wall, 0, y, left, min(y + 2, wall.height - 1)); clear(wall, wall.width - 1 - right, y, wall.width - 1, min(y + 2, wall.height - 1))
+    wall.save(os.path.join(OUT, "mine/dome_wall.png"))
+    lamp = Image.new("RGBA", (16, 32))                 # a lamp column: a glass tube of light in a steel post
+    d = ImageDraw.Draw(lamp)
+    d.rectangle((3, 27, 12, 31), fill=px("slate"), outline=px("ink")); d.line((4, 28, 11, 28), fill=px("stone"))
+    d.rectangle((5, 14, 10, 27), fill=px("stone"), outline=px("ink")); d.line((6, 15, 6, 26), fill=px("ash")); d.line((9, 15, 9, 26), fill=px("slate"))
+    d.rectangle((4, 3, 11, 14), fill=px("ice"), outline=px("ink")); d.rectangle((6, 5, 8, 12), fill=px("mist")); d.line((6, 5, 6, 12), fill=px("bone"))
+    d.rectangle((3, 1, 12, 3), fill=px("slate"), outline=px("ink"))
+    save(lamp, "archive/light_pillar")
+    sentry = load("archive/archive_sentry_big")
+    for y in range(22, 27):
+        for x in range(20, 29):
+            xs = [i for i in range(32) if sentry.getpixel((i, y))[3]]
+            if not sentry.getpixel((x, y))[3] and xs[0] < x < xs[-1]:
+                sentry.putpixel((x, y), px("slate" if y < 25 else "shadow"))
+    save(sentry, "archive/archive_sentry_big")
+    viewer = load("ring/viewer")                       # a card taped over the coin slot
+    d = ImageDraw.Draw(viewer)
+    d.rectangle((11, 21, 21, 27), fill=px("bone"), outline=px("ink")); d.line((13, 23, 19, 23), fill=px("brick")); d.line((14, 25, 18, 25), fill=px("brick"))
+    save(viewer, "ring/viewer")
+
+
 def third_look():
     save(cut(pick("boar_lying_2")), "woods/boar_lying")
     save(cut(pick("rockfall_1")), "mine/rockfall")
@@ -783,7 +813,7 @@ def main():
     cow(); calf(); whiskers(); smith(); rust_golem()
     mayors_hall(); inn(); smithy(); market_stall(); crate(); bush(); cottages(); teepees(); scrap_teepees(); lamp_post(); training_dummy(); vet_cottage()
     feet("signpost", 28, [(7, 9)]); feet("quest_board", 24, [(5, 8), (24, 27)])
-    flames(); small(); work_lamp(); cairn(); director(); spire(); dais(); burnt(); second_look(); third_look(); fourth_look(); wyrm_hill(); pin_holes()
+    flames(); small(); work_lamp(); cairn(); director(); spire(); dais(); burnt(); second_look(); third_look(); fourth_look(); fifth_look(); wyrm_hill(); pin_holes()
     print("retouched")
 
 

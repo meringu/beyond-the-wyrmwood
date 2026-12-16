@@ -75,6 +75,10 @@ class Scene:
                                        "lab_floor", "lab_top", "ring_floor", "ring_top",
                                        "under_floor", "under_top", "vat_floor", "vat_top",
                                        "arch_floor", "arch_top", "frost", "frost_trail", "ice")}
+        BLUE = {NAMED[n] for n in ("night", "dusk", "sky", "ice", "mist")}
+        wet, up, _ = next(v for v in sets.values() if {v[1], v[2]} == {"grass", "water"})
+        if up == "water":
+            wet = {tuple(not c for c in k): t for k, t in wet.items()}
         im, problems = Image.new("RGBA", (self.cols * 16, self.rows * 16)), []
         tv = {(x, y): self.terrain(x, y) for x in range(self.cols + 1) for y in range(self.rows + 1)}
         for y in range(self.rows):
@@ -91,6 +95,13 @@ class Scene:
                     else:
                         tiles, up = match[0]
                         tile = tiles[tuple(c == up for c in cs)]
+                if "dark_water" in kinds:  # black inside its banks: these are the town's own water tiles in the ash's colour,
+                    was = wet[tuple(c != "dark_water" for c in cs)] if len(kinds) == 2 else None  # (so they say where it is)
+                    tile = tile.copy()
+                    for i in range(256):
+                        at = (i % 16, i // 16)
+                        if tile.getpixel(at)[:3] == NAMED["shadow"] and (was is None or was.getpixel(at)[:3] in BLUE):
+                            tile.putpixel(at, NAMED["ink"] + (255,))
                 im.alpha_composite(tile, (x * 16, y * 16))
         return im.crop((0, 0, self.w, self.h)), problems
 

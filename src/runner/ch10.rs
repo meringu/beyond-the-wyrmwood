@@ -54,7 +54,7 @@ fn play(r: &mut Run) {
     r.look("console_2").said("Thirty-seven reset").has(&["console_2"]).lacks(&["alarm"]);
     r.foe("sentry", false);
     r.checkpoint("consoles");
-    r.look("console_3").said("Vats").said("polite").has(&["console_3", "alarm"]);
+    r.look("console_3").said("Vats").said("polite").has(&["console_3", "alarm"]).present("ring", "alarm_light", true);
     r.foe("sentry", true);
     r.goal("Get past the drone at the hatch (the east end)").checkpoint("alarm");
     r.reload().on("ring").foe("sentry", true).goal("Get past the drone at the hatch (the east end)");

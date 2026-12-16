@@ -55,7 +55,7 @@ fn play(r: &mut Run) {
     r.reload().on("irondoor").goal("Hide in the bush");
     // the bush: the door opens and the Curators come out (a reload there still finds them), then they say what they
     // mean to do and go down the trail; the door shuts
-    r.look("hiding_bush").said("The door grinds open").has(&["curators_out"]).lacks(&["ch7_done"]);
+    r.look("hiding_bush").said("The door grinds open").has(&["curators_out"]).lacks(&["ch7_done"]).present("irondoor", "door_open", true);
     r.goal("Stay down and listen (the bush)").present("irondoor", "curator", true).present("irondoor", "guard_1", true);
     r.present("irondoor", "guard_2", true).expect("hero and Pip hide behind the bush", hidden_behind_the_bush);
     r.checkpoint("curators-out");
@@ -66,7 +66,7 @@ fn play(r: &mut Run) {
     r.look("hiding_bush").said("Proceed with purging").has(&["ch7_done"]);
     r.expect("hidden while they talk", hidden_behind_the_bush);
     r.present("irondoor", "curator", false).present("irondoor", "guard_1", false).present("irondoor", "guard_2", false);
-    r.goal("Hurry home through the Wyrmwood (the south trail)").pip(true).checkpoint("irondoor-end");
+    r.goal("Hurry home through the Wyrmwood (the trail west)").pip(true).checkpoint("irondoor-end");
     r.look("iron_door").said("settle back").look("hiding_bush").said("still bent");
     r.reload().on("irondoor").has(&["ch7_done"]);
 }

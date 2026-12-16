@@ -441,7 +441,7 @@ impl Story {
             "Go back to the Iron Door (the south trail, then east)"
         } else if has("ch7_done") {
             if !has("purge_seen") {
-                "Hurry home through the Wyrmwood (the south trail)"
+                "Hurry home through the Wyrmwood (the trail west)"
             } else {
                 "Find Dad (the west end of the street)"
             }
@@ -814,7 +814,8 @@ impl Story {
             "bram_still" => self.has("bram_gone"),
             // the Curator left at the door lies where he fell; the door stands open once his hand has been to the plate
             "straggler_down" => self.has("straggler"),
-            "door_open" => self.has("door_open"),
+            "door_open" => self.has("door_open") || (self.has("curators_out") && !self.has("ch7_done")),
+            "alarm_light" => self.has("alarm") && !self.has("sentry"),
             // the corridor's end door stands open once the three squares have been walked; the ring's drone lies
             // where it fell; its hatch stands open once the drone is down and a hand has been to it
             "sealed_door_open" => self.has("ch9_done"),
@@ -983,7 +984,7 @@ impl Story {
                 line("The ladder ends in a wide concrete tunnel. It is warm, and it smells of hay and hot oil. Bulbs on poles are the only light."),
                 line("People live here. There are teepees made of sheet metal, a stall, a fire in an oil drum, and a herd of four-eyed cows."),
                 line("You have never met anyone here, but you know their faces. They are the faces of people from Hearthvale."),
-                say("Pip", "She's got Farmer Dunn's nose. That trader's got Harl's chin. And that kid stands just like me!"),
+                say("Pip", "She's got Farmer Dunn's nose. That trader's got Harl's shoulders. And that kid stands just like me!"),
                 Step::Goal,
             ],
             // down the second hatch: the cloning tanks
@@ -1654,7 +1655,7 @@ impl Story {
             "plate_3" if !self.has("flash_3") => vec![
                 line("You step onto the 3. The last memory is of a dark room, full of tanks."),
                 Step::Flash("textures/corridor/flash_3.png"),
-                line("They go back in rows, most of them empty, some of them broken. Each has a number on it: one, two, three, all the way to yours."),
+                line("They go back in rows, most of them empty, some of them broken. The numbers on them go up, one by one, all the way to yours."),
                 line("The voice: \"Hearthvale one to thirty-seven: a subject crossed the forest. Burned, and grown again. Hearthvale thirty-eight: the subject has crossed the forest.\""),
                 line("Only the last tank is lit. It has your number on it: 38."),
                 Step::Flash(""),
@@ -2112,12 +2113,12 @@ impl Story {
                 Step::Then(|s: &Story| s.logs_played()),
             ],
             "log_4" => vec![
-                line("A crate of logs. You pick one up. HEARTHVALE 9. The town is burning. A girl climbs down a hatch with a four-eyed calf under one arm. SUBJECT NOT FOUND."),
+                line("A crate of logs. You pick one up. HEARTHVALE 9. The town is burning. A girl climbs down a hatch with a four-eyed calf under one arm. SUBJECT NOT FOUND. TOWN BURNED."),
                 say("Pip", "Elder Nine! She was younger than us. And she went back for the cow."),
                 Step::Set("log_4"),
             ],
             "log_5" => vec![
-                line("A crate of logs. You pick one up. HEARTHVALE 22. Two people your age race to the warning sign and back. One has red hair. \"I win,\" he shouts. \"Best of three!\""),
+                line("A crate of logs. You pick one up. HEARTHVALE 22. Two people your age race to the warning sign and back. One has red hair. \"I win,\" he shouts. \"Best of three!\" Then the log says: TOWN BURNED."),
                 say("Pip", "That's us. Sixteen towns ago, that's us. ...So I have always known you. They didn't load that. It just kept happening."),
                 Step::Set("log_5"),
             ],
@@ -2132,8 +2133,8 @@ impl Story {
             "dad_shelf" => vec![
                 line("The log with the gold light. HEARTHVALE 38. TEMPLATE B. You touch it."),
                 Step::Flash("textures/archive/flash_dad.png"),
-                line("It is the night before you went into the Wyrmwood. Dad stands by the table at home. Everyone else has gone to bed. He looks up."),
-                line("\"I don't know who you are,\" he says, \"but I think you can hear me. My child is going through that forest tomorrow. I asked them to.\""),
+                line("It is the night of the Harvest Feast. Dad stands by the table at home. You have just gone out of the door. He looks up."),
+                line("\"I don't know who you are,\" he says, \"but I think you can hear me. My child is going through that forest tonight. I asked them to.\""),
                 line("\"Don't tell them they did something wrong. Going to see what's there is the best thing about us.\""),
                 line("\"And Hilde, if you ever see this: it was me who broke the blue jug. I love you. Good night.\""),
                 Step::Flash(""),
@@ -2332,7 +2333,7 @@ impl Story {
             ],
             "ruin_home" => vec![line("Home. Four black walls, and nothing in them you could carry out.")],
             "ruin_pips_house" => vec![
-                line("Pip's house, black walls and half a roof, like yours."),
+                line("Pip's house, scorched walls and half a roof, like yours."),
                 say("Pip", "That was my house. I'm not going to say anything funny. That's how you know it's bad."),
             ],
             "inn" if !told => vec![
@@ -2351,7 +2352,7 @@ impl Story {
                 say("Pip", "Why does it get to be fine?"),
             ],
             "elders_lodge" => vec![
-                line("Elder Wenna's lodge and the teepees round it: scorched black and empty. Nobody sits at the fire pit."),
+                line("Elder Wenna's lodge and the teepees round it: burnt, and empty. Nobody sits at the fire pit."),
             ],
             "quest_board" => vec![
                 line("QUEST BOARD. Charred black. One card is left, pinned at its corner: THE CENSUS. THE MAYOR WOULD LIKE TO COUNT YOU. AGAIN."),
@@ -2397,7 +2398,7 @@ impl Story {
             s.push(say("Bram", "{name}, is it? Suits you. Mostly."));
             s.push(say("Bram", "Your mother would like to hear it. She's at the inn, as ever."));
         } else if self.has("pip_joined") {
-            s.push(say("Bram", "Off to the Fields with Pip? Mind the boars. And never go near the Wyrmwood."));
+            s.push(say("Bram", "Out with Pip again? Mind how you go. And never go near the Wyrmwood."));
             s.push(say("Bram", "...I'll tell you why one day. Not today."));
         } else {
             s.push(say("Bram", "Your bed's made, if you need a rest. Tap it."));
@@ -2670,7 +2671,7 @@ impl Story {
     /// Pictures laid over the map as people, so they appear and go with the story (an open door, a hatch, the sentry's
     /// remains aside): not someone to talk to. Henry 2026-12-16: tapping the open Iron Door got "They nod politely".
     pub fn overlay(who: &str) -> bool {
-        matches!(who, "door_open" | "sealed_door_open" | "hatch_open" | "vats_hatch_open" | "valve_west_shut" | "valve_east_shut"
+        matches!(who, "door_open" | "alarm_light" | "sealed_door_open" | "hatch_open" | "vats_hatch_open" | "valve_west_shut" | "valve_east_shut"
             | "shutter_up" | "tank_drained" | "lift_open" | "lift_up_open" | "spire_door_open" | "dad_shelf_bare" | "thorn_wall" | "rockfall")
     }
 
@@ -2823,7 +2824,7 @@ impl Story {
                 say("Pip", "I know. The sun sets in the north. I'm choosing not to think about it."),
             ],
             ("wyrmwood", "stone_circle") => vec![
-                line("Six standing stones in a ring, taller than you, spaced as if by a ruler. They hum, low, like Farmer Dunn's barn."),
+                line("Six standing stones in a ring, as tall as you, spaced as if by a ruler. They hum, low, like Farmer Dunn's barn."),
                 line("Something with a great many spikes stands in the middle of them, and doesn't move."),
             ],
             ("wyrmwood", "tangle") if self.has("ch6_done") => vec![
@@ -2875,9 +2876,9 @@ impl Story {
                 say("Curator", "Tonight, by the south road. Burn all of it."),
                 say("Pip", "(whispering) That's us. They mean us. They're going to burn Hearthvale because of us."),
                 line("They march past the bush, so close the cold comes off their armour. They file away down the trail towards the Wyrmwood. Towards Hearthvale."),
-                line("The door grinds shut behind them. Its lights go back to their slow blink, as if nothing had happened."),
                 Step::Set("ch7_done"),
                 Step::Recast,
+                line("The door grinds shut behind them. Its lights go back to their slow blink, as if nothing had happened."),
                 say("Pip", "We have to get home before them. Now. Run."),
                 Step::Goal,
             ],
@@ -3432,7 +3433,7 @@ mod tests {
         ("Consoles glow in the dark", Shown::Drawn("textures/ring/console.png")),
         ("turning its lens slowly from the glass", Shown::Drawn("textures/ring/security_drone.png")),
         ("turning its lens slowly towards you", Shown::Drawn("textures/ring/security_drone.png")),
-        ("The teal light along the wall goes red", Shown::Said),
+        ("The teal light along the wall goes red", Shown::Drawn("textures/ring/alarm_light.png")),
         ("warm orange light", Shown::Drawn("textures/ring/hatch_open.png")),
         ("humming to themselves", Shown::Said),
         ("The eyepiece is warm", Shown::Said),

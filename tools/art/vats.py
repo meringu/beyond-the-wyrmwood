@@ -36,7 +36,7 @@ SLEEPERS = {"vat_hero": "hearthvale/characters/hero_south.png", "vat_hilde": "he
             "vat_farmer": "hearthvale/characters/farmer_south.png"}
 
 
-LIDS = {"vat_hero": ("sand", 13, 17, 28, 30), "vat_hilde": ("sand", 13, 17, 30, 31), "vat_bram": ("straw", 13, 18, 29, 29),
+LIDS = {"vat_hero": ("sand", 13, 17, 28, 30), "vat_hilde": ("sand", 13, 17, 30, 31), "vat_bram": ("straw", 13, 18, 28, 29),
         "vat_pip": ("sand", 12, 18, 29, 30), "vat_farmer": ("sand", 13, 17, 27, 27)}
 
 
@@ -88,6 +88,8 @@ def tanks():
         for x in (left, right):
             d.rectangle((x if x == left else x - 1, top, x + 2 if x == left else x + 1, low), fill=px(skin))
             d.line((x, low, x + 1, low), fill=px("bark"))
+        if name == "vat_bram":                              # none of his scars
+            d.rectangle((14, 25, 19, 27), fill=px("straw"))
         if name == "vat_hero":                              # the white of an eye left over
             im.putpixel((12, 29), px("slate"))
         if name == "vat_farmer":                            # what was left of the hat

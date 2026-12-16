@@ -27,9 +27,9 @@ pub const AREA: Area = Area {
 
 fn play(r: &mut Run) {
     // from the Iron Door: the Curators have gone and the goal sends you home. The trail is open both ways.
-    r.goal("Hurry home through the Wyrmwood (the south trail)").on("irondoor").pip(true);
+    r.goal("Hurry home through the Wyrmwood (the trail west)").on("irondoor").pip(true);
     r.go("tangle").on("wyrmwood").said("wrong colour").has(&["smoke_seen"]).pip(true);
-    r.goal("Hurry home through the Wyrmwood (the south trail)").checkpoint("smoke-over-the-trees");
+    r.goal("Hurry home through the Wyrmwood (the trail west)").checkpoint("smoke-over-the-trees");
     r.reload().on("wyrmwood");
     // the purge has taken the town's rooms, the Fields, the woods, the river and the mine out of the story; the
     // Wyrmwood, the Iron Door, the burnt street and the Mayor's hall are what is left
@@ -58,7 +58,7 @@ fn play(r: &mut Run) {
     r.look("ruin_pips_house").said("That was my house");
     r.look("inn").said("Don't go in").goal("Find Dad (the west end of the street)");
     r.look("smithy").said("No sign of Smith Harl");
-    r.look("elders_lodge").said("scorched black and empty");
+    r.look("elders_lodge").said("burnt, and empty");
     r.look("quest_board").said("Right to the end");
     r.look("well").said("black with ash");
     r.look("training_dummy").said("never did get my rematch");

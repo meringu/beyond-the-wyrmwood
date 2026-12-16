@@ -246,7 +246,7 @@ mod tests {
             data.story.flags.extend(["pip_joined", "ch7_done"].map(String::from));
             let loaded = SaveData::from_json(&data.to_json()).unwrap().story;
             assert_eq!(loaded.map, "burning", "{map}");
-            assert_eq!(loaded.objective, "Hurry home through the Wyrmwood (the south trail)");
+            assert_eq!(loaded.objective, "Hurry home through the Wyrmwood (the trail west)");
         }
         let mut data = SaveData::default();
         data.story.map = "hall".into();
