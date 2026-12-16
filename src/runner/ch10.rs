@@ -14,7 +14,7 @@ pub const AREA: Area = Area {
         ("Read the consoles", Target::Look("ring", "console_1")),
         ("Get past the drone at the hatch", Target::Fight("ring", &["sentry"])),
         ("Look at the hatch", Target::Look("ring", "hatch")),
-        ("Go down the hatch", Target::Door("ring", "under_hatch")),
+        ("Go down the hatch (", Target::Door("ring", "under_hatch")),
     ],
     bosses: &[Boss { fight: "sentry", map: "ring", remains: Some("sentry_down"), leaves: "" }],
     speakers: &[],
@@ -22,7 +22,7 @@ pub const AREA: Area = Area {
         ("Subject", Is::Word),
         ("Template", Is::Word),
         ("Threshold Test", Is::Word),
-        ("Vats", Is::Absent("a console names the Vats, where Hilde is held; the lower decks come in the next areas")),
+        ("Vats", Is::Map("vats")),
     ],
 };
 
@@ -37,12 +37,12 @@ fn play(r: &mut Run) {
     r.foe("sentry", false).foe("drones_west", true).foe("drones_east", true);
     r.present("ring", "sentry_down", false).present("ring", "hatch_open", false);
     r.look("hatch").said("NO SUBJECTS");
-    r.look("viewer").said("eyepiece is warm");
     r.look("planter").said("exactly the height");
     // the window: the whole lie at once (a cut-in), and the goal moves on
     r.look("window").said("size of a bowl").has(&["window_seen"]);
     r.goal("Read the consoles along the wall (the north wall)").checkpoint("window");
     r.look("window").said("Looking again");
+    r.look("viewer").said("eyepiece is warm");
     r.reload().on("ring").has(&["window_seen"]);
     // the walkway's drones, optional
     r.fight("drones_west").said("humming").foe("drones_west", false);
@@ -77,6 +77,14 @@ fn play(r: &mut Run) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The telescope shows the dome as the window does, if you try it first (Henry 2026-12-16: it did nothing).
+    #[test]
+    fn the_telescope_works_too() {
+        let mut r = Run::at("ring", Class::Mage);
+        r.look("viewer").said("It isn't").said("size of a bowl").has(&["window_seen"]);
+        r.goal("Read the consoles along the wall (the north wall)");
+    }
 
     /// A save made in the ring at any point loads back there, and the sentry is only there once the alarm has gone.
     #[test]

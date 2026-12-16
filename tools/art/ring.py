@@ -4,20 +4,20 @@ python3 tools/art/ring.py     -> assets/textures/ring/{dome,flash_dome,hatch,hat
                                  assets/textures/corridor/sealed_door_open.png
 
 Does not touch any other texture (build.py's `ring` area would ask PixelLab for sprites: don't run it for this).
-- dome: the strip of the dome seen through the ring's floor window: the real maps' ground, a third of their size, a step
-  darker, with glints across the glass. Burnt Hearthvale is in the middle of it, and the rest is as it was.
+- dome: the strip of the dome seen through the ring's floor window: burnt Hearthvale's own map, a third of its size, with
+  the valley running on from it (`land`), a step darker, with glints across the glass.
 - flash_dome: the whole dome from above (480x270), the cut-in behind the window's talk.
 - hatch / hatch_open: the maintenance hatch at the east end, shut (flat, drawn into the floor) and open (warm light).
 - sentry_down: the security drone on its side where it fell.
 - sealed_door_open: the corridor's end door with its leaves slid apart on the dark, laid over the shut one.
 """
-import json, os
+import json, math, os, random
 from PIL import Image, ImageDraw
 from palette import NAMED as P
 from recolour import nearest
 from scale_sheet import T
 from sheets import ROOT
-from scenes import step_down
+from scenes import Scene, route_vertices, step_down
 
 OUT = os.path.join(ROOT, "assets", "textures")
 MAPS = os.path.join(ROOT, "assets", "maps")
@@ -33,23 +33,115 @@ def save(im, dst):
     im.save(path)
 
 
-def world(k):
-    """The dome's floor as one picture, each map reduced k times: the woods, burnt Hearthvale, the Fields over the
-    Wyrmwood, the mine road, the river (the places the story has been, as they were seen from above)."""
-    rows = [["woods", "burning", "fields"], ["wyrmwood", "mine_road", "river"]]
-    cw, ch = 960 // k, 576 // k
-    im = Image.new("RGBA", (cw * 3, ch * 2), px("ink"))
-    for r, row in enumerate(rows):
-        for c, name in enumerate(row):
-            g = Image.open(os.path.join(MAPS, name, "ground.png")).convert("RGBA")
-            data = json.load(open(os.path.join(MAPS, name + ".json")))
-            gw, gh = g.size
-            for o in data["objects"]:   # trees and roofs too, so it reads as a place and not a plan
-                spr = Image.open(os.path.join(ROOT, "assets", o["sprite"])).convert("RGBA")
-                g.alpha_composite(spr, (o["x"], gh - o["y"] - spr.height))
-            g = g.resize((cw, ch), Image.BOX)
-            im.alpha_composite(g, (c * cw, r * ch))
-    # snap to the palette (a box filter blends colours) and go a step darker: it is seen through glass
+# The dome's floor, in tiles: burnt Hearthvale's own map in the middle, and the land running on from it every way. The
+# Millrun is west and the Fields east, as the signposts say; the mine's hill is north and the Wyrmwood south.
+LAND = (168, 92)
+TOWN = (54, 28)      # the town map's top-left tile
+STREET = 18          # its street's top vertex row, and the columns its other roads leave by
+NORTH_ROAD, SOUTH_ROAD = 33, 17
+
+
+def noise(seed, cell):
+    """Smooth noise over the land (one value a tile), from 0 to 1."""
+    rng = random.Random(seed)
+    w, h = LAND[0] // cell + 2, LAND[1] // cell + 2
+    im = Image.new("L", (w, h))
+    im.putdata([rng.randrange(256) for _ in range(w * h)])
+    big = im.resize((w * cell, h * cell), Image.BICUBIC)
+    return lambda x, y: big.getpixel((min(int(x), w * cell - 1), min(int(y), h * cell - 1))) / 255
+
+
+def ease(v):
+    v = min(max(v, 0), 1)
+    return v * v * (3 - 2 * v)
+
+
+def land():
+    """The whole valley as one picture at full size. Each kind of ground is drawn over all of it, and they are mixed by
+    how far a spot is from the town (ash), how far south (the Wyrmwood), so nothing has an edge (Henry 2026-12-16:
+    the maps stitched side by side looked rough)."""
+    cols, rows = LAND
+    tx, ty = TOWN
+    rough, fine = noise(5, 9), noise(8, 4)
+    wobble = lambda y: round(2.2 * math.sin(y / 7) + 1.3 * math.sin(y / 3.1))
+    street = ty + STREET
+    river = lambda x, y: 27 + wobble(y) <= x <= 31 + wobble(y) and not street - 1 <= y <= street + 3
+    fields = [(123, 34, 133, 42), (137, 33, 149, 42), (124, 52, 136, 60), (141, 53, 152, 61)]
+    crops = lambda x, y: any(a <= x <= c and b <= y <= d for a, b, c, d in fields)
+    roads = [([(0, street), (cols, street)], 3), ([(tx + NORTH_ROAD, 0), (tx + NORTH_ROAD, street)], 2),
+             ([(tx + SOUTH_ROAD, street), (tx + SOUTH_ROAD, rows)], 2)]
+
+    def ground(base, path, areas=()):
+        s = Scene(base, path=path, cols=cols, rows=rows, w=cols * 16, h=rows * 16)
+        s.routes, s.areas = roads, list(areas)
+        im, problems = s.ground()
+        assert not problems, problems[:3]
+        return im.convert("RGB")
+    green = ground("grass", "dirt", [("water", river), ("crops", crops)])
+    ash = ground("ash_grass", "ash_path")
+    wyrm = ground("wyrm_floor", "trail", [("bog", lambda x, y: y > 66 and rough(x, y) > 0.68 and abs(x - tx - SOUTH_ROAD) > 4)])
+
+    def burnt(x, y):
+        """1 in and round the town, falling away to 0 over about fifteen tiles, further in some places than others."""
+        dx, dy = max(tx - x, x - tx - 60, 0), max(ty - y, y - ty - 36, 0)
+        return 1 - ease((math.hypot(dx, dy) - 1 + 9 * (rough(x, y) - 0.5) + 4 * (fine(x, y) - 0.5)) / 13)
+
+    def wild(x, y):
+        return ease((y - 68 + 12 * (rough(x, y) - 0.5) + 4 * (fine(x, y) - 0.5)) / 9)
+
+    def mask(f):
+        im = Image.new("L", (cols * 2, rows * 2))
+        im.putdata([round(255 * f(x / 2, y / 2)) for y in range(rows * 2) for x in range(cols * 2)])
+        return im.resize((cols * 16, rows * 16), Image.BICUBIC)
+    im = Image.composite(wyrm, green, mask(wild))
+    im = Image.composite(ash, im, mask(burnt)).convert("RGBA")
+    # the town itself, its ground and everything standing on it
+    town = Image.open(os.path.join(MAPS, "burning", "ground.png")).convert("RGBA")
+    data = json.load(open(os.path.join(MAPS, "burning.json")))
+    things = []
+    edge = Image.new("L", town.size, 255)   # its ground fades into the land's own ash over its last tile
+    d = ImageDraw.Draw(edge)
+    for i in range(16):
+        d.rectangle((i, i, town.width - 1 - i, town.height - 1 - i), outline=i * 16)
+    im.paste(town, (tx * 16, ty * 16), edge)
+    for o in data["objects"]:
+        spr = Image.open(os.path.join(ROOT, "assets", o["sprite"])).convert("RGBA")
+        things.append((ty * 16 + town.height - o["y"], tx * 16 + o["x"], spr))
+    # trees over all the rest: thick to the north and in the Wyrmwood, thin by the river and the Fields, and charred
+    # where the ash is
+    rng = random.Random(21)
+    kinds = {"green": ["hearthvale/bush.png", "woods/pine_tree.png", "oak_tree.png", "oak_tree.png"],
+             "burnt": ["burning/oak_tree.png", "burning/pine_tree.png", "burning/oak_tree.png", "burning/bush.png"],
+             "wyrm": ["wyrmwood/wyrm_tree.png", "wyrmwood/twisted_tree.png", "wyrmwood/wyrm_tree.png"]}
+    s = Scene("grass", cols=cols, rows=rows)
+    road = {v for r, w in roads for v in route_vertices(r, w)}
+    taken = set()
+    for _ in range(26000):
+        x, y = rng.uniform(0, cols), rng.uniform(1, rows)
+        cx, cy = int(x), int(y)
+        if tx - 1 <= x <= tx + 61 and ty - 1 <= y <= ty + 37:
+            continue
+        near = [(cx + i, cy + j) for i in (-1, 0, 1, 2) for j in (-2, -1, 0, 1)]
+        if any(c in road or river(*c) or crops(*c) for c in near) or any((cx + i, cy + j) in taken for i in (0, 1) for j in (0,)):
+            continue
+        w, b = wild(x, y), burnt(x, y)
+        thick = 0.10 + 0.5 * ease((34 - y) / 26) + 0.5 * w + 0.22 * ease((rough(x, y) - 0.5) * 4)
+        if rng.random() > thick:
+            continue
+        kind = "burnt" if rng.random() < ease((b - 0.25) * 2) else "wyrm" if rng.random() < w else "green"
+        spr = T(rng.choice(kinds[kind]))
+        taken |= {(cx, cy), (cx + 1, cy)}
+        things.append((round(y * 16), round(x * 16) - spr.width // 2, spr))
+    layer = Image.new("RGBA", im.size)
+    for b, x, spr in sorted(things, key=lambda t: t[0]):
+        layer.paste(spr, (x, b - spr.height), spr)
+    im.alpha_composite(layer)
+    return im
+
+
+def seen(im, k):
+    """`im` a kth of its size, in the palette and a step darker: it is a long way down, through glass."""
+    im = im.resize((im.width // k, im.height // k), Image.BOX)
     im.putdata([nearest(p[:3]) + (255,) for p in im.getdata()])
     return step_down(im)
 
@@ -63,33 +155,31 @@ def glints(im, xs, step=2):
                 im.putpixel((x, i), px("dusk"))
 
 
-def dome():
-    """800x96: the strip of the dome under the ring's walkway (the window is cells 3..52 of the ring, 6 rows tall)."""
-    w = world(3)   # 960 x 384
-    im = w.crop((80, 144, 880, 240))
+def dome(valley):
+    """800x96: the strip of the valley under the ring's walkway (the window is cells 3..52 of the ring, 6 rows tall),
+    the burnt street along the middle of it."""
+    w = seen(valley, 3)
+    x, y = (TOWN[0] + 30) * 16 // 3, (TOWN[1] + 15) * 16 // 3
+    im = w.crop((x - 400, y - 48, x + 400, y + 48))
     glints(im, (60, 150, 330, 470, 610, 720))
     save(im, "ring/dome.png")
 
 
-def flash_dome():
-    """The whole dome from above, a bowl of green in the dark, its glass catching light; one pale grid across it."""
+def flash_dome(valley):
+    """The whole dome from above, a bowl of land in the dark, its glass catching light; one pale grid across it."""
     im = Image.new("RGBA", (480, 270), px("ink"))
     d = ImageDraw.Draw(im)
     for y in range(0, 270, 3):   # the dark round it, a faint dither of night
         for x in range((y // 3) % 2 * 2, 480, 4):
             d.point((x, y), fill=px("night"))
-    w = world(6)   # 480 x 192
-    w = w.resize((420, 168), Image.NEAREST)
+    w = seen(valley, 6)
     cx, cy = 240, 135
-    # the bowl: an ellipse cut from the world, its rim in steel and its glass in pale glints
+    # the bowl: an ellipse cut from the valley, its rim in steel and its glass in pale glints
     mask = Image.new("L", (480, 270), 0)
     ImageDraw.Draw(mask).ellipse((cx - 214, cy - 112, cx + 214, cy + 112), fill=255)
-    layer = Image.new("RGBA", (480, 270), (0, 0, 0, 0))
-    layer.alpha_composite(w, (cx - 210, cy - 84))
-    for y in range(cy - 112, cy + 112):   # past the world's top and bottom edges, the bowl's far glass
-        for x in range(cx - 214, cx + 214):
-            if layer.getpixel((x, y))[3] == 0:
-                layer.putpixel((x, y), px("shadow") if (x + y) % 2 else px("night"))
+    layer = Image.new("RGBA", (480, 270), px("ink"))
+    x, y = (TOWN[0] + 30) * 16 // 6, (TOWN[1] + 18) * 16 // 6
+    layer.paste(w, (cx - x, cy - y))
     im.paste(layer, (0, 0), mask)
     d = ImageDraw.Draw(im)
     d.ellipse((cx - 214, cy - 112, cx + 214, cy + 112), outline=px("slate"), width=2)
@@ -173,8 +263,9 @@ def sealed_door_open():
 
 
 if __name__ == "__main__":
-    dome()
-    flash_dome()
+    valley = land()
+    dome(valley)
+    flash_dome(valley)
     hatch()
     sentry_down()
     sealed_door_open()

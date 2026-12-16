@@ -262,6 +262,21 @@ def under():
     im.save(os.path.join(OUT, "battle_under.png"))
 
 
+def vats():
+    """The Vats: dark panels, a wall of tanks with someone asleep in most of them, and the coolant lines before it."""
+    s = Scene("vat_top", cols=W // 16, rows=H // 16, w=W, h=H)
+    s.areas = [("vat_floor", lambda x, y: y >= 6)]
+    im, _ = s.ground()
+    face, pipe = T("objects/vat_face.png"), T("objects/glow_pipe.png")
+    for x in range(0, W, 16):
+        im.alpha_composite(face, (x, 108 - face.height))
+        im.alpha_composite(pipe, (x, 150))
+    row = ("vat_hero", "vat", "vat_farmer", "vat_bram", "vat_broken", "vat_farmer", "vat_hero", "vat")
+    for i, x in enumerate(range(8, W - 32, 44)):
+        im.alpha_composite(T(f"vats/{row[i % len(row)]}.png"), (x, 146 - 48))
+    im.save(os.path.join(OUT, "battle_vats.png"))
+
+
 # The rows of a backdrop a phone held sideways shows behind the fighters' heads. Scenery has to be there, not above
 # it (the first woods backdrop put its trees above, and its fights looked like an empty lawn).
 SHOWN = (90, 170)
@@ -274,7 +289,7 @@ def check(name):
     return None if plain < 0.8 else f"battle_{name}.png: the part a phone shows is {plain:.0%} bare ground"
 
 
-ALL = {"yard": yard, "cellar": cellar, "fields": fields, "woods": woods, "river": river, "hill": hill, "mine": mine, "wyrm": wyrm, "ring": ring, "under": under}
+ALL = {"yard": yard, "cellar": cellar, "fields": fields, "woods": woods, "river": river, "hill": hill, "mine": mine, "wyrm": wyrm, "ring": ring, "under": under, "vats": vats}
 
 if __name__ == "__main__":
     import sys

@@ -438,6 +438,23 @@ const BLOB: &[Move] = &[
     Move::Guard("Folds in on itself"),
     Move::Hit("Slops over you", 10),
 ];
+/// The Thirty-Seven: what was reset and poured away, holding on to each other under row nine's drain. It lets pieces of
+/// itself go, then gathers itself up again: stagger it while it reaches, and it never mends.
+const MASS: &[Move] = &[
+    Move::Hit("Grabs with somebody's hand", 14),
+    Move::Summon("Lets one of itself go"),
+    Move::Charge("They all breathe in"),
+    Move::All("EVERY VOICE", 13),
+    Move::Hit("Grabs with somebody's hand", 14),
+    Move::Charge("It reaches for itself: GATHER"),
+    Move::Repair("GATHER", 26),
+    Move::Hit("Grabs with somebody's hand", 14),
+    Move::Charge("Every arm goes up"),
+    Move::Big("ALL HANDS", 25),
+];
+/// What the Thirty-Seven lets go: one clone, hardly there.
+const LOOSE: &[Move] = &[Move::Hit("Clings to you", 8), Move::Idle("Looks for its face")];
+pub const MASS_SPRITE: &str = "textures/vats/mass_of_iterations.png";
 pub const CLONE_SPRITE: &str = "textures/vats/failed_clone.png";
 pub const BLOB_SPRITE: &str = "textures/vats/clone_blob.png";
 pub const DRONE_SPRITE: &str = "textures/ring/security_drone.png";
@@ -546,6 +563,13 @@ fn clone(n: usize) -> Fighter {
     c
 }
 
+/// One of the Thirty-Seven, let go: weak, and gone in a blow or two.
+fn loose_clone(n: usize) -> Fighter {
+    let mut c = foe("Loose clone", CLONE_SPRITE, 26, 5, Some(Kind::Strike), LOOSE);
+    c.step = n;
+    c
+}
+
 /// A clone blob: it soaks and folds. Water breaks it up.
 fn blob(n: usize) -> Fighter {
     let mut b = foe("Clone blob", BLOB_SPRITE, 56, 8, Some(Kind::Water), BLOB);
@@ -632,6 +656,10 @@ pub fn reward(id: &str) -> (i32, i32) {
         "drones_west" | "drones_east" => (18, 60),
         "sentry" => (70, 130),
         "strays" => (40, 120),
+        "vats_drones" => (20, 60),
+        "vats_west" => (20, 70),
+        "vats_east" => (22, 80),
+        "thirty_seven" => (80, 150),
         _ => (3, 3),
     }
 }
@@ -694,7 +722,7 @@ pub fn finish(fight: &Fight, story: &mut Story) -> Finished {
 }
 
 /// Every fight there is, in the order a player meets them.
-pub const FIGHTS: [&str; 35] = [
+pub const FIGHTS: [&str; 39] = [
     "dummy",
     "rats_1",
     "rats_2",
@@ -730,6 +758,10 @@ pub const FIGHTS: [&str; 35] = [
     "drones_east",
     "sentry",
     "strays",
+    "vats_drones",
+    "vats_west",
+    "vats_east",
+    "thirty_seven",
 ];
 
 impl Fight {
@@ -797,8 +829,15 @@ impl Fight {
                 boss.def = 3;
                 fighters.push(boss);
             }
-            "drones_west" | "drones_east" => fighters.extend([drone(0), drone(2)]),
+            "drones_west" | "drones_east" | "vats_drones" => fighters.extend([drone(0), drone(2)]),
             "strays" => fighters.extend([clone(0), blob(1), clone(2)]),
+            "vats_west" => fighters.extend([clone(0), clone(2)]),
+            "vats_east" => fighters.extend([blob(0), clone(1), blob(2)]),
+            "thirty_seven" => {
+                let mut boss = foe("The Thirty-Seven", MASS_SPRITE, 310, 18, Some(Kind::Shock), MASS);
+                boss.def = 3;
+                fighters.push(boss);
+            }
             "sentry" => {
                 let mut boss = foe("Sentry drone", DRONE_SPRITE, 250, 18, Some(Kind::Water), SENTRY);
                 boss.def = 3;
@@ -851,6 +890,10 @@ impl Fight {
             "straggler" => "The Curator raises his rod. \"You are not on the list of persons,\" he says, almost kindly.".into(),
             "drones_west" | "drones_east" => "Security drones! Two lenses swing round together, politely, like a pair of bank clerks.".into(),
             "strays" => "Failed clones! Three faces that never settled, and a heap of somebody beside them. They turn, all together, like a herd.".into(),
+            "vats_drones" => "Two drones drift round from behind the tanks. Nobody has told them the shift is over.".into(),
+            "vats_west" => "Failed clones! One has Smith Harl's shoulders. It only got two of the arms.".into(),
+            "vats_east" => "Clone blobs, and the one who was looking after them. They slide between you and the wall.".into(),
+            "thirty_seven" => "The Thirty-Seven pulls itself up out of the drain, hand over hand over hand. Every face on it is looking at you.".into(),
             "sentry" => "The sentry drone is twice the size of the others. Its lens narrows to a slit, and the red light on the ceiling stays red.".into(),
             "pip_duel" => "The Harvest Tournament! Pip bows, very low, and nearly falls over.".into(),
             _ => "Rats! They look hungry, and slightly offended.".into(),
@@ -1197,11 +1240,12 @@ impl Fight {
                 }
                 Move::Summon(what) => {
                     // a boss calls one helper at a time, two at most standing with it (a boar is a lot of helper: one)
-                    let most = if matches!(self.fighters[i].name.as_str(), "Scarecrow" | "Old Snapper") { 1 } else { 2 };
+                    let most = if matches!(self.fighters[i].name.as_str(), "Scarecrow" | "Old Snapper" | "The Thirty-Seven") { 1 } else { 2 };
                     if self.foes().count() <= most {
                         let (kind, helper) = match self.fighters[i].name.as_str() {
                             "Scarecrow" => ("crow", crow(self.turn as usize)),
                             "Old Snapper" => ("young crab", young_crab(self.turn as usize)),
+                            "The Thirty-Seven" => ("loose clone", loose_clone(self.turn as usize)),
                             _ => ("rat", rat(1)),
                         };
                         // the newcomer takes a beaten foe's place, so nobody stands where someone else does
@@ -1758,6 +1802,37 @@ mod tests {
                 let (out, turns, hp, _) = play(&s, "strays");
                 println!("{class:?} L{} strays {how}: {out:?} in {turns} turns, {hp} hp left", s.level());
                 assert_eq!(out, Outcome::Won, "{class:?} L{} lost the strays playing {how}", s.level());
+            }
+        }
+    }
+
+    /// The Vats' fights are winnable by every class at the level the story has by then, coming in at two thirds health
+    /// with two potions, sensibly or as the playtest plays; and the Thirty-Seven with every optional fight since the
+    /// Curator at the door skipped.
+    #[test]
+    fn the_vats_are_winnable() {
+        for class in Class::ALL {
+            for id in ["vats_drones", "vats_west", "vats_east", "thirty_seven"] {
+                let hurt = |mut s: Story| {
+                    s.hp = s.max_hp() * 2 / 3;
+                    s.pip_hp = s.pip_max_hp() * 2 / 3;
+                    s.potions = 2;
+                    s
+                };
+                let s = hurt(story_for(class, id));
+                for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+                    let (out, turns, hp, _) = play(&s, id);
+                    println!("{class:?} L{} {id} {how}: {out:?} in {turns} turns, {hp} hp left", s.level());
+                    assert_eq!(out, Outcome::Won, "{class:?} L{} lost {id} playing {how}", s.level());
+                }
+                if id == "thirty_seven" {
+                    let mut s = story_for(class, id);
+                    s.xp -= ["drones_west", "drones_east", "strays", "vats_drones"].iter().map(|f| reward(f).1).sum::<i32>();
+                    let s = hurt(s);
+                    let (out, turns, hp, _) = sensible(&s, id);
+                    println!("{class:?} L{} {id} with the optional fights skipped: {out:?} in {turns} turns, {hp} hp left", s.level());
+                    assert_eq!(out, Outcome::Won, "{class:?} L{} lost {id} with the optional fights skipped", s.level());
+                }
             }
         }
     }

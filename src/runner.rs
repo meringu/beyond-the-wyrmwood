@@ -33,9 +33,10 @@ mod ch8;
 mod ch9;
 mod ch10;
 mod ch11;
+mod ch12;
 
 /// Every area's script and tables, in the order they are played. A new area adds its module above and a line here.
-pub const AREAS: &[&Area] = &[&ch1::AREA, &ch2::AREA, &ch3::AREA, &ch4::AREA, &ch5::AREA, &ch6::AREA, &ch7::AREA, &ch8::AREA, &ch9::AREA, &ch10::AREA, &ch11::AREA];
+pub const AREAS: &[&Area] = &[&ch1::AREA, &ch2::AREA, &ch3::AREA, &ch4::AREA, &ch5::AREA, &ch6::AREA, &ch7::AREA, &ch8::AREA, &ch9::AREA, &ch10::AREA, &ch11::AREA, &ch12::AREA];
 
 /// One area's part of the story: its script and what it adds to the runner's tables.
 pub struct Area {
@@ -889,7 +890,7 @@ mod tests {
     fn the_story_plays_through() {
         for class in Class::ALL {
             let run = Run::whole_story(class);
-            assert!(run.story.has("ch11_done"), "{class:?}: the story didn't get to the end");
+            assert!(run.story.has("ch12_done"), "{class:?}: the story didn't get to the end");
         }
     }
 

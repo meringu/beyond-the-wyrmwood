@@ -100,11 +100,15 @@ mod tests {
         }
     }
 
-    /// Blacking out after the purge wakes you in the burnt street, with Pip, not at a home that is gone.
+    /// Blacking out after the purge wakes you in the burnt street, with Pip, not at a home that is gone; from the
+    /// Undercroft on, in the Discards' camp.
     #[test]
     fn blacking_out_after_the_purge_wakes_in_the_burnt_street() {
         let mut story = Run::at("burning-end", Class::Fighter).story.clone();
         assert_eq!(story.home_map(), "burning");
+        story.flags.insert("under_seen".into());
+        assert_eq!(story.home_map(), "undercroft");
+        story.flags.remove("under_seen");
         story.flags.remove("ch7_done");
         assert_eq!(story.home_map(), "home");
     }

@@ -72,5 +72,17 @@
   {"name": "undercroft-tunnel", "checkpoint": "strays", "do": "talk:calf"},
   {"name": "undercroft-seven-door", "checkpoint": "seven", "do": "talk:seven_door"},
   {"name": "undercroft-hatch", "checkpoint": "seven", "do": "look:vats_hatch"},
-  {"name": "undercroft-end", "checkpoint": "undercroft-end"}
+  {"name": "undercroft-end", "checkpoint": "undercroft-end"},
+  {"name": "vats", "checkpoint": "vats"},
+  {"name": "vats-terminal", "checkpoint": "vats", "do": "look:terminal"},
+  {"name": "vats-shutter", "checkpoint": "vats", "do": "look:shutter"},
+  {"name": "vats-valve", "checkpoint": "valve-west", "do": "look:valve_west"},
+  {"name": "vats-west-fight", "checkpoint": "shutter", "do": "fight:vats_west"},
+  {"name": "vats-shutter-up", "checkpoint": "shutter-up"},
+  {"name": "row-nine", "checkpoint": "row-nine", "do": "look:vat_bright"},
+  {"name": "row-nine-drain", "checkpoint": "row-nine", "do": "look:vat_hilde", "shots": [2, 4]},
+  {"name": "row-nine-fight", "checkpoint": "thirty-seven", "do": "fight:thirty_seven"},
+  {"name": "row-nine-mum", "checkpoint": "hilde-free", "do": "talk:hilde_row", "shots": [2]},
+  {"name": "row-nine-lift", "checkpoint": "hilde", "do": "look:lift"},
+  {"name": "vats-end", "checkpoint": "vats-end"}
 ]

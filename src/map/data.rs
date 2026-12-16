@@ -15,6 +15,9 @@ pub struct MapData {
     /// 16 px cells nothing walks on, bottom row first: '#' blocked, '.' open.
     pub blocked: Vec<String>,
     pub objects: Vec<Object>,
+    /// What is drawn into the ground (a hatch, a bridge, the ring's window): nothing to spawn, but tapped like the rest.
+    #[serde(default)]
+    pub flat: Vec<Object>,
     pub people: Vec<Person>,
     #[serde(default)]
     pub exits: Vec<Exit>,
@@ -78,6 +81,13 @@ pub struct Person {
     /// Where their feet are.
     pub x: f32,
     pub y: f32,
+    /// The picture's width (foes: a boss may be wider than a person).
+    #[serde(default = "person_width")]
+    pub w: f32,
+}
+
+fn person_width() -> f32 {
+    32.0
 }
 
 /// A spot that leads somewhere: a door, a ladder, or the end of a road (`to` empty: closed for now).
@@ -127,6 +137,8 @@ maps!(
     "corridor",
     "ring",
     "undercroft",
+    "vats",
+    "row_nine",
     "home",
     "inn",
     "cellar",

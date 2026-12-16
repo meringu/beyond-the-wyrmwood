@@ -37,8 +37,8 @@ pub struct ExitSpot {
 pub struct ThingSpot {
     pub name: String,
     pub at: Vec2,
-    /// The sprite of the object it is about, if there is one by that name nearby: tapping it looks too.
-    pub rect: Option<Rect>,
+    /// The sprite of the object it is about, if it has one: tapping it looks too.
+    pub picture: Option<Rect>,
 }
 
 /// A foe standing on the map: touching it starts its fight.
@@ -46,6 +46,8 @@ pub struct ThingSpot {
 pub struct Foe {
     pub id: String,
     pub feet: Vec2,
+    /// Its picture's width: drawn with the feet in the middle, and tapped anywhere on it.
+    pub width: f32,
 }
 
 /// A foe that walks about its spot: to a point near `home`, a pause, then another.
@@ -240,11 +242,32 @@ pub fn block(map: &MapData, nav: &mut NavGrid, present: &dyn Fn(&str) -> bool) -
 }
 
 /// Roads whose way in is the picture of an object with another name (a door in a cliff or a wall).
-fn door_picture(door: &str) -> Option<&'static str> {
+/// The same road has another picture at its other end (a hatch above, a ladder below), so each lists both.
+fn door_picture(door: &str) -> &'static [&'static str] {
     match door {
-        "grey_door" => Some("iron_door"),
-        "ring_door" => Some("sealed_door"),
-        _ => None,
+        "grey_door" => &["iron_door"],
+        "ring_door" => &["sealed_door"],
+        "under_hatch" => &["hatch", "ladder"],
+        "vats_ladder" => &["vats_hatch", "ladder"],
+        "row_nine" => &["shutter"],
+        _ => &[],
+    }
+}
+
+/// The picture of a thing to look at, where it goes by another name. Henry 2026-12-16: the ring's window is the dome
+/// seen through the glass, so only a spot 16 px wide in the middle of 800 px of window took a tap.
+fn is_picture_of(object: &str, thing: &str) -> bool {
+    object == match thing {
+        "teepee" => return matches!(object, "teepee_red" | "scrap_teepee"),
+        "ruin_home" => "cottage_blue",
+        "ruin_pips_house" => "cottage_red",
+        "window" => "dome_view",
+        "cow_1" | "cow_2" | "cow_3" => "cow",
+        "fire" => "oil_drum_fire",
+        "hay" => "hay_crate",
+        "console_1" | "console_2" | "console_3" => "console",
+        "plate_1" | "plate_2" | "plate_3" => "floor_plate",
+        _ => thing,
     }
 }
 
@@ -334,11 +357,10 @@ pub fn spawn(
     }
     for e in &map.exits {
         // in town, tapping the building goes in by its door
-        let rect = map
-            .objects
-            .iter()
-            // (the Iron Door's road is the cliff door's own picture)
-            .find(|o| o.name == e.door || door_picture(&e.door) == Some(o.name.as_str()))
+        // (the Iron Door's road is the cliff door's own picture)
+        let named = |n: &str| map.objects.iter().chain(&map.flat).find(|o| o.name == n);
+        let rect = named(&e.door)
+            .or_else(|| door_picture(&e.door).iter().find_map(|n| named(n)))
             .map(|o| Rect::new(o.x, o.y, o.x + o.w, o.y + o.h));
         commands.spawn((
             MapEntity,
@@ -349,15 +371,8 @@ pub fn spawn(
             },
         ));
     }
-    for t in &map.things {
-        commands.spawn((
-            MapEntity,
-            ThingSpot {
-                name: t.name.clone(),
-                at: Vec2::new(t.x, t.y),
-                rect: thing_rect(map, &t.name, Vec2::new(t.x, t.y)),
-            },
-        ));
+    for (name, at, picture) in things(map) {
+        commands.spawn((MapEntity, ThingSpot { name, at, picture }));
     }
     let present = |who: &str| story.present(name, who);
     for (centre, half) in block(map, nav, &present) {
@@ -371,16 +386,42 @@ pub fn spawn(
     cast(commands, asset_server, name, map, story);
 }
 
-/// The sprite rectangle of the object a thing to look at is about: the nearest one of that name.
-fn thing_rect(map: &MapData, name: &str, at: Vec2) -> Option<Rect> {
+/// Everything to look at on a map: its name, its spot and its picture. A thing drawn more than once (the ring's five
+/// planters, a row of trees) can be looked at at every copy, from the same side (Henry 2026-12-16: only one of each took
+/// a tap).
+fn things(map: &MapData) -> Vec<(String, Vec2, Option<Rect>)> {
+    let mut out: Vec<(String, Vec2, Option<Rect>)> = map
+        .things
+        .iter()
+        .map(|t| {
+            let at = Vec2::new(t.x, t.y);
+            (t.name.clone(), at, picture_rect(map, &t.name, at))
+        })
+        .collect();
+    let own = out.clone();
+    for o in map.objects.iter().chain(&map.flat) {
+        let r = Rect::new(o.x, o.y, o.x + o.w, o.y + o.h);
+        if own.iter().any(|(_, _, p)| *p == Some(r)) {
+            continue;
+        }
+        let like = own.iter().filter(|(n, _, p)| p.is_some() && is_picture_of(&o.name, n));
+        let nearest = like.min_by(|a, b| a.1.distance(r.center()).total_cmp(&b.1.distance(r.center())));
+        if let Some((name, at, Some(p))) = nearest {
+            out.push((name.clone(), *at - p.min + r.min, Some(r)));
+        }
+    }
+    out
+}
+
+/// The sprite rectangle of the object a thing to look at is about: the nearest one of its picture.
+pub(crate) fn picture_rect(map: &MapData, name: &str, at: Vec2) -> Option<Rect> {
     map.objects
         .iter()
-        .filter(|o| o.name == name)
+        .chain(&map.flat)
+        .filter(|o| is_picture_of(&o.name, name))
         .map(|o| Rect::new(o.x, o.y, o.x + o.w, o.y + o.h))
         .filter(|r| edge_distance(r, at) <= 48.0)
         .min_by(|a, b| edge_distance(a, at).total_cmp(&edge_distance(b, at)))
-        // and the ground between the picture and the spot, so a tap just below it isn't a tap on something else
-        .map(|r| r.union_point(at))
 }
 
 /// How far a point is from a rectangle (0 inside it). A tall sprite's spot is at its foot, far from its middle: the
@@ -428,7 +469,7 @@ fn cast(commands: &mut Commands, asset_server: &AssetServer, name: &str, map: &M
         }
     }
     for f in story.foes(name) {
-        let id = standing(commands, asset_server, f.sprite, f.feet - Vec2::new(16.0, 0.0));
+        let id = standing(commands, asset_server, f.sprite, f.feet - Vec2::new(f.width / 2.0, 0.0));
         if f.id == "rat_king" {
             // the same crown it wears in the fight, so the boss can be told apart before you walk into it
             for (x, y, w, h) in [(6.0, 16.0, 9.0, 2.0), (6.0, 18.0, 1.0, 2.0), (10.0, 18.0, 1.0, 3.0), (14.0, 18.0, 1.0, 2.0)] {
@@ -456,6 +497,7 @@ fn cast(commands: &mut Commands, asset_server: &AssetServer, name: &str, map: &M
             Foe {
                 id: f.id.to_string(),
                 feet: f.feet,
+                width: f.width,
             },
         ));
         if f.wanders {
@@ -535,7 +577,8 @@ mod tests {
     fn a_tall_thing_is_tapped_on_its_picture() {
         let map = crate::map::get("irondoor");
         let t = map.things.iter().find(|t| t.name == "iron_door").unwrap();
-        let rect = thing_rect(map, "iron_door", Vec2::new(t.x, t.y)).expect("the door's picture is not tappable");
+        let at = Vec2::new(t.x, t.y);
+        let rect = picture_rect(map, "iron_door", at).expect("the door's picture is not tappable").union_point(at);
         let o = map.objects.iter().find(|o| o.name == "iron_door").unwrap();
         assert!(rect.contains(Vec2::new(o.x + o.w / 2.0, o.y + o.h / 2.0)));
         // and the ground between the picture and the spot, where the road's own spot also is

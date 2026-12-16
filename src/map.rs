@@ -1,7 +1,7 @@
 //! Maps: the town and the rooms behind its doors. One is loaded at a time; going through a door swaps it.
 
 mod data;
-mod objects;
+pub(crate) mod objects;
 
 pub use data::{Exit, MAP_NAMES, MAPS, MapData, Thing, get};
 pub use objects::{Body, DIRECTIONS, ExitSpot, Foe, Npc, ThingSpot, WANDER, block, body_sprite, face_towards};
@@ -208,7 +208,7 @@ mod tests {
             let map = get(name);
             let Some(dark) = &map.dark else { continue };
             assert!(std::path::Path::new("assets").join(dark).exists(), "{name}");
-            assert!(map.objects.iter().any(|o| o.name == "lantern" || o.name == "iron_door"), "{name}: dark with no light");
+            assert!(map.objects.iter().any(|o| o.name == "lantern" || o.name == "iron_door" || o.name == "vat"), "{name}: dark with no light");
         }
     }
 

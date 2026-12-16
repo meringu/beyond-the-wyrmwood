@@ -12,7 +12,7 @@ pub const AREA: Area = Area {
         ("Talk to the elder", Target::Talk("undercroft", &["elder"])),
         ("Find the Curator in grey", Target::Talk("undercroft", &["seven"])),
         ("Open the hatch down to the Vats", Target::Look("undercroft", "vats_hatch")),
-        ("More of the story is on its way", Target::Done),
+        ("Go down the hatch to the Vats", Target::Door("undercroft", "vats_ladder")),
     ],
     bosses: &[],
     speakers: &[
@@ -52,6 +52,7 @@ fn play(r: &mut Run) {
     r.look("fire").said("four mugs").said("mug");
     r.look("hay").said("COW, 4-EYED");
     r.look("vats_hatch").said("Curator's hand");
+    r.bump("vats_ladder").said("wants a Curator's hand");
     // the shut road up, and the stall
     r.talk("trader").said("Never stolen").has(&["trader_met"]).pick(&["Scrap blade"]);
     // Wick's calf
@@ -79,10 +80,9 @@ fn play(r: &mut Run) {
     r.talk("elder").said("He came with you");
     // the hatch opens on his hand
     r.look("vats_hatch").said("That logs me").has(&["ch11_done"]).present("undercroft", "vats_hatch_open", true);
-    r.goal("More of the story is on its way (down the hatch to the Vats)").checkpoint("undercroft-end");
+    r.goal("Go down the hatch to the Vats (the north tunnel)").checkpoint("undercroft-end");
     r.reload().on("undercroft").present("undercroft", "vats_hatch_open", true).present("undercroft", "seven_door", true);
     r.talk("seven_door").said("It's open");
-    r.look("vats_hatch").said("More to come");
     // the road back up the ladder, both ways
     r.go("under_hatch").on("ring").go("under_hatch").on("undercroft");
     r.travel("corridor").on("corridor");

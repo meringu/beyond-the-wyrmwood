@@ -46,7 +46,7 @@ def foot(n, s, x, b):
     return x + x0, b - depth, x + x1 + 1, b
 
 
-FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole", "floor_plate", "wall_face", "dome_view", "hatch", "vats_hatch"}
+FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole", "floor_plate", "wall_face", "dome_view", "hatch", "vats_hatch", "glow_pipe", "row_mark", "drain"}
 scenes.WALKABLE |= FLAT  # flat things lie on the floor: walked over, drawn into the ground
 FOOT_DEPTH = {"dome_wall": 4, "ladder": 4, "bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
               "weapon_rack": 6, "kegs": 12, "table": 14, "inn_table": 14}
@@ -820,17 +820,120 @@ def undercroft():
     s.lights = [(320, 262)]   # the oil drum's fire
     s.dark = True
     things = [("cow_1", 446, 334), ("cow_2", 496, 310), ("cow_3", 544, 340), ("teepee", 40, 244), ("fire", 320, 290),
-              ("vats_hatch", 456, 56), ("hay", 536, 250)]
+              ("vats_hatch", 456, 80), ("hay", 536, 250)]
     uc = lambda n, d="south": f"undercroft/characters/{n}_{d}.png"
     people = [("elder", uc("discard_elder", "east"), 364, 284), ("trader", uc("discard_trader"), 184, 194),
               ("kid", uc("discard_kid", "east"), 396, 330), ("seven", uc("seven", "west"), 582, 244),
               ("seven_door", uc("seven", "south"), 426, 86), ("calf", "hearthvale/cow.png", 466, 92),
               ("calf_home", "hearthvale/cow.png", 372, 366), ("vats_hatch_open", "undercroft/vats_hatch_open.png", 456, 64)]
     foes = [("strays", "vats/failed_clone.png", 456, 132)]
-    level = Level(s, people, spawn=(48, 190), exits=[(48, 170, "ring", "under_hatch")], things=things, foes=foes)
-    level.arrivals = {"under_hatch": (48, 192)}
+    # the Vats' hatch is the way down once Seven has opened it; its look spot is south of it, off the door
+    level = Level(s, people, spawn=(48, 190), exits=[(48, 170, "ring", "under_hatch"), (456, 57, "vats", "vats_ladder")],
+                  things=things, foes=foes)
+    level.arrivals = {"under_hatch": (48, 192), "vats_ladder": (446, 98)}
     level.staged = {"seven_door", "calf", "calf_home", "vats_hatch_open"}
     level.replaces = {"vats_hatch_open": "vats_hatch"}
+    return level
+
+
+# ---------------------------------------------------------------------------------------------- the Vats
+
+VATS_WALL = 112
+VATS_BLOCK = (240, 464, 240)   # the machine room between the two wings: its sides (x) and its foot (y)
+
+
+def tank_lights(s, extra=()):
+    """The Vats are dark but for the tanks: each one lights the floor round it."""
+    s.dark, s.radius = True, 52
+    s.lights = [(x + 16, b - 24) for n, _, x, b in s.objects if n.startswith("vat")] + list(extra)
+
+
+def vats():
+    """The Vats: rows of cloning tanks in a hall bent round a machine room. The ladder up to the Undercroft is at the
+    west wing's end, the shutter to row nine at the east wing's; each wing has a coolant valve on its wall, and the
+    coolant lines that hold the shutter down run along the floor from one to the other."""
+    cols, rows = 44, 26
+    W, H = cols * CELL, rows * CELL
+    s = Scene("vat_top", cols=cols, rows=rows, w=W, h=H)
+    s.min_gap = 14
+    s.routes, s.plazas = [], []
+    b0, b1, b2 = VATS_BLOCK
+    s.areas = [("vat_floor", lambda x, y: y >= VATS_WALL // CELL and not (b0 // CELL < x < b1 // CELL and y < b2 // CELL))]
+    s.walls = [(0, 0, W, VATS_WALL), (b0, 0, b1, b2)]
+    for x in range(0, W, 16):
+        in_block = b0 <= x < b1
+        s.put("wall_face", "objects/vat_face.png", x, b2 if in_block else VATS_WALL)
+        if not in_block:
+            s.put("glow_pipe", "objects/glow_pipe.png", x, 152)
+    s.put("ladder", "mine/ladder.png", 24, 134)
+    vat = lambda n, x, b, name=None: s.put(name or "vat", f"vats/{n}.png", x, b)
+    for n, x in (("vat", 72), ("vat_farmer", 112), ("vat_hero", 152)):            # row one, the west wing
+        vat(n, x, 128, "vat_farmer" if n == "vat_farmer" else None)
+    for n, x in (("vat_bram", 256), ("vat_hero", 296), ("vat_farmer", 376), ("vat", 416)):   # the hall's back wall
+        vat(n, x, 256)
+    for n, x in (("vat_farmer", 48), ("vat_bram", 88), ("vat", 128), ("vat_broken", 168)):   # standing free, west
+        vat(n, x, 336, "vat_broken" if n == "vat_broken" else None)
+    for n, x in (("vat_hero", 504), ("vat", 544), ("vat_farmer", 584), ("vat_bram", 624)):   # and east
+        vat(n, x, 336)
+    for n, x in (("vat", 480), ("vat_bram", 520)):                                # row eight, by the shutter
+        vat(n, x, 128)
+    s.put("shutter", "vats/shutter.png", 576, VATS_WALL)
+    s.put("valve_west", "vats/valve.png", 208, VATS_WALL)
+    s.put("valve_east", "vats/valve.png", 664, VATS_WALL)
+    s.put("terminal", "vats/terminal.png", 336, 270)
+    s.put("specimen_cart", "vats/specimen_cart.png", 236, 372)
+    s.put("tube_bundle", "vats/tube_bundle.png", 440, 366)
+    for n, x, b in ((1, 56, 172), (4, 240, 280), (3, 24, 356), (6, 480, 356), (8, 464, 172)):
+        s.put("row_mark", f"vats/row_{n}.png", x, b)
+    tank_lights(s, extra=[(32, 112), (592, 112), (216, 108), (672, 108), (352, 252)])
+    things = [("vat_farmer", 128, 140), ("vat_broken", 184, 348), ("terminal", 352, 284), ("specimen_cart", 252, 384),
+              ("valve_west", 216, 126), ("valve_east", 672, 126), ("shutter", 592, 144)]
+    # what the story lays over the walls: the valves turned off, the shutter up
+    people = [("seven_vats", "undercroft/characters/seven_south.png", 400, 300),
+              ("valve_west_shut", "vats/valve_shut.png", 216, VATS_WALL + 2), ("valve_east_shut", "vats/valve_shut.png", 672, VATS_WALL + 2),
+              ("shutter_up", "vats/shutter_up.png", 592, VATS_WALL + 2)]
+    foes = [("vats_west", "vats/failed_clone.png", 200, 190), ("vats_east", "vats/clone_blob.png", 660, 190),
+            ("vats_drones", "ring/security_drone.png", 340, 384)]
+    level = Level(s, people, spawn=(32, 166), exits=[(32, 138, "undercroft", "vats_ladder"), (592, 120, "row_nine", "row_nine")],
+                  things=things, foes=foes)
+    level.arrivals = {"vats_ladder": (32, 166), "row_nine": (592, 148)}
+    level.staged = {"valve_west_shut", "valve_east_shut", "shutter_up"}
+    level.replaces = {"valve_west_shut": "valve_west", "valve_east_shut": "valve_east", "shutter_up": "shutter"}
+    return level
+
+
+def row_nine():
+    """Row nine: the reset queue. One bright tank, then three more, Hilde in the third; a drain in the floor, and a
+    lift at the east end. The way back to the hall is at the west end."""
+    cols, rows = 36, 17
+    W, H = cols * CELL, rows * CELL
+    s = Scene("vat_top", cols=cols, rows=rows, w=W, h=H)
+    s.min_gap = 14
+    s.routes, s.plazas = [], []
+    s.areas = [("vat_floor", lambda x, y: VATS_WALL // CELL <= y)]
+    s.walls = [(0, 0, W, VATS_WALL)]
+    for x in range(0, W, 16):
+        s.put("wall_face", "objects/vat_face.png", x, VATS_WALL)
+        s.put("glow_pipe", "objects/glow_pipe.png", x, 152)
+    for n, x in (("vat_bright", 72), ("vat_pip", 120), ("vat_bram", 168), ("vat_hilde", 216)):
+        s.put(n, f"vats/{n}.png", x, 128)
+    for x in (336, 384, 432):
+        s.put("vat", "vats/vat.png", x, 128)
+    s.put("reset_terminal", "vats/terminal.png", 264, 134)
+    s.put("lift", "vats/lift.png", 496, VATS_WALL)
+    s.put("drain", "vats/drain.png", 344, 224)
+    s.put("tube_bundle", "vats/tube_bundle.png", 460, 250)
+    s.put("row_mark", "vats/row_9.png", 40, 172)
+    tank_lights(s, extra=[(24, 150), (512, 112), (376, 190), (280, 112)])
+    things = [("vat_bright", 88, 140), ("vat_pip", 136, 140), ("vat_bram", 184, 140), ("vat_hilde", 232, 140),
+              ("reset_terminal", 280, 146), ("drain", 376, 236), ("lift", 512, 126)]
+    people = [("seven_row", "undercroft/characters/seven_west.png", 306, 168),
+              ("hilde_row", "hearthvale/characters/hilde_south.png", 250, 178),
+              ("tank_drained", "vats/tank_drained.png", 232, 130), ("lift_open", "vats/lift_open.png", 512, VATS_WALL + 2)]
+    foes = [("thirty_seven", "vats/mass_of_iterations.png", 376, 214)]
+    level = Level(s, people, spawn=(40, 180), exits=[(4, 180, "vats", "row_nine")], things=things, foes=foes)
+    level.staged = {"tank_drained", "lift_open"}
+    level.replaces = {"tank_drained": "vat_hilde", "lift_open": "lift"}
     return level
 
 
@@ -1075,5 +1178,5 @@ def mill():
 
 
 LEVELS = {"hearthvale": hearthvale, "burning": lambda: hearthvale(burnt=True), "fields": fields, "woods": woods, "river": river, "mine_road": mine_road,
-          "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "irondoor": irondoor, "corridor": corridor, "ring": ring, "undercroft": undercroft, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
+          "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "irondoor": irondoor, "corridor": corridor, "ring": ring, "undercroft": undercroft, "vats": vats, "row_nine": row_nine, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
           "pips_house": pips_house, "smithy": smithy, "lodge": lodge, "mill": mill}

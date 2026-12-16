@@ -39,7 +39,7 @@ def overlay(s):
     if not getattr(s, "dark", False):
         return None
     from PIL import Image
-    ls = lights(s)
+    ls, radius = lights(s), getattr(s, "radius", RADIUS)
     boxes = [(x, b - spr.height, x + spr.width, b) for n, spr, x, b in s.objects if n in SET_IN_ROCK]
     im = Image.new("RGBA", (s.w, s.h), (0, 0, 0, 0))
     px = im.load()
@@ -47,7 +47,7 @@ def overlay(s):
         for x in range(s.w):
             d = min(((x - lx) ** 2 + (y - ly) ** 2) ** 0.5 for lx, ly in ls) if ls else 1e9
             d += 3 if (x + y) % 2 else -3
-            k = 0 if d < RADIUS else 1 if d < 2 * RADIUS else 2
+            k = 0 if d < radius else 1 if d < 2 * radius else 2
             if s.terrain((x + 8) // 16, (y + 8) // 16) == "rock" and d >= 14:
                 k = 2
             if k == 2 and any(x0 <= x < x1 and y0 <= y < y1 for x0, y0, x1, y1 in boxes):
@@ -123,6 +123,11 @@ def arrival(levels, to, door):
     raise SystemExit(f"{to} has no way back through {door}")
 
 
+def sprite_width(path):
+    from PIL import Image
+    return Image.open(os.path.join(ROOT, "assets", "textures", path)).width
+
+
 def export(name, level, levels):
     s = level.scene
     flat = [o for o in s.objects if o[0] in FLAT or o[0] == "gate"]
@@ -158,7 +163,11 @@ def export(name, level, levels):
             "spawn": [level.spawn[0], H - level.spawn[1]], "blocked": blocked, "objects": objects,
             "people": [{"name": n, "sprite": "textures/" + p, "x": x, "y": H - y} for n, p, x, y in level.people],
             "exits": exits, "things": [{"name": n, "x": x, "y": H - y} for n, x, y in level.things],
-            "foes": [{"name": n, "sprite": "textures/" + p, "x": x, "y": H - y} for n, p, x, y in level.foes]}
+            "foes": [{"name": n, "sprite": "textures/" + p, "x": x, "y": H - y, "w": sprite_width(p)} for n, p, x, y in level.foes]}
+    # flat things are part of the ground image, but the game must know where their pictures are to take a tap on them
+    # (Henry 2026-12-16: tapping the ring's window did nothing)
+    data["flat"] = [{"name": n, "sprite": "", "x": x, "y": H - b, "w": spr.width, "h": spr.height}
+                    for n, spr, x, b in flat if n not in ("wall_face", "glow_pipe", "row_mark")]
     # things that move (Henry 2026-12-15: what the story says turns or flows must, on screen): frames laid over
     # an object, which the game steps through while the story says it moves (Story::animated), else shows frame 0
     from PIL import Image as _Image

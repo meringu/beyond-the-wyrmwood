@@ -16,6 +16,8 @@ pub const REACH: f32 = 30.0;
 pub const NEAR: f32 = 22.0;
 /// Stepping this close to a door goes through it.
 pub const EXIT_RADIUS: f32 = 9.0;
+/// A tap this far outside a picture still counts as on it.
+const FINGER: f32 = 4.0;
 /// Walks keep this far from doors they aren't going through.
 pub const DOOR_KEEP: f32 = EXIT_RADIUS + 2.0;
 /// Touching a foe starts its fight.
@@ -69,30 +71,58 @@ impl Targets<'_, '_> {
         if let Some((e, n)) = person {
             return Some(Goal { aim: Aim::Person(e), at: n.feet });
         }
+        // a big foe (Old Snapper, the Thirty-Seven) is wider than a person: all of its picture counts
+        let bulk = |f: &Foe| {
+            let more = (f.width - 32.0).max(0.0);
+            let b = body(f.feet);
+            Rect::new(b.min.x - more / 2.0, b.min.y, b.max.x + more / 2.0, b.max.y + more / 2.0)
+        };
         let foe = self
             .foes
             .iter()
-            .filter(|(_, f)| body(f.feet).contains(p))
+            .filter(|(_, f)| bulk(f).contains(p))
             .min_by(|a, b| middle(a.1.feet).total_cmp(&middle(b.1.feet)));
         if let Some((e, f)) = foe {
             return Some(Goal { aim: Aim::Foe(e), at: f.feet });
         }
+        // how well a tap fits a thing: 0 in the middle of its picture (or on its spot), 24 at the picture's edge, more on
+        // the ground before it or a finger's width outside
+        let fit = |t: &ThingSpot| -> Option<f32> {
+            let spot = t.at.distance(p);
+            let Some(r) = t.picture else {
+                return (spot <= 24.0).then_some(spot);
+            };
+            if r.contains(p) {
+                let off = (p - r.center()).abs() / r.half_size();
+                return Some((24.0 * off.max_element()).min(spot));
+            }
+            let outside = r.inflate(FINGER).contains(p) || r.union_point(t.at).contains(p);
+            (outside || spot <= 10.0).then(|| 24.0 + p.clamp(r.min, r.max).distance(p))
+        };
         let thing = self
             .things
             .iter()
             .filter(|(_, t)| self.story.tappable(&t.name))
-            .filter(|(_, t)| t.rect.map_or(t.at.distance(p) <= 16.0, |r| r.contains(p) || t.at.distance(p) <= 10.0))
-            .min_by(|a, b| a.1.at.distance(p).total_cmp(&b.1.at.distance(p)));
-        if let Some((e, t)) = thing {
-            return Some(Goal { aim: Aim::Thing(e), at: t.at });
+            .filter_map(|(e, t)| fit(t).map(|f| (e, t, f)))
+            .min_by(|a, b| a.2.total_cmp(&b.2));
+        let look = thing.map(|(e, t, f)| {
+            // something long (the ring's window) is looked at from the part of it that was tapped
+            let at = match t.picture {
+                Some(r) if r.width() > 160.0 => Vec2::new(p.x.clamp(r.min.x + 24.0, r.max.x - 24.0), t.at.y),
+                _ => t.at,
+            };
+            (Goal { aim: Aim::Thing(e), at }, f)
+        });
+        if let Some((goal, _)) = look.filter(|(_, f)| *f <= 24.0) {
+            return Some(goal);
         }
         for (e, x) in &self.exits {
             let spot = Vec2::new(x.exit.x, x.exit.y);
-            if spot.distance(p) <= 16.0 || x.rect.is_some_and(|r| r.contains(p)) {
+            if spot.distance(p) <= 16.0 || x.rect.is_some_and(|r| r.inflate(FINGER).contains(p)) {
                 return Some(Goal { aim: Aim::Exit(e), at: spot });
             }
         }
-        None
+        look.map(|(goal, _)| goal)
     }
 }
 
@@ -269,6 +299,102 @@ mod tests {
     }
 
     use super::*;
+
+    /// What a real tap gets, at every checkpoint of the story: the map is spawned as the game spawns it, and nine
+    /// taps over each picture (a person, a foe, a thing to look at, a door) picks that one. Every tap bug Henry
+    /// found by playing was one target's picture lying over another's, which the runner (it walks to spots) never sees.
+    #[test]
+    fn a_tap_on_a_picture_picks_what_it_shows() {
+        use crate::{nav::NavGrid, runner::Run, story::Class};
+        use bevy::ecs::system::SystemState;
+        let mut wrong = std::collections::BTreeSet::new();
+        for c in &Run::whole_story(Class::Mage).checkpoints {
+            let (story, name) = (c.story.clone(), c.story.map.clone());
+            let map = crate::map::get(&name);
+            let mut app = App::new();
+            app.add_plugins((MinimalPlugins, AssetPlugin::default())).init_asset::<Image>().insert_resource(story.clone());
+            let world = app.world_mut();
+            let mut spawn = SystemState::<(Commands, Res<AssetServer>)>::new(world);
+            {
+                let (mut commands, assets) = spawn.get_mut(world).unwrap();
+                let mut nav = NavGrid::for_size(Vec2::new(map.width, map.height));
+                crate::map::objects::spawn(&mut commands, &assets, &mut nav, &name, map, &story);
+            }
+            spawn.apply(world);
+            let mut state = SystemState::<(Targets, Query<&Npc>, Query<&Foe>, Query<&ThingSpot>, Query<&ExitSpot>)>::new(world);
+            let (targets, npcs, foes, things, exits) = state.get(world).unwrap();
+            let hit = |p: Vec2| match targets.pick(p).map(|g| g.aim) {
+                Some(Aim::Person(e)) => format!("person {}", npcs.get(e).unwrap().name),
+                Some(Aim::Foe(e)) => format!("foe {}", foes.get(e).unwrap().id),
+                Some(Aim::Thing(e)) => format!("thing {}", things.get(e).unwrap().name),
+                Some(Aim::Exit(e)) => format!("door {}", exits.get(e).unwrap().exit.door),
+                None => "nothing".into(),
+            };
+            // the walking grid, as the game has it: a tap must also lead somewhere near enough to act (`arrive`)
+            let mut nav = NavGrid::for_size(Vec2::new(map.width, map.height));
+            crate::map::objects::block(map, &mut nav, &|who| story.present(&name, who));
+            let from = Vec2::from_array(map.spawn);
+            // tap nine points over a picture: most must get it (something standing before a corner of it may take one)
+            let mut check = |r: Rect, want: String| {
+                let mut got = vec![];
+                for (i, j) in (0..9).map(|k| (k % 3, k / 3)) {
+                    let p = r.min + r.size() * (Vec2::new(i as f32, j as f32) * 0.3 + 0.2);
+                    let Some(goal) = targets.pick(p) else {
+                        got.push("nothing".to_string());
+                        continue;
+                    };
+                    let what = hit(p);
+                    let near = nav.reach(from, goal.at, NEAR).is_some_and(|(c, _)| nav.centre(c).distance(goal.at) <= REACH);
+                    if !near && !what.starts_with("door") {
+                        wrong.insert(format!("{name} at {}: a tap on {what} at {p} walks nowhere near it", c.name));
+                    }
+                    got.push(what);
+                }
+                // (a foe standing in front of something is what you see, and what you tap)
+                let ok = |g: &String| *g == want || want.starts_with("thing") && g.starts_with("foe");
+                if got.iter().filter(|g| ok(g)).count() < 6 || !ok(&got[4]) {
+                    wrong.insert(format!("{name} at {}: taps on {want} get {got:?}", c.name));
+                }
+            };
+            let body = |feet: Vec2| Rect::new(feet.x - 9.0, feet.y, feet.x + 9.0, feet.y + 26.0);
+            let spot = |at: Vec2| Rect::from_center_size(at, Vec2::splat(16.0));
+            for n in npcs.iter().filter(|n| !Story::overlay(&n.name)) {
+                check(body(n.feet), format!("person {}", n.name));
+            }
+            for f in &foes {
+                check(body(f.feet), format!("foe {}", f.id));
+            }
+            for t in things.iter().filter(|t| story.tappable(&t.name)) {
+                check(t.picture.unwrap_or(spot(t.at)), format!("thing {}", t.name));
+            }
+            for x in exits.iter().filter(|x| story.road_closed(&x.exit.door).is_none()) {
+                check(x.rect.unwrap_or(spot(Vec2::new(x.exit.x, x.exit.y))), format!("door {}", x.exit.door));
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.into_iter().collect::<Vec<_>>().join("\n"));
+    }
+
+    /// Everything to look at can be tapped on its picture, not only on a small spot by it. These few are a place and not
+    /// one object (a ring of mushrooms, the mill's wheel beside its door): a tap near their spot looks.
+    #[test]
+    fn everything_to_look_at_has_a_picture_to_tap() {
+        const PLACES: &[&str] = &[
+            "woods/den", "river/wheel", "mine/notice", "wyrmwood/mushroom_ring", "wyrmwood/mushroom_ring_east",
+            "wyrmwood/stone_circle", "wyrmwood/tangle", "burning/hall_front", "mill/marks",
+        ];
+        let mut bare = vec![];
+        for name in crate::map::MAP_NAMES {
+            let map = crate::map::get(name);
+            for t in &map.things {
+                if crate::map::objects::picture_rect(map, &t.name, Vec2::new(t.x, t.y)).is_none()
+                    && !PLACES.contains(&format!("{name}/{}", t.name).as_str())
+                {
+                    bare.push(format!("{name}/{}", t.name));
+                }
+            }
+        }
+        assert!(bare.is_empty(), "no picture to tap: {}", bare.join(", "));
+    }
 
     #[test]
     fn a_walk_past_a_door_does_not_go_in() {

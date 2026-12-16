@@ -369,7 +369,7 @@ fn scale(f: &rules::Fighter) -> f32 {
         // a crow is a bird, not a man in a hat: smaller than the scarecrow
         rules::CROW_SPRITE => SCALE * 0.75,
         // already drawn big: at twice its size it would fill a phone held sideways
-        rules::CHIEF_SPRITE | rules::SNAPPER_SPRITE | rules::GOLEM_SPRITE => SCALE * 0.8,
+        rules::CHIEF_SPRITE | rules::SNAPPER_SPRITE | rules::GOLEM_SPRITE | rules::MASS_SPRITE => SCALE * 0.8,
         // a young crab is half grown
         rules::CRAB_SPRITE if f.name == "Young crab" => SCALE * 0.75,
         _ => SCALE,
@@ -392,6 +392,7 @@ fn height(f: &rules::Fighter) -> f32 {
             rules::SLIME_SPRITE => 12.0,
             rules::BAT_SPRITE => 17.0,
             rules::GOLEM_SPRITE => 44.0,
+            rules::MASS_SPRITE => 46.0,
             rules::PIP_FOE_SPRITE => 26.0,
             rules::WISP_SPRITE => 14.0,
             rules::WOLF_SPRITE => 24.0,
@@ -451,6 +452,7 @@ fn draw(
         "hearthvale" | "burning" => "textures/ui/battle_yard.png",
         "ring" => "textures/ui/battle_ring.png",
         "undercroft" => "textures/ui/battle_under.png",
+        "vats" | "row_nine" => "textures/ui/battle_vats.png",
         _ => "textures/ui/battle_cellar.png",
     };
     // its top rows (sky, a back wall, a tree line) just above the screen's top, so the scenery shows behind the
