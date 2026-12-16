@@ -43,7 +43,7 @@ fn play(r: &mut Run) {
     // the guard reads the permit, then up the north road
     r.go("mayors_hall").bump("north").said("reads the permit twice").has(&["permit_shown"]);
     r.goal("Take the mine road north (from the square)");
-    r.go("north").on("mine_road").said("An old man sits by it").checkpoint("mine-road");
+    r.go("north").on("mine_road").said("An old man stands by it").checkpoint("mine-road");
     r.goal("Talk to the old miner (outside the mine)").look("signpost").look("mine_cart").look("ore_rock");
     r.talk("cobb").said("Forty years?").goal("Find Cobb's pick (the mine's west gallery)");
     r.fight("slimes_road");

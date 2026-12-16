@@ -35,7 +35,7 @@ fn play(r: &mut Run) {
     r.said("sits down on the step").has(&["director_met", "director"]).foe("director", false).present("spire", "director_sat", true);
     r.goal("Tell the Director what happens now (the north end of the hall)").checkpoint("director-beaten");
     r.reload().on("spire").present("spire", "hilde_end", true).present("spire", "hilde_hall", false);
-    r.talk("hilde_end").said("You decide").talk("seven_end").said("flask");
+    r.talk("hilde_end").said("You decide").talk("seven_end").said("soup");
     r.pick(&["Not yet."]).talk("director_sat").said("It never has");
     // the dome opened
     r.pick(&["Open the dome."]).talk("director_sat").said("What's over there?").has(&["seen_open"]);

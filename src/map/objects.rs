@@ -17,6 +17,8 @@ pub struct Npc {
     /// Their sprite without the direction: "textures/hearthvale/characters/pip".
     pub sprite: String,
     pub feet: Vec2,
+    /// Their picture's width: 32 for most, more for the Director. Tapped anywhere on it.
+    pub width: f32,
 }
 
 impl Npc {
@@ -104,7 +106,7 @@ pub fn wander(
                 }
             }
         }
-        let at = (foe.feet - Vec2::new(16.0, 0.0)).round();
+        let at = (foe.feet - Vec2::new(foe.width / 2.0, 0.0)).round();
         tf.translation.x = at.x;
         tf.translation.y = at.y;
     }
@@ -445,8 +447,8 @@ fn edge_distance(r: &Rect, p: Vec2) -> f32 {
 /// The people and foes the story has on this map right now.
 fn cast(commands: &mut Commands, asset_server: &AssetServer, name: &str, map: &MapData, story: &Story) {
     for p in map.people.iter().filter(|p| story.present(name, &p.name)) {
-        // character sprites are 32 px wide with the feet in the middle of the bottom row
-        let id = standing(commands, asset_server, &p.sprite, Vec2::new(p.x - 16.0, p.y));
+        // the feet are in the middle of the picture's bottom row, however wide it is
+        let id = standing(commands, asset_server, &p.sprite, Vec2::new(p.x - p.w / 2.0, p.y));
         let base = body_sprite(&p.sprite);
         commands
             .entity(id)
@@ -456,11 +458,12 @@ fn cast(commands: &mut Commands, asset_server: &AssetServer, name: &str, map: &M
                     name: p.name.clone(),
                     sprite: base.to_string(),
                     feet: Vec2::new(p.x, p.y),
+                    width: p.w,
                 },
             ))
             .with_children(|parent| {
                 parent.spawn((
-                    Transform::from_xyz(16.0, 4.0, 0.0),
+                    Transform::from_xyz(p.w / 2.0, 4.0, 0.0),
                     RigidBody::Fixed,
                     Collider::ball(FEET_RADIUS),
                 ));
@@ -472,7 +475,7 @@ fn cast(commands: &mut Commands, asset_server: &AssetServer, name: &str, map: &M
                 commands.spawn((
                     Glint { phase, across },
                     Sprite::from_color(if across { crate::ui::GOLD } else { Color::WHITE }, Vec2::ONE),
-                    Transform::from_xyz(16.5, 19.5, 0.0),
+                    Transform::from_xyz(p.w / 2.0 + 0.5, 19.5, 0.0),
                     ZSync(5.0 + z),
                     ChildOf(id),
                 ));

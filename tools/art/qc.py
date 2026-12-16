@@ -11,6 +11,10 @@ python3 tools/art/qc.py art/pixellab/hearthvale   (run on the raw PixelLab image
 - floating: a line under a sprite cut off from it by an empty row (the elf's old drawn shadow, Henry 2026-12-14:
   "floating extra black lines under his feet"). Checked on every built texture, the hero's frames one by one:
   python3 tools/art/qc.py --floating
+- holes: one to three see-through pixels shut in by a drawing (the ground shows through). retouch.py closes them;
+  this checks every built texture: python3 tools/art/qc.py --holes
+- scale: something people live in, stand under or walk through is taller than they are (HEADROOM), and nobody's
+  picture is cut by its canvas: python3 tools/art/qc.py --scale
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -103,7 +107,48 @@ def floating_all(tex):
     return found
 
 
+HERO_TALL = 26
+HEADROOM = {"teepee": 50, "stall": 28, "cottage": 44, "inn.png": 56, "smithy": 48, "mayors_hall": 64, "elders_lodge": 48, "barn": 56,
+            "lamp_post": 36, "work_lamp": 32, "spire_door": 44}  # part of a file's name: how tall its drawing is at least
+SMALLER = {"whiskers": 18, "calf": 28, "crate": 16, "barrel": 18, "sage": 16}  # and things that must stay below the hero
+
+
+def scale(tex):
+    found = []
+    for root, _, files in os.walk(tex):
+        for f in sorted(files):
+            if not f.endswith(".png") or not any(a in root for a in ("hearthvale", "burning", "fields", "undercroft", "surface")):
+                continue
+            box = Image.open(os.path.join(root, f)).convert("RGBA").getchannel("A").getbbox()
+            tall = box[3] - box[1]
+            for part, least in HEADROOM.items():
+                if part in f and tall < least:
+                    found.append(f"{f}: {tall} px tall, needs {least} (the hero is {HERO_TALL})")
+            for part, most in SMALLER.items():
+                if f.startswith(part) and tall > most:
+                    found.append(f"{f}: {tall} px tall, at most {most} (the hero is {HERO_TALL})")
+    return found
+
+
+def holes_all(tex):
+    from retouch import OPEN, holes
+    found = []
+    for root, _, files in os.walk(tex):
+        for f in sorted(files):
+            path = os.path.relpath(os.path.join(root, f), tex)
+            if f.endswith(".png") and not any(o in path for o in OPEN):
+                im = Image.open(os.path.join(tex, path)).convert("RGBA")
+                if im.width <= 200 and holes(im, 3):
+                    found.append(f"{path}: pin holes")
+    return found
+
+
 if __name__ == "__main__":
+    if sys.argv[1] in ("--holes", "--scale"):
+        check_all = {"--holes": holes_all, "--scale": scale}[sys.argv[1]]
+        found = check_all(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures"))
+        print("\n".join(found) or f"{sys.argv[1][2:]}: ok")
+        sys.exit(1 if found else 0)
     if sys.argv[1] == "--floating":
         found = floating_all(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures"))
         print("\n".join(found) or "floating: ok")

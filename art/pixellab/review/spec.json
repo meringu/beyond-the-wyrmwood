@@ -1,0 +1,775 @@
+{
+ "style": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with one shade step, 1px dark outline, cosy fantasy game. Seen from the front and slightly above. Complete object, nothing cut off, margin around it. No ground, no grass, no shadow.",
+ "sci": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with shading, 1px dark outline, cold science fiction. Seen from the front and slightly above. Complete object, nothing cut off. No ground, no shadow.",
+ "items": {
+  "slime_1": [
+   32,
+   32,
+   "a round green slime blob monster with a solid opaque green body, two small black eyes and a smile, side glint",
+   {
+    "view": "low top-down",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "slime_2": [
+   32,
+   32,
+   "a round green slime blob monster with a solid opaque green body, two small black eyes and a smile, side glint",
+   {
+    "view": "low top-down",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "slime_3": [
+   32,
+   32,
+   "a round green slime blob monster with a solid opaque green body, two small black eyes and a smile, side glint",
+   {
+    "view": "low top-down",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "eel_1": [
+   32,
+   32,
+   "a fat green river eel monster rearing up, solid opaque green body with a pale yellow belly, coiled tail, open mouth",
+   {
+    "view": "low top-down",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "eel_2": [
+   32,
+   32,
+   "a fat green river eel monster rearing up, solid opaque green body with a pale yellow belly, coiled tail, open mouth",
+   {
+    "view": "low top-down",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "eel_3": [
+   32,
+   32,
+   "a fat green river eel monster rearing up, solid opaque green body with a pale yellow belly, coiled tail, open mouth",
+   {
+    "view": "low top-down",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "lamp_post_1": [
+   32,
+   48,
+   "a tall black iron village street lamp post with one glowing yellow glass lantern on top",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "lamp_post_2": [
+   32,
+   48,
+   "a tall black iron village street lamp post with one glowing yellow glass lantern on top",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "lamp_post_3": [
+   32,
+   48,
+   "a tall black iron village street lamp post with one glowing yellow glass lantern on top",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "work_lamp_1": [
+   32,
+   48,
+   "a bare glowing warm orange light bulb on top of a tall thin steel pole with a small tripod foot",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "sci"
+   }
+  ],
+  "work_lamp_2": [
+   32,
+   48,
+   "a bare glowing warm orange light bulb on top of a tall thin steel pole with a small tripod foot",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "sci"
+   }
+  ],
+  "work_lamp_3": [
+   32,
+   48,
+   "a bare glowing warm orange light bulb on top of a tall thin steel pole with a small tripod foot",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "sci"
+   }
+  ],
+  "training_dummy_1": [
+   32,
+   48,
+   "a straw training dummy: burlap sack head and body stuffed with straw on a wooden post with a crossbar for arms",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "training_dummy_2": [
+   32,
+   48,
+   "a straw training dummy: burlap sack head and body stuffed with straw on a wooden post with a crossbar for arms",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "training_dummy_3": [
+   32,
+   48,
+   "a straw training dummy: burlap sack head and body stuffed with straw on a wooden post with a crossbar for arms",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "drying_rack_1": [
+   32,
+   32,
+   "a wooden drying rack: two posts and a crossbar with strips of brown leather and a fish hanging from it",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "drying_rack_2": [
+   32,
+   32,
+   "a wooden drying rack: two posts and a crossbar with strips of brown leather and a fish hanging from it",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "drying_rack_3": [
+   32,
+   32,
+   "a wooden drying rack: two posts and a crossbar with strips of brown leather and a fish hanging from it",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "crate_1": [
+   32,
+   32,
+   "a square wooden crate with planks and a diagonal brace",
+   {
+    "view": "low top-down",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "crate_2": [
+   32,
+   32,
+   "a square wooden crate with planks and a diagonal brace",
+   {
+    "view": "low top-down",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "crate_3": [
+   32,
+   32,
+   "a square wooden crate with planks and a diagonal brace",
+   {
+    "view": "low top-down",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "shop_stall_1": [
+   48,
+   48,
+   "a scrap-metal market stall with a patched red awning on four poles, sheet metal counter with tools and bottles on it",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "sci"
+   }
+  ],
+  "shop_stall_2": [
+   48,
+   48,
+   "a scrap-metal market stall with a patched red awning on four poles, sheet metal counter with tools and bottles on it",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "sci"
+   }
+  ],
+  "shop_stall_3": [
+   48,
+   48,
+   "a scrap-metal market stall with a patched red awning on four poles, sheet metal counter with tools and bottles on it",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "sci"
+   }
+  ],
+  "fur_rug_1": [
+   48,
+   48,
+   "a flat brown bear fur rug lying spread out on the floor, seen from directly above, four stubby paws, no face",
+   {
+    "view": "high top-down",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "fur_rug_2": [
+   48,
+   48,
+   "a flat brown bear fur rug lying spread out on the floor, seen from directly above, four stubby paws, no face",
+   {
+    "view": "high top-down",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "fur_rug_3": [
+   48,
+   48,
+   "a flat brown bear fur rug lying spread out on the floor, seen from directly above, four stubby paws, no face",
+   {
+    "view": "high top-down",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "teepee_red_1": [
+   64,
+   64,
+   "a large canvas teepee tent, cream and dark red cloth, wooden poles crossing at the top, tall dark open doorway in front",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "teepee_red_2": [
+   64,
+   64,
+   "a large canvas teepee tent, cream and dark red cloth, wooden poles crossing at the top, tall dark open doorway in front",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "teepee_red_3": [
+   64,
+   64,
+   "a large canvas teepee tent, cream and dark red cloth, wooden poles crossing at the top, tall dark open doorway in front",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "teepee_blue_1": [
+   64,
+   64,
+   "a large canvas teepee tent, cream and blue cloth, wooden poles crossing at the top, tall dark open doorway in front",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "teepee_blue_2": [
+   64,
+   64,
+   "a large canvas teepee tent, cream and blue cloth, wooden poles crossing at the top, tall dark open doorway in front",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "teepee_blue_3": [
+   64,
+   64,
+   "a large canvas teepee tent, cream and blue cloth, wooden poles crossing at the top, tall dark open doorway in front",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "vet_cottage_1": [
+   64,
+   64,
+   "a small whitewashed cottage with a wide thatched straw roof whose eaves overhang both sides, green door in the middle, one window either side",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "vet_cottage_2": [
+   64,
+   64,
+   "a small whitewashed cottage with a wide thatched straw roof whose eaves overhang both sides, green door in the middle, one window either side",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "vet_cottage_3": [
+   64,
+   64,
+   "a small whitewashed cottage with a wide thatched straw roof whose eaves overhang both sides, green door in the middle, one window either side",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "mayors_hall_1": [
+   96,
+   96,
+   "a grand stone town hall with a slate roof sloping down on both sides with overhanging eaves, small clock tower in the middle, big wooden door with steps, arched windows",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "mayors_hall_2": [
+   96,
+   96,
+   "a grand stone town hall with a slate roof sloping down on both sides with overhanging eaves, small clock tower in the middle, big wooden door with steps, arched windows",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "mayors_hall_3": [
+   96,
+   96,
+   "a grand stone town hall with a slate roof sloping down on both sides with overhanging eaves, small clock tower in the middle, big wooden door with steps, arched windows",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "cairn_1": [
+   48,
+   48,
+   "a cairn: a pile of rough grey stones stacked by hand, big ones at the bottom, a flat stone on top",
+   {
+    "view": "low top-down",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "cairn_2": [
+   48,
+   48,
+   "a cairn: a pile of rough grey stones stacked by hand, big ones at the bottom, a flat stone on top",
+   {
+    "view": "low top-down",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "cairn_3": [
+   48,
+   48,
+   "a cairn: a pile of rough grey stones stacked by hand, big ones at the bottom, a flat stone on top",
+   {
+    "view": "low top-down",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "director_1": [
+   64,
+   64,
+   "a tall menacing robed figure, long flowing black hooded cloak, face hidden in shadow with two glowing teal eyes, pale halo ring behind the head, blue hands held out, full body, front view",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "sci"
+   }
+  ],
+  "director_2": [
+   64,
+   64,
+   "a tall menacing robed figure, long flowing black hooded cloak, face hidden in shadow with two glowing teal eyes, pale halo ring behind the head, blue hands held out, full body, front view",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "sci"
+   }
+  ],
+  "director_3": [
+   64,
+   64,
+   "a tall menacing robed figure, long flowing black hooded cloak, face hidden in shadow with two glowing teal eyes, pale halo ring behind the head, blue hands held out, full body, front view",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "sci"
+   }
+  ],
+  "director_sat_1": [
+   48,
+   48,
+   "a very old small alien man with blue wrinkled skin and tired black eyes, bald, sitting down wrapped in a big black cloak, front view",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "sci"
+   }
+  ],
+  "director_sat_2": [
+   48,
+   48,
+   "a very old small alien man with blue wrinkled skin and tired black eyes, bald, sitting down wrapped in a big black cloak, front view",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "sci"
+   }
+  ],
+  "director_sat_3": [
+   48,
+   48,
+   "a very old small alien man with blue wrinkled skin and tired black eyes, bald, sitting down wrapped in a big black cloak, front view",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "sci"
+   }
+  ],
+  "cow_1": [
+   48,
+   48,
+   "a white and brown cow standing sideways facing left, pink nose, small horns",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "cow_2": [
+   48,
+   48,
+   "a white and brown cow standing sideways facing left, pink nose, small horns",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "cow_3": [
+   48,
+   48,
+   "a white and brown cow standing sideways facing left, pink nose, small horns",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "spire_base_1": [
+   128,
+   128,
+   "the wide foot of a gigantic smooth white science fiction tower, curved flaring buttresses, panel seams, thin glowing teal light strips running up, round stepped plinth at the bottom, tower continues up out of the top of the picture, blank wall in the middle, symmetrical front view",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "sci"
+   }
+  ],
+  "spire_base_2": [
+   128,
+   128,
+   "the wide foot of a gigantic smooth white science fiction tower, curved flaring buttresses, panel seams, thin glowing teal light strips running up, round stepped plinth at the bottom, tower continues up out of the top of the picture, blank wall in the middle, symmetrical front view",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "sci"
+   }
+  ],
+  "spire_base_3": [
+   128,
+   128,
+   "the wide foot of a gigantic smooth white science fiction tower, curved flaring buttresses, panel seams, thin glowing teal light strips running up, round stepped plinth at the bottom, tower continues up out of the top of the picture, blank wall in the middle, symmetrical front view",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "sci"
+   }
+  ],
+  "spire_base_4": [
+   128,
+   128,
+   "the wide foot of a gigantic smooth white science fiction tower, curved flaring buttresses, panel seams, thin glowing teal light strips running up, round stepped plinth at the bottom, tower continues up out of the top of the picture, blank wall in the middle, symmetrical front view",
+   {
+    "view": "side",
+    "seed": 4,
+    "style": "sci"
+   }
+  ],
+  "roof_fire_1": [
+   32,
+   32,
+   "tall orange and yellow flames only, a blaze, no logs, no wood",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "roof_fire_2": [
+   32,
+   32,
+   "tall orange and yellow flames only, a blaze, no logs, no wood",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "roof_fire_3": [
+   32,
+   32,
+   "tall orange and yellow flames only, a blaze, no logs, no wood",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "smoke_1": [
+   48,
+   48,
+   "a billowing plume of dark grey smoke rising and spreading at the top",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "smoke_2": [
+   48,
+   48,
+   "a billowing plume of dark grey smoke rising and spreading at the top",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "smoke_3": [
+   48,
+   48,
+   "a billowing plume of dark grey smoke rising and spreading at the top",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "bush_1": [
+   32,
+   32,
+   "a small round leafy green garden bush with visible leaf clusters",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "bush_2": [
+   32,
+   32,
+   "a small round leafy green garden bush with visible leaf clusters",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "bush_3": [
+   32,
+   32,
+   "a small round leafy green garden bush with visible leaf clusters",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "whiskers_1": [
+   32,
+   32,
+   "a small grey cat sitting, front view, with four pointed ears on its head in a row",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "whiskers_2": [
+   32,
+   32,
+   "a small grey cat sitting, front view, with four pointed ears on its head in a row",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "whiskers_3": [
+   32,
+   32,
+   "a small grey cat sitting, front view, with four pointed ears on its head in a row",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "calf_1": [
+   32,
+   32,
+   "a small young calf standing sideways facing left, short legs, big head, no horns, white and brown patches, pink nose",
+   {
+    "view": "side",
+    "seed": 1
+   }
+  ],
+  "calf_2": [
+   32,
+   32,
+   "a small young calf standing sideways facing left, short legs, big head, no horns, white and brown patches, pink nose",
+   {
+    "view": "side",
+    "seed": 2
+   }
+  ],
+  "calf_3": [
+   32,
+   32,
+   "a small young calf standing sideways facing left, short legs, big head, no horns, white and brown patches, pink nose",
+   {
+    "view": "side",
+    "seed": 3
+   }
+  ],
+  "cottage_blue_1": [
+   64,
+   64,
+   "front view of a small log cabin, blue shingle roof, stone chimney, a tall wooden door in the middle, two lit windows, no ground",
+   {
+    "seed": 1
+   }
+  ],
+  "cottage_blue_2": [
+   64,
+   64,
+   "front view of a small log cabin, blue shingle roof, stone chimney, a tall wooden door in the middle, two lit windows, no ground",
+   {
+    "seed": 2
+   }
+  ],
+  "cottage_blue_3": [
+   64,
+   64,
+   "front view of a small log cabin, blue shingle roof, stone chimney, a tall wooden door in the middle, two lit windows, no ground",
+   {
+    "seed": 3
+   }
+  ],
+  "cottage_red_1": [
+   64,
+   64,
+   "front view of a small white plaster cottage, red tile roof, a chimney, a tall wooden door in the middle, two windows, no ground",
+   {
+    "seed": 1
+   }
+  ],
+  "cottage_red_2": [
+   64,
+   64,
+   "front view of a small white plaster cottage, red tile roof, a chimney, a tall wooden door in the middle, two windows, no ground",
+   {
+    "seed": 2
+   }
+  ],
+  "cottage_red_3": [
+   64,
+   64,
+   "front view of a small white plaster cottage, red tile roof, a chimney, a tall wooden door in the middle, two windows, no ground",
+   {
+    "seed": 3
+   }
+  ],
+  "ruin_cottage_1": [
+   64,
+   64,
+   "front view of a burnt down log cabin, charred black logs, broken jagged roof with holes, tall empty black doorway in the middle, no ground",
+   {
+    "seed": 1
+   }
+  ],
+  "ruin_cottage_2": [
+   64,
+   64,
+   "front view of a burnt down log cabin, charred black logs, broken jagged roof with holes, tall empty black doorway in the middle, no ground",
+   {
+    "seed": 2
+   }
+  ],
+  "ruin_cottage_3": [
+   64,
+   64,
+   "front view of a burnt down log cabin, charred black logs, broken jagged roof with holes, tall empty black doorway in the middle, no ground",
+   {
+    "seed": 3
+   }
+  ]
+ }
+}

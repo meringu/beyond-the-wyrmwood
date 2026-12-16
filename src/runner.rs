@@ -307,6 +307,13 @@ impl Run {
     }
 
     fn begin(&mut self, doing: String) {
+        // SCRIPT=1: everything said, in the order a player hears it, for reading the story through
+        if std::env::var("SCRIPT").is_ok() && !self.stopped && !self.heard.is_empty() {
+            eprintln!("# {} @{} ({})", self.doing, self.story.map, self.story.objective);
+            for (who, text) in &self.heard {
+                eprintln!("{who}: {text}");
+            }
+        }
         self.doing = doing;
         self.heard.clear();
     }
@@ -490,7 +497,7 @@ impl Run {
         let at = Vec2::new(p.x, p.y);
         self.walk(at, crate::interact::NEAR, who);
         // they turn to face you: from that side too, they have a picture
-        let npc = Npc { name: p.name.clone(), sprite: body_sprite(&p.sprite), feet: at };
+        let npc = Npc { name: p.name.clone(), sprite: body_sprite(&p.sprite), feet: at, width: p.w };
         if let Some(turned) = face_towards(&npc, self.feet)
             && !exists(&turned)
         {
@@ -919,7 +926,7 @@ impl Run {
             if !exists(&p.sprite) {
                 self.fail(format!("{} has no picture {}", p.name, p.sprite));
             }
-            let npc = Npc { name: p.name.clone(), sprite: body_sprite(&p.sprite), feet: Vec2::new(p.x, p.y) };
+            let npc = Npc { name: p.name.clone(), sprite: body_sprite(&p.sprite), feet: Vec2::new(p.x, p.y), width: p.w };
             for d in 0..8 {
                 let a = d as f32 * std::f32::consts::FRAC_PI_4;
                 if let Some(turned) = face_towards(&npc, npc.feet + Vec2::new(a.cos(), a.sin()) * 20.0)
@@ -1156,7 +1163,7 @@ mod tests {
     fn nobody_vanishes_when_turned() {
         for m in MAP_NAMES {
             for p in &map::get(m).people {
-                let npc = Npc { name: p.name.clone(), sprite: body_sprite(&p.sprite), feet: Vec2::new(p.x, p.y) };
+                let npc = Npc { name: p.name.clone(), sprite: body_sprite(&p.sprite), feet: Vec2::new(p.x, p.y), width: p.w };
                 for d in crate::map::DIRECTIONS {
                     if let Some(turned) = face_towards(&npc, npc.feet + direction(d) * 20.0) {
                         assert!(exists(&turned), "{m}: {} turned {d} has no picture {turned}", p.name);

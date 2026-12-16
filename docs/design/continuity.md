@@ -108,12 +108,12 @@ steel (needs the sword), plate (needs the vest).
 to the burnt town (`Story::destination`); the old town, home, the inn and cellar, Pip's house, the smithy, the lodge,
 the Fields, the woods, the river, the mill and the mine are out of the game (`Story::lost`); a save in any of them wakes
 in the burnt street. What is left: the Wyrmwood, the Iron Door, the burnt street and the Mayor's hall.
-The burnt street: the same layout as the town (home and Pip's house black shells, the inn and smithy on fire, fire
+The burnt street: the same layout as the town (home and Pip's house black shells with half a roof, the inn and smithy on fire, fire
 standing on four roofs, teepees and lodge rags and ash, an empty paddock, the dummy scorched, the well's rope burnt
 through, a purge drone over the square). The east, west and north roads are walls of smoke and fire; the south trail
 to the Wyrmwood is the only way. The Mayor's hall is whole and open: Gorrin is gone and his desk has the margin
 note (SUBJECT CROSSED THE WYRMWOOD. ITERATION 38 COMPROMISED. PURGE: 64).
-**Who is where.** Dad lies against the wall of what was home (west end of the street) and dies after his last words;
+**Who is where.** Dad lies on the ground by the wall of what was home (west end of the street) and dies after his last words;
 he stays there. Mum was taken alive "for reset" by the guards (Captain Vess named). Pip is with you. Nobody else of
 Hearthvale (Harl, Dunn, Wenna, Gorrin, the guards, Hollis, Rook, Oswin, Cobb) is on any map you can reach.
 **Who knows what.** Dad: the guards were never guards; they took their faces off; Mum was taken through the grey door
@@ -232,3 +232,11 @@ next. No riddles, no closing aphorisms, no joke on top of a joke.
 - **The Discards** are from earlier towns: grown wrong, or ran when theirs was burned. Elder Nine is from the ninth town, grown from the same
   Dunn as Farmer Dunn.
 - **Seven** never wanted it burned. He feeds the Discards and doesn't write it down. Opening the hatch logs him, so he can't go back.
+
+## Facts from the art review (2026-12-16)
+
+Every cow has four eyes, two over two, and shows all four; the calf Clover (`undercroft/calf`) too. Whiskers has four ears: two
+on top, two at the sides. Smith Harl's third arm is up, waving, in every direction. The cairn has two red handprints and
+an arrow pointing right on its top stone. Cobb stands; Dad and the beaten Curator lie. The Director stands on a low
+step (`dais`) and sits down on it. Captain Vess has burned the town thirty-eight times (this one too); thirty-seven towns came
+before this one. Nobody in Hearthvale was ever a child: no log shows one. Until Dad has spoken nobody says Mum is alive.

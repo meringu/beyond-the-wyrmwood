@@ -30,10 +30,10 @@ BLOCKED = {"water", "rock", "bog", "dark_water", "lab_top", "ring_top", "under_t
 # Entrances in sprite pixels from the sprite's left and bottom edge (bottom = 0, up is positive).
 ENTRANCES = {"barn": [(40, 0)], "gate": [(16, 0), (16, 16)], "bridge": [(6, 17), (90, 17)],
              "jetty": [(16, 26)], "wharf": [(15, 104)], "mill": [(37, 5)], "cottage_blue": [(32, 0)], "cottage_red": [(34, 0)], "inn": [(40, 0)],
-             "mayors_hall": [(40, 0)], "vet_cottage": [(22, 0)], "smithy": [(32, 0)], "elders_lodge": [(32, 0)],
+             "mayors_hall": [(40, 0)], "vet_cottage": [(30, 0)], "smithy": [(32, 0)], "elders_lodge": [(32, 0)],
              "mine_entrance": [(32, 0)], "iron_door": [(30, 0)], "hull_hatch": [(20, 0)]}
 WALKABLE = {"bridge", "jetty", "gate", "support", "wall_face", "glow_pipe"}            # may sit on paths and water
-IN_WATER = {"bridge", "jetty", "wharf", "lily_pads", "rowboat", "eel", "wisp", "bat", "purge_drone", "smoke", "dome_view"}  # bats and wisps fly
+IN_WATER = {"bridge", "jetty", "wharf", "lily_pads", "rowboat", "eel", "wisp", "bat", "purge_drone", "smoke", "flames", "dome_view"}  # bats and wisps fly
 AFLOAT = {"lily_pads", "rowboat"}  # on the water all round
 # Where a sprite meets the ground, if not along its whole bottom row: (x0, x1, rows up from the bottom, "land" or
 # "water"). The mill's walls stand 5 px up on the bank and its wheel's bottom rows hang in the river.
@@ -191,7 +191,7 @@ class Scene:
 
     def fences(self, im, gates=()):
         """Fence cells (tile coords) drawn from the auto-join sheet; gate cells join but aren't drawn."""
-        sheet = T("fields/fence.png")
+        sheet = T("burning/fence.png" if self.base == "ash_grass" else "fields/fence.png")
         joins = self.fence | set(gates) | self.gates
         for cx, cy in sorted(self.fence, key=lambda c: c[1]):
             i = sum(b for b, (dx, dy) in zip((1, 2, 4, 8), ((0, -1), (1, 0), (0, 1), (-1, 0)))
@@ -208,7 +208,7 @@ class Scene:
         self.fences(im, gates)
         self.draw_rails(im)
         stand = [o for o in self.objects if o not in flat] + \
-                [(n, T(p), x - 16, y) for n, p, x, y in people]
+                [(n, T(p), x - T(p).width // 2, y) for n, p, x, y in people]
         ground = im.copy()
         for n, s, x, b in sorted(stand, key=lambda o: o[3]):
             im.alpha_composite(s, (x, b - s.height))

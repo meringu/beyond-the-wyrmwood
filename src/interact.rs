@@ -61,26 +61,26 @@ impl Targets<'_, '_> {
     /// a little to spare for a finger; things on their sprite or close to their spot.
     pub fn pick(&self, p: Vec2) -> Option<Goal> {
         let body = |feet: Vec2| Rect::new(feet.x - 11.0, feet.y - 4.0, feet.x + 11.0, feet.y + 30.0);
+        // somebody big (Old Snapper, the Director) is wider than a person: all of their picture counts
+        let bulk = |feet: Vec2, width: f32| {
+            let more = (width - 32.0).max(0.0);
+            let b = body(feet);
+            Rect::new(b.min.x - more / 2.0, b.min.y, b.max.x + more / 2.0, b.max.y + more / 2.0)
+        };
         let middle = |feet: Vec2| (feet + Vec2::new(0.0, 12.0)).distance(p);
         let person = self
             .people
             .iter()
             .filter(|(_, n)| !Story::overlay(&n.name))
-            .filter(|(_, n)| body(n.feet).contains(p))
+            .filter(|(_, n)| bulk(n.feet, n.width).contains(p))
             .min_by(|a, b| middle(a.1.feet).total_cmp(&middle(b.1.feet)));
         if let Some((e, n)) = person {
             return Some(Goal { aim: Aim::Person(e), at: n.feet });
         }
-        // a big foe (Old Snapper, the Thirty-Seven) is wider than a person: all of its picture counts
-        let bulk = |f: &Foe| {
-            let more = (f.width - 32.0).max(0.0);
-            let b = body(f.feet);
-            Rect::new(b.min.x - more / 2.0, b.min.y, b.max.x + more / 2.0, b.max.y + more / 2.0)
-        };
         let foe = self
             .foes
             .iter()
-            .filter(|(_, f)| bulk(f).contains(p))
+            .filter(|(_, f)| bulk(f.feet, f.width).contains(p))
             .min_by(|a, b| middle(a.1.feet).total_cmp(&middle(b.1.feet)));
         if let Some((e, f)) = foe {
             return Some(Goal { aim: Aim::Foe(e), at: f.feet });

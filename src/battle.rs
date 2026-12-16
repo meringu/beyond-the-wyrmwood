@@ -438,13 +438,13 @@ fn height(f: &rules::Fighter) -> f32 {
             rules::RAT_SPRITE if f.name == "Rat King" => 22.0,
             rules::RAT_SPRITE => 18.0,
             rules::CROW_SPRITE => 21.0,
-            rules::SCARECROW_SPRITE => 38.0, // Whiskers on the hat included
+            rules::SCARECROW_SPRITE => 42.0, // Whiskers on the hat included
             rules::BOAR_SPRITE => 24.0,
             rules::CHIEF_SPRITE => 47.0,
             rules::CRAB_SPRITE => 17.0,
-            rules::EEL_SPRITE => 24.0,
+            rules::EEL_SPRITE => 29.0,
             rules::SNAPPER_SPRITE => 36.0,
-            rules::SLIME_SPRITE => 12.0,
+            rules::SLIME_SPRITE => 24.0,
             rules::BAT_SPRITE => 17.0,
             rules::GOLEM_SPRITE => 44.0,
             rules::MASS_SPRITE | rules::VESS_SPRITE => 46.0,

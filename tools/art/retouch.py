@@ -1,0 +1,573 @@
+"""Redraws picked in the art review, and repairs by hand. Run after build.py <area>, which would undo them.
+
+python3 tools/art/retouch.py
+Redraws come from art/pixellab/review/<name>_<seed>.png (every candidate is kept there). Repairs paint fixed pixels on
+the built texture, so running this twice changes nothing. Pictures with a burnt copy get a new one (build.py BURN).
+"""
+import os, random
+from PIL import Image, ImageDraw
+from build import BURN, CLOTH, OUT, swap
+from palette import NAMED
+from recolour import recolour
+from sheets import ROOT
+
+REVIEW = os.path.join(ROOT, "art", "pixellab", "review")
+CLEAR = (0, 0, 0, 0)
+
+
+def px(n):
+    return NAMED[n] + (255,)
+
+
+def pick(name):
+    """A chosen PixelLab picture in the game's colours, cut to its drawing, its pin holes closed."""
+    im = recolour(Image.open(os.path.join(REVIEW, name + ".png"))).convert("RGBA")
+    return im
+
+
+def cut(im):
+    return im.crop(im.getchannel("A").getbbox())
+
+
+def load(path):
+    return Image.open(os.path.join(OUT, path + ".png")).convert("RGBA")
+
+
+def save(im, path):
+    close_holes(im).save(os.path.join(OUT, path + ".png"))
+
+
+def holes(im, most):
+    """Groups of see-through pixels shut in on all sides by the drawing, `most` pixels or fewer."""
+    w, h = im.size
+    a = im.getchannel("A").load()
+    seen, found = set(), []
+    for y in range(h):
+        for x in range(w):
+            if a[x, y] or (x, y) in seen:
+                continue
+            group, todo, edge = [], [(x, y)], False
+            seen.add((x, y))
+            while todo:
+                cx, cy = todo.pop()
+                group.append((cx, cy))
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if not (0 <= nx < w and 0 <= ny < h):
+                        edge = True
+                    elif not a[nx, ny] and (nx, ny) not in seen:
+                        seen.add((nx, ny))
+                        todo.append((nx, ny))
+            if not edge and len(group) <= most:
+                found.append(group)
+    return found
+
+
+def close_holes(im, most=3):
+    for group in holes(im, most):
+        for p in group:
+            im.putpixel(p, px("ink"))
+    return im
+
+
+def clear(im, x0, y0, x1, y1):
+    im.paste(CLEAR, (x0, y0, x1 + 1, y1 + 1))
+
+
+def edge(im, colour="ink"):
+    """An outline on the drawing's own outermost pixels, where a cut left it bare."""
+    a = im.getchannel("A").copy().load()
+    for y in range(im.height):
+        for x in range(im.width):
+            if a[x, y] and any(not (0 <= x + i < im.width and 0 <= y + j < im.height) or not a[x + i, y + j]
+                               for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                im.putpixel((x, y), px(colour))
+    return im
+
+
+def person(im, w=32):
+    """Padded to stand on the map as a person: 32 px wide, feet in the middle."""
+    out = Image.new("RGBA", (max(w, im.width), im.height))
+    out.alpha_composite(im, ((out.width - im.width) // 2, 0))
+    return out
+
+
+def ascii_art(rows, key):
+    im = Image.new("RGBA", (max(map(len, rows)), len(rows)))
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c not in ". ":
+                im.putpixel((x, y), px(key[c]))
+    return im
+
+
+def eyes(im, spots):
+    """Eyes two px wide and three tall, a glint in the corner, white behind them."""
+    for x, y, white in spots:
+        d = ImageDraw.Draw(im)
+        d.rectangle((x, y, x + 1, y + 2), fill=px("ink"))
+        im.putpixel((x, y), px("bone"))
+        if white is not None:
+            d.line((x + white, y, x + white, y + 2), fill=px("bone"))
+
+
+# ---------------------------------------------------------------------------------------------- beasts
+
+def cow():
+    im = pick("cow_2")
+    d = ImageDraw.Draw(im)
+    d.rectangle((20, 18, 23, 22), fill=px("timber"))   # the one eye it came with
+    d.rectangle((13, 18, 14, 21), fill=px("bone"))
+    eyes(im, [(13, 15, None), (13, 19, None), (20, 15, 2), (20, 19, 2)])
+    save(cut(im), "hearthvale/cow")
+
+
+def calf():
+    im = pick("calf_1")
+    d = ImageDraw.Draw(im)
+    d.rectangle((12, 12, 14, 15), fill=px("timber"))
+    eyes(im, [(7, 8, None), (6, 12, None), (12, 8, 2), (12, 12, 2)])
+    save(person(cut(im)), "undercroft/calf")
+
+
+def whiskers():
+    rows = ["......#.....#......",
+            ".....#p#...#p#.....",
+            "#....#pp#.#pp#....#",
+            "##..#gpgg#ggpg#..##",
+            "#p##ggggsgsgggg##p#",
+            "#pp#gggsgsgsggg#pp#",
+            ".#p#ggggggggggg#p#.",
+            "..##googggggoog##..",
+            "...#gnnglplgnng#...",
+            "....#gglllllgg#....",
+            ".....#########.....",
+            "....#gglllllgg#....",
+            "...#ggglllllggg#...",
+            "...#ggsglllgsgg#...",
+            "...#gwwgglggwwg#...",
+            "....###########...."]
+    im = ascii_art(rows, {"#": "ink", "g": "stone", "s": "slate", "p": "skin", "l": "ash", "o": "gold", "n": "ink", "w": "bone"})
+    tail = Image.new("RGBA", (im.width + 8, im.height))
+    tail.alpha_composite(im, (4, 0))
+    for x, y in ((20, 14), (21, 13), (22, 12), (22, 11), (22, 10), (21, 9)):
+        for i, j in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+            if not tail.getpixel((x + i, y + j))[3]:
+                tail.putpixel((x + i, y + j), px("ink"))
+        tail.putpixel((x, y), px("stone"))
+    save(person(tail), "fields/whiskers")
+
+
+def smith():
+    """Harl's third arm, up and waving, behind him."""
+    arms = {"south": (8, 14, 3, 5), "south-east": (10, 14, 5, 5), "east": (12, 13, 6, 5), "north-east": (21, 14, 26, 5),
+            "north": (24, 13, 29, 5), "north-west": (22, 13, 27, 5), "west": (19, 13, 25, 5), "south-west": (9, 13, 4, 5)}
+    for way, (x0, y0, x1, y1) in arms.items():
+        path = f"interiors/characters/smith_{way}"
+        body = load(path)
+        if body.info.get("arms") or body.getpixel((x1, y1))[3]:
+            continue
+        arm = Image.new("RGBA", body.size)
+        d = ImageDraw.Draw(arm)
+        d.line((x0, y0, x1, y1 + 3), fill=px("ink"), width=5)
+        d.rectangle((x1 - 2, y1 - 2, x1 + 2, y1 + 2), fill=px("ink"))
+        d.line((x0, y0, x1, y1 + 2), fill=px("amber"), width=3)
+        d.line((x0 + 1, y0, x1 + 1, y1 + 2), fill=px("straw"), width=1)
+        d.rectangle((x1 - 1, y1 - 1, x1 + 1, y1 + 1), fill=px("skin"))
+        arm.putpixel((x1, y1 - 2), px("skin"))
+        arm.alpha_composite(body)
+        save(arm, path)
+
+
+def rust_golem():
+    """The shadow PixelLab baked in under it, and the scraps it stood on, gone."""
+    for name in ("rust_golem", "drone_wreck"):
+        im = load(f"mine/{name}")
+        for y in range(39, im.height):
+            for x in range(im.width):
+                if y > 43 or x < 10 + (y - 39) or x > 41 - (y - 39) * 2:
+                    im.putpixel((x, y), CLEAR)
+        save(close_holes(edge_bottom(im), 20), f"mine/{name}")
+
+
+def edge_bottom(im):
+    for x in range(im.width):
+        col = [y for y in range(im.height) if im.getpixel((x, y))[3]]
+        if col:
+            im.putpixel((x, col[-1]), px("ink"))
+    return im
+
+
+# ---------------------------------------------------------------------------------------------- the town
+
+def mayors_hall():
+    """The side roofs were cut off straight: they slope out to eaves now. The grass at its foot is gone."""
+    im = load("hearthvale/mayors_hall")
+    src = im.copy()
+    for y in range(31, 50):
+        x0 = 12 - (y - 31) * 9 // 18
+        for x in range(0, 24):
+            mirror = im.width - 1 - x
+            for at, s in ((x, max(x, 8)), (mirror, im.width - 1 - max(x, 8))):
+                c = src.getpixel((s, y))
+                if not c[3]:
+                    c = px("ink")
+                if x < x0:
+                    im.putpixel((at, y), CLEAR)
+                elif x < x0 + 2 or y in (31, 49):
+                    im.putpixel((at, y), px("ink") if x == x0 or y in (31, 49) else px("ash"))
+                elif x < 14:
+                    im.putpixel((at, y), c)
+    d = ImageDraw.Draw(im)
+    for x0, x1 in ((7, 22), (57, 72)):
+        d.rectangle((x0 + 1, 71, x1 - 1, 72), fill=px("stone"))
+        d.line((x0 + 1, 71, x1 - 1, 71), fill=px("slate"))
+        d.line((x0, 73, x1, 73), fill=px("ink"))
+    save(im, "hearthvale/mayors_hall")
+
+
+def inn():
+    im = load("hearthvale/inn")
+    clear(im, 0, 45, 13, 63)                           # half a lean-to, cut off
+    ImageDraw.Draw(im).line((14, 45, 14, 63), fill=px("ink"))
+    clear(im, 67, 38, 79, 63)                          # a ledge sticking out of nothing
+    clear(im, 50, 0, 60, 5)                            # the chimney's bent pipe
+    d = ImageDraw.Draw(im)
+    d.rectangle((48, 5, 56, 7), fill=px("stone"), outline=px("ink"))
+    d.line((14, 63, 66, 63), fill=px("ink"))
+    d.rectangle((35, 62, 46, 63), fill=px("stone"))
+    save(im, "hearthvale/inn")
+
+
+def smithy():
+    im = load("hearthvale/smithy")
+    roof = {NAMED["moss"]: "wine", NAMED["leaf"]: "brick", NAMED["grass"]: "brick", NAMED["pine"]: "wine", NAMED["spring"]: "flame"}
+    wall = {NAMED["moss"]: "bark", NAMED["leaf"]: "oak", NAMED["grass"]: "timber", NAMED["pine"]: "bark", NAMED["spring"]: "straw"}
+    for y in range(im.height):
+        for x in range(im.width):
+            c = im.getpixel((x, y))
+            if c[3] and c[:3] in roof:
+                im.putpixel((x, y), px((roof if y < 39 else wall)[c[:3]]))
+            elif c[3] and y < 39 and c[:3] == NAMED["gold"]:
+                im.putpixel((x, y), px("flame"))
+    save(im, "hearthvale/smithy")
+
+
+def feet(name, top, posts):
+    """Grass or ground painted under a post sprite comes off; its posts run down to the bottom row."""
+    im = load(f"hearthvale/{name}")
+    above = [[im.getpixel((x, top - 1)) for x in range(a, b + 1)] for a, b in posts]
+    clear(im, 0, top, im.width - 1, im.height - 1)
+    for (a, _), row in zip(posts, above):
+        for i, c in enumerate(row):
+            for y in range(top, im.height):
+                im.putpixel((a + i, y), px("ink") if y == im.height - 1 and c[3] else c)
+    save(im, f"hearthvale/{name}")
+
+
+def market_stall():
+    """A green lump stood behind it, and its awning was lower than the hero's head: the lump goes, the posts grow."""
+    im = load("hearthvale/market_stall")
+    if im.getpixel((20, 4))[3]:                        # done already
+        return
+    clear(im, 0, 0, 3, 22); clear(im, 0, 0, 12, 9)
+    greens = [NAMED[n] for n in ("moss", "leaf", "grass", "pine", "spring")]
+    for y in range(24):
+        for x in range(12):
+            if im.getpixel((x, y))[:3] in greens:
+                im.putpixel((x, y), CLEAR)
+    d = ImageDraw.Draw(im)
+    d.line((5, 10, 12, 10), fill=px("wine")); d.line((4, 11, 4, 17), fill=px("wine"))
+    awning, posts = im.crop((0, 9, 32, 18)), im.crop((0, 18, 32, 19))
+    clear(im, 0, 0, 31, 17)
+    im.paste(awning, (0, 1))
+    for y in range(10, 18):
+        im.paste(posts, (0, y))
+    save(im, "hearthvale/market_stall")
+
+
+def crate():
+    im = Image.new("RGBA", (16, 16))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 2, 15, 15), fill=px("timber"), outline=px("ink"))
+    d.rectangle((1, 3, 14, 5), fill=px("sand")); d.line((1, 6, 14, 6), fill=px("bark"))
+    d.line((5, 3, 5, 5), fill=px("straw")); d.line((10, 3, 10, 5), fill=px("straw"))
+    for y in (10,):
+        d.line((3, y, 12, y), fill=px("oak"))
+    d.rectangle((1, 7, 2, 14), fill=px("straw")); d.rectangle((13, 7, 14, 14), fill=px("straw"))
+    d.line((3, 13, 12, 8), fill=px("straw"), width=2)
+    d.line((3, 14, 12, 14), fill=px("oak"))
+    save(im, "hearthvale/crate")
+
+
+def bush():
+    """A leafy round clump, lit from the top left, instead of a green ball."""
+    rng = random.Random(4)
+    im = Image.new("RGBA", (22, 18))
+    d = ImageDraw.Draw(im)
+    blobs = [(1, 7, 11, 16), (10, 7, 20, 16), (5, 1, 16, 12)]
+    for b in blobs:
+        d.ellipse(b, fill=px("ink"))
+    for x0, y0, x1, y1 in blobs:
+        d.ellipse((x0 + 1, y0 + 1, x1 - 1, y1 - 1), fill=px("moss"))
+        d.ellipse((x0 + 1, y0 + 1, x1 - 3, y1 - 3), fill=px("leaf"))
+        d.ellipse((x0 + 2, y0 + 2, x1 - 5, y1 - 5), fill=px("grass"))
+    for _ in range(26):
+        x, y = rng.randrange(2, 19), rng.randrange(2, 15)
+        c = im.getpixel((x, y))
+        if c == px("grass"):
+            im.putpixel((x, y), px(rng.choice(("spring", "leaf"))))
+        elif c == px("leaf"):
+            im.putpixel((x, y), px(rng.choice(("moss", "grass"))))
+        elif c == px("moss"):
+            im.putpixel((x, y), px("leaf"))
+    save(cut(im), "hearthvale/bush")
+
+
+def teepees():
+    red = pick("teepee_red_2")
+    clear(red, 0, 60, 63, 63)
+    save(edge_bottom(cut(red)), "hearthvale/teepee_red")
+    blue = pick("teepee_blue_2")
+    clear(blue, 0, 8, 22, 18)                          # a flap blowing off its top
+    for y in range(12, 22):
+        clear(blue, 0, y, 27 - (y - 12) // 2 - 1, y)
+        blue.putpixel((27 - (y - 12) // 2, y), px("ink"))
+    clear(blue, 0, 62, 63, 63)
+    save(cut(blue), "hearthvale/teepee_blue")
+
+
+def taller(path, blocks):
+    """More rows in a house whose door was half the hero's height: each (first, last, times) block of rows repeats."""
+    im = load(path)
+    if im.height > 48:                                 # done already
+        return None
+    rows = list(range(im.height))
+    for first, last, times in sorted(blocks, reverse=True):
+        rows[last + 1:last + 1] = list(range(first, last + 1)) * times
+    out = Image.new("RGBA", (im.width, len(rows)))
+    for y, row in enumerate(rows):
+        out.paste(im.crop((0, row, im.width, row + 1)), (0, y))
+    return out
+
+
+def cottages():
+    im = taller("hearthvale/cottage_blue", [(23, 26, 1), (41, 43, 3)])
+    if im:
+        save(im, "hearthvale/cottage_blue")
+    im = load("hearthvale/cottage_red")
+    if im.height == 48:
+        clear(im, 0, 29, 5, 47); clear(im, 57, 29, 63, 47)  # firewood and weeds, half of them cut off
+        im.save(os.path.join(OUT, "hearthvale/cottage_red.png"))
+        im = taller("hearthvale/cottage_red", [(19, 22, 1), (40, 40, 8)])
+        save(im, "hearthvale/cottage_red")
+    im = taller("burning/ruin_cottage", [(38, 41, 2)])
+    if im:
+        ImageDraw.Draw(im).rectangle((4, 54, 59, 55), fill=px("ink"))
+        save(im, "burning/ruin_cottage")
+
+
+def scrap_teepees():
+    """The Discards' teepees, sheet metal on poles: the town's, in rust and steel, with seams and rivets."""
+    rust = {"bone": "timber", "sand": "oak", "straw": "bark", "brick": "slate", "wine": "shadow"}
+    steel = {"bone": "ash", "sand": "stone", "straw": "slate", "brick": "dusk", "wine": "night"}
+    for name, colours in (("scrap_teepee", rust), ("scrap_teepee_blue", steel)):
+        im = load("hearthvale/teepee_red")
+        hide = {NAMED["bone"], NAMED["sand"]}
+        sheet = [(x, y) for y in range(im.height) for x in range(im.width) if im.getpixel((x, y))[:3] in hide and im.getpixel((x, y))[3]]
+        im = swap(im, colours)
+        seam, light = ("bark", "straw") if name == "scrap_teepee" else ("slate", "bone")
+        for x, y in sheet:
+            if y % 9 == 2:
+                im.putpixel((x, y), px(seam))
+            elif y % 9 == 4 and x % 5 == 2:
+                im.putpixel((x, y), px(light))
+        save(im, "undercroft/" + name)
+
+
+def lamp_post():
+    save(cut(pick("lamp_post_1")), "hearthvale/lamp_post")
+
+
+def training_dummy():
+    im = pick("training_dummy_1")
+    clear(im, 0, 43, 13, 47); clear(im, 18, 43, 31, 47)
+    d = ImageDraw.Draw(im)
+    d.rectangle((14, 42, 17, 47), fill=px("ink")); d.rectangle((15, 42, 16, 46), fill=px("timber"))
+    im.paste(im.crop((0, 44, 32, 48)), (0, 38)); clear(im, 0, 42, 31, 47)   # a shorter post: it stood twice the hero's height
+    save(cut(im), "hearthvale/training_dummy")
+
+
+def vet_cottage():
+    im = pick("vet_cottage_2")
+    clear(im, 0, 54, 12, 63); clear(im, 48, 54, 63, 63)  # it stood on little claws
+    d = ImageDraw.Draw(im)
+    d.line((10, 54, 24, 54), fill=px("ink")) if False else None
+    for x0, x1 in ((13, 23), (39, 47)):
+        for y in range(54, 59):
+            d.line((x0, y, x1, y), fill=px("stone" if y < 57 else "slate"))
+        d.line((x0, 59, x1, 59), fill=px("ink"))
+    d.line((12, 54, 12, 59), fill=px("ink")); d.line((48, 54, 48, 59), fill=px("ink"))
+    d.line((10, 54, 12, 54), fill=px("ink")); d.line((48, 54, 51, 54), fill=px("ink"))
+    save(cut(im), "fields/vet_cottage")
+
+
+def flames():
+    """Fire with no logs under it, for a roof; and smoke that thins and drifts as it goes up."""
+    im = pick("roof_fire_1")
+    clear(im, 0, 24, 31, 31)
+    for x, n in enumerate((0, 0, 0, 0, 0, 0, 0, 3, 2, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 2, 3, 4)):
+        if n:
+            clear(im, x, 24 - n, x, 24)
+    im = cut(im)
+    tall = Image.new("RGBA", (im.width, im.height + 48))  # clear rows under it: it stands in front of the house
+    tall.alpha_composite(im)
+    tall.save(os.path.join(OUT, "burning/flames.png"))
+    rng = random.Random(8)
+    out = Image.new("RGBA", (40, 56))
+    d = ImageDraw.Draw(out)
+    puffs = []
+    for i in range(22):
+        t = i / 21                                     # 0 at the fire, 1 at the top
+        r = 3 + t * 7
+        puffs.append((17 + t * 9 + rng.uniform(-3, 3) * (0.4 + t), 52 - t * 44, r, t))
+    for x, y, r, t in puffs:
+        d.ellipse((x - r, y - r * .8, x + r, y + r * .8), fill=px("slate" if t < .45 else "stone"))
+    for x, y, r, t in puffs:
+        d.ellipse((x - r * .75, y - r * .75, x + r * .35, y + r * .2), fill=px("stone" if t < .45 else "ash"))
+    for y in range(56):                                # it thins towards the top
+        for x in range(40):
+            if y < 22 and (x + y) % 2 and rng.random() < (22 - y) / 18:
+                out.putpixel((x, y), CLEAR)
+    cut(out).save(os.path.join(OUT, "burning/smoke.png"))
+
+
+# ---------------------------------------------------------------------------------------------- below and above
+
+def small():
+    for name, path in (("slime_1", "mine/slime"), ("eel_3", "river/eel"), ("drying_rack_3", "hearthvale/drying_rack"),
+                       ("shop_stall_1", "undercroft/shop_stall"), ("fur_rug_3", "interiors/furs")):
+        im = cut(pick(name))
+        save(person(im) if path.startswith(("mine", "river")) else im, path)
+
+
+def work_lamp():
+    """A bulb in a wire cage on a pole with three feet."""
+    foot = pick("work_lamp_1").crop((8, 24, 24, 47))
+    im = Image.new("RGBA", (16, 36))
+    im.alpha_composite(foot, (0, 13))
+    d = ImageDraw.Draw(im)
+    d.ellipse((3, 1, 12, 11), fill=px("amber"), outline=px("ink"))
+    d.ellipse((5, 3, 10, 9), fill=px("gold")); d.rectangle((6, 4, 8, 6), fill=px("bone"))
+    d.rectangle((4, 10, 11, 14), fill=px("slate"), outline=px("ink"))
+    d.line((5, 12, 10, 12), fill=px("stone"))
+    save(im, "undercroft/work_lamp")
+
+
+def cairn():
+    im = pick("cairn_1")
+    def hand(x, y):
+        d = ImageDraw.Draw(im)
+        d.rectangle((x, y + 3, x + 4, y + 6), fill=px("brick"))
+        for i, top in ((0, 1), (2, 0), (4, 1)):
+            d.line((x + i, y + top, x + i, y + 3), fill=px("brick"))
+        im.putpixel((x + 5, y + 4), px("brick"))
+    hand(11, 22); hand(22, 25)
+    d = ImageDraw.Draw(im)
+    d.line((19, 9, 26, 9), fill=px("brick"), width=2)
+    for x, y in ((23, 7), (24, 7), (24, 8), (25, 8), (25, 11), (24, 11), (24, 12), (23, 12)):
+        im.putpixel((x, y), px("brick"))
+    save(cut(im), "surface/cairn")
+
+
+def director():
+    im = pick("director_1")
+    for y, n in ((60, 0), (61, 1), (62, 2), (63, 5)):  # the hem of the coat, rounded
+        xs = [x for x in range(64) if im.getpixel((x, y))[3]]
+        for x in xs:
+            if x - xs[0] < n or xs[-1] - x < n:
+                im.putpixel((x, y), CLEAR)
+    for x in range(64):
+        if im.getpixel((x, 63))[3]:
+            im.putpixel((x, 63), px("ink"))
+    for x in (27, 28, 32, 33):                         # two lights for eyes
+        im.putpixel((x, 17), px("glow"))
+    im.putpixel((28, 18), px("vat")); im.putpixel((32, 18), px("vat"))
+    save(im, "spire/director")
+    sat = pick("director_sat_3")
+    save(cut(sat), "spire/director_sat")
+
+
+def spire():
+    """The Spire's foot: four white legs round a dark shaft with a light in it, steps up to a tall door."""
+    im = pick("spire_base_4").crop((4, 0, 124, 122))
+    save(im, "surface/spire_base")
+    for open_, extra in ((False, 18), (True, 20)):     # it stands at the top of the steps, 18 px up
+        door = Image.new("RGBA", (32, 48 + extra))
+        d = ImageDraw.Draw(door)
+        d.polygon([(2, 47), (2, 12), (9, 3), (22, 3), (29, 12), (29, 47)], fill=px("bone"), outline=px("ink"))
+        d.line((3, 46, 3, 13), fill=px("mist")); d.line((28, 13, 28, 46), fill=px("ash"))
+        d.polygon([(6, 47), (6, 14), (11, 7), (20, 7), (25, 14), (25, 47)], fill=px("ink"))
+        if open_:
+            d.polygon([(8, 47), (8, 15), (12, 9), (19, 9), (23, 15), (23, 47)], fill=px("bone"))
+            d.polygon([(8, 47), (12, 38), (19, 38), (23, 47)], fill=px("ash"))
+            d.rectangle((12, 16, 19, 37), fill=px("mist"))
+            d.rectangle((14, 24, 17, 37), fill=px("night")); d.rectangle((15, 22, 16, 23), fill=px("night"))
+        else:
+            d.polygon([(7, 47), (7, 15), (12, 8), (19, 8), (24, 15), (24, 47)], fill=px("stone"))
+            d.polygon([(8, 47), (8, 16), (12, 10), (15, 10), (15, 47)], fill=px("ash"))
+            d.polygon([(16, 47), (16, 10), (19, 10), (23, 16), (23, 47)], fill=px("stone"))
+            d.line((15, 9, 15, 47), fill=px("slate"))
+            d.line((8, 22, 23, 22), fill=px("slate")); d.line((8, 40, 23, 40), fill=px("slate"))
+            d.rectangle((18, 28, 22, 34), fill=px("ink")); d.rectangle((19, 29, 21, 33), fill=px("glow"))
+        d.line((10, 5, 21, 5), fill=px("glow"))
+        door.save(os.path.join(OUT, "surface", ("spire_door_open" if open_ else "spire_door") + ".png"))
+
+
+def dais():
+    """A low step, two stairs high, for the Director to stand on and then sit down on."""
+    im = Image.new("RGBA", (112, 30))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 8, 111, 29), fill=px("stone"), outline=px("slate"))
+    d.rectangle((1, 9, 110, 25), fill=px("ash"))
+    d.rectangle((8, 0, 103, 21), fill=px("stone"), outline=px("slate"))
+    d.rectangle((9, 1, 102, 17), fill=px("bone"))
+    d.line((9, 17, 102, 17), fill=px("glow"))
+    save(im, "spire/dais")
+
+
+OPEN = ("tiles", "ui", "gate", "bridge", "rails", "wharf", "wheat", "herb_rack", "smoke", "reeds", "frost_fern", "row_")
+
+
+def pin_holes():
+    """PixelLab leaves one- to three-pixel holes in a drawing that the ground shows through: all closed, but in
+    things that are meant to be open (a gate, a bridge, a fern)."""
+    for folder, _, files in os.walk(OUT):
+        for f in sorted(files):
+            path = os.path.relpath(os.path.join(folder, f), OUT)
+            if f.endswith(".png") and not any(o in path for o in OPEN):
+                im = Image.open(os.path.join(OUT, path))
+                if im.width <= 200 and holes(im.convert("RGBA"), 3):
+                    save(im.convert("RGBA"), path[:-4])
+
+
+def burnt():
+    for f in ("mayors_hall", "inn", "smithy", "teepee_red", "teepee_blue", "market_stall", "quest_board", "lamp_post",
+              "crate", "signpost", "drying_rack", "bush", "training_dummy"):
+        im = swap(load("hearthvale/" + f), BURN)
+        if f.startswith("teepee") or f in ("market_stall", "drying_rack"):
+            im = swap(im, CLOTH)
+        if f.startswith("teepee"):                     # scorched hide, not white
+            im = swap(im, {"bone": "stone", "ash": "slate", "stone": "shadow", "slate": "shadow"})
+        save(im, "burning/" + f)
+
+
+def main():
+    cow(); calf(); whiskers(); smith(); rust_golem()
+    mayors_hall(); inn(); smithy(); market_stall(); crate(); bush(); cottages(); teepees(); scrap_teepees(); lamp_post(); training_dummy(); vet_cottage()
+    feet("signpost", 28, [(7, 9)]); feet("quest_board", 24, [(5, 8), (24, 27)])
+    flames(); small(); work_lamp(); cairn(); director(); spire(); dais(); burnt(); pin_holes()
+    print("retouched")
+
+
+if __name__ == "__main__":
+    main()

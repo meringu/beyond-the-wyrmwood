@@ -28,7 +28,7 @@ SHADE = (0, 165, 220)  # the dark's alpha: lit, one step out, two steps out (and
 
 def lights(s):
     """Where a dark map's light comes from: each lantern's flame, and any extra spots the level names."""
-    return [(x + 10, b - 20) for n, spr, x, b in s.objects if n == "lantern"] + getattr(s, "lights", [])
+    return [(x + 8, b - 30) if "work_lamp" in getattr(spr, "path", "") else (x + 10, b - 20) for n, spr, x, b in s.objects if n == "lantern"] + getattr(s, "lights", [])
 
 
 def overlay(s):
@@ -161,7 +161,7 @@ def export(name, level, levels):
         exits.append(e)
     data = {"width": s.w, "height": H, "ground": f"maps/{name}/ground.png",
             "spawn": [level.spawn[0], H - level.spawn[1]], "blocked": blocked, "objects": objects,
-            "people": [{"name": n, "sprite": "textures/" + p, "x": x, "y": H - y} for n, p, x, y in level.people],
+            "people": [{"name": n, "sprite": "textures/" + p, "x": x, "y": H - y, **({} if sprite_width(p) == 32 else {"w": sprite_width(p)})} for n, p, x, y in level.people],
             "exits": exits, "things": [{"name": n, "x": x, "y": H - y} for n, x, y in level.things],
             "foes": [{"name": n, "sprite": "textures/" + p, "x": x, "y": H - y, "w": sprite_width(p)} for n, p, x, y in level.foes]}
     # flat things are part of the ground image, but the game must know where their pictures are to take a tap on them

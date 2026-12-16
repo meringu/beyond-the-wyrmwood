@@ -258,7 +258,7 @@ def under():
         spr = T(f"undercroft/{name}.png")
         im.alpha_composite(spr, (x, 142 - spr.height))
     for x in (110, 250, 400, 520):
-        im.alpha_composite(T("undercroft/work_lamp.png"), (x, 150 - 32))
+        im.alpha_composite(T("undercroft/work_lamp.png"), (x, 150 - 36))
     im.save(os.path.join(OUT, "battle_under.png"))
 
 

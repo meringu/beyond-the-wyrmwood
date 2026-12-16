@@ -1,0 +1,123 @@
+# Art review
+
+Every picture in the game, enlarged beside the hero, then every map at phone size, then every line of the script read in
+order against what is on screen. Left of the white line is before, right is after.
+
+## Looks broken
+
+**Slime.** A see-through hole where its face should be.
+
+![Slime, before and after](../images/art-review/00.png)
+
+**Eel.** The whole bend of its tail is see-through.
+
+![Eel, before and after](../images/art-review/01.png)
+
+**Trader's stall (the Undercroft).** The lamp on the left floats in the air, with bits of red scattered under it.
+
+![Trader's stall (the Undercroft), before and after](../images/art-review/02.png)
+
+**Foot of the Spire (from the Surface).** Flat grey steps, jagged sides and a plain slab at the bottom. It looks like a cut-out.
+
+![Foot of the Spire (from the Surface), before and after](../images/art-review/03.png)
+
+**Vet's cottage.** The thatch is sliced off on both sides.
+
+![Vet's cottage, before and after](../images/art-review/04.png)
+
+**Mayor's hall.** The side roofs end in a flat vertical cut.
+
+![Mayor's hall, before and after](../images/art-review/05.png)
+
+**Elder's lodge.** The path runs to its back, then pokes out under the door on the far side.
+
+![Elder's lodge, before and after](../images/art-review/06.png)
+
+**Burning town.** The fires are campfires, logs and all, hanging in the air above the roofs. The smoke looks like boulders on the ground, and the paddock fence never burnt.
+
+![Burning town, before and after](../images/art-review/07.png)
+
+## Does not match the words
+
+**Cows.** The game says four eyes, again and again. They have one showing.
+
+![Cows, before and after](../images/art-review/08.png)
+
+**Smith Harl.** He "waves with his third arm". He has two.
+
+![Smith Harl, before and after](../images/art-review/09.png)
+
+**Whiskers.** Four ears, but the second pair is two dark dots you can't read as ears.
+
+![Whiskers, before and after](../images/art-review/10.png)
+
+**The last boss.** Described as tall and frightening; drawn as flat shapes with stick arms, far plainer than everyone else.
+
+![The last boss, before and after](../images/art-review/11.png)
+
+## Ground, stray bits and scale
+
+**Your house, Pip's house and the ruins.** The doors were half your height.
+
+![Your house, before and after](../images/art-review/17.png)
+
+**Teepees.** The red one stands on its own patch of grass. Both doorways are shorter than you are.
+
+![Teepees, before and after](../images/art-review/12.png)
+
+**Lamp post, work lamp, training dummy, drying rack.** Pale and melted. Hard to tell what they are.
+
+![Lamp post, work lamp, training dummy, drying rack, before and after](../images/art-review/13.png)
+
+**Inn and smithy.** Stray pixels sticking out of the inn's wall; leaves stuck to the smithy's roof.
+
+![Inn and smithy, before and after](../images/art-review/14.png)
+
+**Wenna's furs.** Meant to be a fur rug. It's a live bear's face staring up from the floor.
+
+![Wenna's furs, before and after](../images/art-review/15.png)
+
+**Crate.** Reads as an orange bag.
+
+![Crate, before and after](../images/art-review/16.png)
+
+**The stones with handprints.** Plain boxes, next to detailed rocks.
+
+![The stones with handprints, before and after](../images/art-review/17.png)
+
+## Maps
+
+- The Director, the Boar Chief lying down, the broken drone and the feast table were drawn off to one side of where they
+  stand: anyone whose picture isn't 32 px wide was. All are centred now, and can be tapped anywhere on them.
+- A strip of floor showed above the back wall in the Corridor, the Ring and the Spire.
+- The Spire's hall ran off the bottom of the map: it has a front wall and a way out, and a step for the Director.
+- The Discards' teepees were shorter than the Discards. The trader stood on the stall's roof. No lamp lit the cows.
+- The crop field was nearly bare. A hay bale was behind a tree. The chest in Pip's house was in the wall.
+- 60 or so pictures had one to three see-through pixels in them.
+
+## Words
+
+- Cobb was "sitting" but is drawn standing.
+- Dad and the beaten Curator were "against the wall" but are drawn lying.
+- The burnt houses had "no roof" but have half of one. The grey door was "taller than the mill".
+- Pip talked about finding your mum before anyone said she was alive.
+- One log showed two children, though nobody in Hearthvale was ever a child.
+- Captain Vess counted 37 burned towns; it is 38 with this one.
+- Seven said the same soup line every time. There is a second line for each place now.
+- Pip quoted something the Mayor never said.
+
+## The list to check (new art, and all of it before a release)
+
+Run `python3 tools/art/review.py /tmp/rv` and look at every sheet; then look at every `docs/images/<level>-map.png`.
+
+1. **Cut edges.** Roofs, thatch, coats and tails end in an outline, never in a straight line at the canvas edge.
+2. **Baked-in ground.** No grass, sand, shadow or platform under a picture.
+3. **Holes and specks.** `python3 tools/art/qc.py --holes`, `--floating`.
+4. **Scale beside the hero (26 px).** A door fits them, a tent is taller than them, a cat is not. `qc.py --scale`.
+5. **Says what it is.** Cover the name: can you still tell? If not, redraw it.
+6. **Matches the words.** Counts (eyes, ears, arms, stones), postures (sits, lies, stands) and lights. Search
+   `src/story.rs` for the thing's name. The facts are in [continuity.md](continuity.md).
+7. **Same care as its neighbours.** No flat boxes next to shaded rocks.
+8. **On the map.** Nothing floats, nobody stands on a roof, paths reach doors, fire sits on what burns, walls meet floors.
+9. **In play order** (`SCRIPT=1 cargo test the_story_plays_through -- --nocapture`). Does the speaker know this yet?
+   Are they there? Does a line make sense the second time?

@@ -81,7 +81,7 @@ pub struct Person {
     /// Where their feet are.
     pub x: f32,
     pub y: f32,
-    /// The picture's width (foes: a boss may be wider than a person).
+    /// The picture's width, 32 for most people; the Director and a table are wider.
     #[serde(default = "person_width")]
     pub w: f32,
 }

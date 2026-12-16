@@ -781,7 +781,7 @@ impl Story {
     fn feast(&self) -> Vec<Step> {
         vec![
             line("The Harvest Feast. The long table is laid: a rump off the spit, Oswin's bread, Mum's sage."),
-            line("The Mayor, Smith Harl, Farmer Dunn and Dad sit where they sat last year."),
+            line("The Mayor, Smith Harl, Farmer Dunn and Dad stand where they stood last year."),
             say("Mayor Gorrin", "Sixty-four! Splendid. Exactly as expected. Do carry on."),
             say("Smith Harl", "The spit's holding. Don't ask me what it's made of. I don't know."),
             line("Dad stands up and sings the one song everyone knows. Then he sings it again. Everyone joins in, both times."),
@@ -922,7 +922,7 @@ impl Story {
             "inn" if self.has("spit_mended") && !self.has("feast") => self.feast(),
             "mine_road" if !self.has("mine_road_seen") => vec![
                 Step::Set("mine_road_seen"),
-                line("The north road ends at the Old Mine, at the foot of the hill. An old man sits by it, watching it."),
+                line("The north road ends at the Old Mine, at the foot of the hill. An old man stands by it, watching it."),
                 Step::Goal,
             ],
             "mine" if !self.has("mine_seen") => vec![
@@ -942,7 +942,7 @@ impl Story {
             "irondoor" if !self.has("door_seen") => vec![
                 Step::Set("door_seen"),
                 line("The trail comes out of the trees into a clearing, and the dark is nearly whole. The only light is teal."),
-                line("It comes from a grey door set into a cliff: taller than the mill, with no handle and no hinges. Its lights go out, come back, and go out again, slowly."),
+                line("It comes from a grey door set into a cliff: as tall as a house, with no handle and no hinges. Its lights go out, come back, and go out again, slowly."),
                 say("Pip", "That's the light from the tangle. It was a door. A door, in a hill, at the end of a forest that says DON'T."),
                 Step::Goal,
             ],
@@ -1079,7 +1079,7 @@ impl Story {
                 say("Bram", "Up you get. Big day today."),
                 say("Bram", "Elder Wenna names every child of Hearthvale when they come of age. Today it's your turn."),
                 say("Bram", "Sixteen years without a name. It's tradition. Nobody knows why."),
-                say("Bram", "Her lodge is down past the square, by the teepees. Go on. I'll be here, sitting at this table. As usual."),
+                say("Bram", "Her lodge is down past the square, by the teepees. Go on. I'll be here, at this table. As usual."),
                 Step::Objective("See Elder Wenna at her lodge (south-east)"),
             ],
             "fields" if !self.has("fields_seen") => vec![
@@ -1122,15 +1122,27 @@ impl Story {
             // the purge has shut every road out of the burnt town but the south trail
             "east_road" if self.purged() => vec![
                 line("The east road is a wall of smoke with fire at its foot. The Fields are on fire as far as you can see."),
-                say("Pip", "Not that way. Whatever's alive, it's south of here, through the door."),
+                if self.has("bram_gone") {
+                    say("Pip", "Not that way. Your mum's the other way, through the grey door.")
+                } else {
+                    say("Pip", "Not that way. Nobody's coming out of that. Let's look round the houses.")
+                },
             ],
             "west" if self.purged() => vec![
                 line("The west road runs into smoke, and the smoke runs into fire. There is no road to the Millrun any more."),
-                say("Pip", "Not that way either. The only way left is the way they went."),
+                if self.has("bram_gone") {
+                    say("Pip", "Not that way either. The only way left is the way they took her.")
+                } else {
+                    say("Pip", "Nobody could get through that. Try the houses.")
+                },
             ],
             "north" if self.purged() => vec![
                 line("The north road climbs into black smoke. The whole hillside is on fire, mine and all."),
-                say("Pip", "Don't. Don't make me count who's up there. Your mum first."),
+                if self.has("bram_gone") {
+                    say("Pip", "Don't. Don't make me count who's up there. We get your mum first.")
+                } else {
+                    say("Pip", "Don't. Don't make me count who's up there. Your house first.")
+                },
             ],
             "east_road" if self.has("pip_joined") => return None,
             "east_road" => vec![say("Guard", "Nobody goes to the Fields alone. Elder's orders.")],
@@ -1212,7 +1224,8 @@ impl Story {
             "seven" => self.seven(),
             "seven_vats" | "seven_row" => self.seven_below(),
             "seven_arch" => vec![
-                say("Seven", "There's still soup in the flask. Here."),
+                say("Seven", if self.has("soup_arch") { "The flask's still warm. Have some more." } else { "There's still soup in the flask. Here." }),
+                Step::Set("soup_arch"),
                 line("You and Pip share it. Health and potions restored."),
                 Step::Rest,
                 say("Seven", "The readers are the glowing cubes on stands. There are two more logs in crates by the south wall, if you want them."),
@@ -1225,14 +1238,28 @@ impl Story {
             "vess_waits" => self.vess(),
             "hilde_frost" => vec![say("Hilde", "It's so big, isn't it? Wrap up. I know you can't. I'm saying it anyway.")],
             "seven_frost" => vec![
-                say("Seven", "The flask has frozen. I've been keeping it under my arm. Here."),
+                say("Seven", if self.has("soup_frost") {
+                    "I got a bit more of it to melt. Here."
+                } else {
+                    "The flask has frozen. I've been keeping it under my arm. Here."
+                }),
+                Step::Set("soup_frost"),
                 line("You and Pip share what's thawed. Health and potions restored."),
                 Step::Rest,
-                say("Seven", "The trail goes to the Spire. Something big is asleep in front of the door. I'd look round first, if I were you."),
+                say("Seven", if self.has("frost_big") {
+                    "The big one's gone. The door's at the end of the trail. Hold up the captain's badge."
+                } else {
+                    "The trail goes to the Spire. Something big is asleep in front of the door. I'd look round first, if I were you."
+                }),
             ],
             "hilde_spire" => vec![say("Hilde", if self.has("ch14_done") { "After you, love. I'm right behind you." } else { "You've got that captain's badge. Try it on the door." })],
             "seven_spire" | "seven_hall" | "seven_end" => vec![
-                say("Seven", "One last cup of soup. Elder Nine will want the flask back."),
+                say("Seven", if self.has("soup_last") {
+                    "I said that was the last cup. There's another one. I'm bad at counting soup."
+                } else {
+                    "One last cup of soup. Elder Nine will want the flask back."
+                }),
+                Step::Set("soup_last"),
                 line("You and Pip share it. Health and potions restored."),
                 Step::Rest,
             ],
@@ -1243,7 +1270,12 @@ impl Story {
             "director_sat" => self.decide(),
             "seven_shelf" if !self.has("dad_log") => vec![say("Seven", "That's his, with the gold light. Thirty-eight's are gold. I marked them.")],
             "seven_shelf" => vec![
-                say("Seven", "One more lift. Here, finish the soup. It isn't a thing to do on an empty stomach."),
+                say("Seven", if self.has("soup_shelf") {
+                    "There's a drop more. Here. Then the lift, when you're ready."
+                } else {
+                    "One more lift. Here, have some soup. It isn't a thing to do on an empty stomach."
+                }),
+                Step::Set("soup_shelf"),
                 line("You and Pip share it. Health and potions restored."),
                 Step::Rest,
             ],
@@ -1274,7 +1306,7 @@ impl Story {
                 line("The Curator hasn't moved. His hand is still on the ground by the post, palm up, and you don't look at it for long."),
             ],
             "straggler_down" => vec![
-                line("The Curator sits against the cliff where he fell, eyes shut, his blue chest rising and falling. You leave him be."),
+                line("The Curator lies by the cliff where he fell, eyes shut, his blue chest rising and falling. You leave him be."),
             ],
             "bram" => self.bram(),
             "wenna" => self.wenna(),
@@ -1355,8 +1387,8 @@ impl Story {
             Step::Set("cobb_met"),
             say("Cobb", "Cobb. Last miner in Hearthvale. They shut her forty years back, the day the clanking started."),
             say("Cobb", "I've sat here ever since. Waiting for it to stop. It hasn't."),
-            say("Pip", "Forty years? You've been sitting here for forty years?"),
-            say("Cobb", "Has it been? Feels like I sat down this morning."),
+            say("Pip", "Forty years? You've been here for forty years?"),
+            say("Cobb", "Has it been? Feels like I got here this morning."),
         ];
         if self.has("pick") {
             s.push(say("Cobb", "That's my pick you've got. Keep it. The old shaft's at the north end. Dig on down."));
@@ -1543,7 +1575,7 @@ impl Story {
             ];
         }
         vec![
-            line("Dad is propped against the wall of what was home, his coat burnt through. He sees you, and almost smiles."),
+            line("Dad is lying by the wall of what was home, his coat burnt through. He sees you, and almost smiles."),
             say("Bram", "There you are. I told myself you'd come back. Everyone else said you wouldn't."),
             say("Pip", "Bram. Hold on. There must be someone, there must be water, I'll..."),
             say("Bram", "Pip. Good lad. Stay with them. All the way, whatever it costs."),
@@ -1565,7 +1597,7 @@ impl Story {
             say("Bram", "I've seen this town burn before. I don't know how. Some of me has been here every time."),
             say("Bram", "There's nothing left here for you. Go through that door, and find her."),
             say("Bram", "Proud of you. Both of you. Don't tell your mother I said so. She'd only say 'about time'."),
-            line("His hand opens, and his head rests back against the logs. You wait a long time, but he doesn't say anything else."),
+            line("His hand opens, and his head rests back on the ground. You wait a long time, but he doesn't say anything else."),
             say("Pip", "Some of him always knew. And he stayed at that table every day anyway, for you."),
             Step::Set("bram_gone"),
             Step::Set("ch8_done"),
@@ -1910,7 +1942,12 @@ impl Story {
             return vec![say("Seven", "She's awake! Talk to her. It helps them remember.")];
         }
         vec![
-            say("Seven", "Elder Nine sent soup, in a flask. She said you'd forget to eat. I forgot to say so."),
+            say("Seven", if self.has("soup_vats") {
+                "You look tired again. Here, more of Elder Nine's soup."
+            } else {
+                "Elder Nine sent soup, in a flask. She said you'd forget to eat."
+            }),
+            Step::Set("soup_vats"),
             line("You and Pip share it. Health and potions restored."),
             Step::Rest,
             say("Seven", if self.has("drain_started") {
@@ -2072,7 +2109,7 @@ impl Story {
                 Step::Set("log_4"),
             ],
             "log_5" => vec![
-                line("A crate of logs. You pick one up. HEARTHVALE 22. Two children race to the warning sign and back. One has red hair. \"I win,\" he shouts. \"Best of three!\""),
+                line("A crate of logs. You pick one up. HEARTHVALE 22. Two people your age race to the warning sign and back. One has red hair. \"I win,\" he shouts. \"Best of three!\""),
                 say("Pip", "That's us. Sixteen towns ago, that's us. ...So I have always known you. They didn't load that. It just kept happening."),
                 Step::Set("log_5"),
             ],
@@ -2154,7 +2191,7 @@ impl Story {
             ];
         }
         vec![
-            say("Captain Vess", "You've seen them, then. Thirty-seven times somebody walked out, and thirty-seven times I burned the town."),
+            say("Captain Vess", "You've seen them, then. Thirty-eight times somebody walked out, and thirty-eight times I burned the town."),
             say("Pip", "Why? They only wanted to see what was there!"),
             say("Captain Vess", "So did the first humans. They went everywhere. They never stopped. And then one day there were none left, anywhere."),
             say("Captain Vess", "We don't go anywhere. We keep things. We are still here. That is the difference between us."),
@@ -2280,12 +2317,12 @@ impl Story {
         let told = self.has("ch8_done");
         match thing {
             "ruin_home" if !told => vec![
-                line("Home: four black walls and no roof, the doorframe still standing in them."),
+                line("Home: four black walls under what's left of the roof."),
                 say("Pip", "Your dad's round the side. Look."),
             ],
             "ruin_home" => vec![line("Home. Four black walls, and nothing in them you could carry out.")],
             "ruin_pips_house" => vec![
-                line("Pip's house, black logs and no roof, like yours."),
+                line("Pip's house, black logs and half a roof, like yours."),
                 say("Pip", "That was my house. I'm not going to say anything funny. That's how you know it's bad."),
             ],
             "inn" if !told => vec![
@@ -2673,7 +2710,7 @@ impl Story {
             ("hall", "desk") if self.purged() => vec![
                 line("'Ordinary Human Customs, Vol. 2', open at 'Smiling, and When'. In the margin, in small neat writing: SUBJECT CROSSED THE WYRMWOOD. ITERATION 38 COMPROMISED."),
                 line("Under it: PURGE: 64. And a tick, as if it were a shopping list."),
-                say("Pip", "The Mayor was one of them. He asked after your mum's stew, and he wrote us down as 'subject'."),
+                say("Pip", "The Mayor was one of them. He signed our permit with a smile, and he wrote us down as 'subject'."),
             ],
             (_, "training_dummy") if !self.named() => {
                 vec![line("A training dummy. Elder Wenna said to see her first. It's that kind of village.")]
@@ -2935,7 +2972,7 @@ impl Story {
             "thorns_hollow" => vec![say("Pip", "A thorn beast. It's mostly bush. I feel better about everything now.")],
             "wolves_bog" => vec![say("Pip", "More of them. The trail's quiet now. Quiet is worse.")],
             "straggler" => vec![
-                line("The Curator's rod rolls out of his hand and goes dark. He sits down against the cliff and doesn't get up again."),
+                line("The Curator's rod rolls out of his hand and goes dark. He lies down by the cliff and doesn't get up again."),
                 say("Pip", "He's breathing. I'm glad. I didn't think I would be."),
                 line("One blue hand lies open on the ground, palm up, beside the post by the door."),
                 say("Pip", "The door's got no handle, but that post has a plate on it, the size of a hand. Try his."),
@@ -3187,7 +3224,7 @@ mod tests {
         ("They're by the reeds, and down by the shallows.", "river", "eels_reeds", Rel::Near(60.0), "reeds"),
         // the mine road, the mine, the deep mine
         ("Talk to the old miner (outside the mine)", "mine_road", "cobb", Rel::Near(100.0), "mine_mouth"),
-        ("An old man sits by it, watching it.", "mine_road", "cobb", Rel::Near(100.0), "mine_entrance"),
+        ("An old man stands by it, watching it.", "mine_road", "cobb", Rel::Near(100.0), "mine_entrance"),
         ("The north road ends at the Old Mine", "mine_road", "mine_mouth", Rel::North, "north"),
         ("Find Cobb's pick (the mine's west gallery)", "mine", "pick", Rel::West, "mine_mouth"),
         ("Mine's in the west gallery, where I dropped it", "mine", "pick", Rel::West, "mine_cart"),

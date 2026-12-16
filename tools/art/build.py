@@ -731,7 +731,7 @@ CLOTH = {"brick": "shadow", "flame": "wine", "wine": "ink", "amber": "brick"}  #
 def burnt():
     """Burnt copies of area 1: sprites into burning/, tilesets as burnt_path (ash grass / ash path) and
     burnt_water (ash grass / dark water), with their plain-tile variants."""
-    for f in ("cottage_blue", "cottage_red", "inn", "mayors_hall", "smithy", "elders_lodge", "teepee_red",
+    for f in ("inn", "mayors_hall", "smithy", "elders_lodge", "teepee_red",
               "teepee_blue", "market_stall", "well", "quest_board", "lamp_post", "barrel", "crate", "signpost",
               "fire_pit", "drying_rack", "bush", "training_dummy"):
         im = swap(Image.open(os.path.join(OUT, "hearthvale", f + ".png")).convert("RGBA"), BURN)
@@ -1012,6 +1012,8 @@ def run(args):
                          "\nRebuilds only the textures of the areas named; nothing else in assets/textures is touched.")
     for name in args:
         build(name)
+    import retouch  # the redraws and repairs by hand, which the build above has undone
+    retouch.main()
 
 if __name__ == "__main__":
     import sys

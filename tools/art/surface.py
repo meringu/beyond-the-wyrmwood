@@ -1,15 +1,13 @@
 """The Surface's and the Spire's own pictures, drawn in code from the palette and sprites that exist (no PixelLab).
 
 python3 tools/art/surface.py
--> assets/textures/surface/{dome_out,cairn,spire_base,spire_door,spire_door_open,flash_sky}.png
--> assets/textures/spire/{pillar,boots_case,schedule,director,director_sat,flash_open,flash_free,flash_home}.png
+-> assets/textures/surface/{dome_out,flash_sky}.png
+-> assets/textures/spire/{pillar,boots_case,schedule,flash_open,flash_free,flash_home}.png
 - dome_out: the dome of Hearthvale from outside, the top of a glass bowl standing out of the frost.
-- cairn: stones somebody piled up, with handprints on them and an arrow.
-- spire_base: the foot of the Spire; it goes up off the map. spire_door(_open): its door, the open one laid over it.
-- director: the Director, the one dark shape in a white hall; director_sat: sitting on the step, beaten.
+- the cairn, the Spire's foot and door, and the Director are PixelLab's: retouch.py.
 - flash_sky: the first real sky. flash_open / flash_free / flash_home: the three endings.
 """
-import os, random
+import math, os, random
 from PIL import Image, ImageDraw
 from palette import NAMED as P
 from scale_sheet import T
@@ -53,77 +51,22 @@ def dome_out():
         d.arc((128 - half, y - 10, 128 + half, y + 14), 180, 360, fill=px("slate"), width=2)
     d.arc((14, 8, w - 15, h * 2 - 12), 205, 245, fill=px("mist"), width=2)
     d.arc((20, 16, w - 21, h * 2 - 18), 208, 222, fill=px("ice"), width=1)
-    rng = random.Random(5)                                 # frost along its foot and on its crown
+    for x in range(w):                                     # its foot goes round like its top, not along a ruler
+        for y in range(h - 2 - int(16 * (abs(x - 127.5) / 128) ** 2.2), h):
+            im.putpixel((x, y), (0, 0, 0, 0))
+    rng = random.Random(5)                                 # frost banked along its foot and on its crown
     for x in range(w):
         bb = [y for y in range(h) if im.getpixel((x, y))[3]]
         if bb:
-            for y in range(h - rng.randint(2, 6), h):
-                if y >= bb[0]:
-                    im.putpixel((x, y), px("bone" if (x + y) % 5 else "ash"))
+            bank = 4 + 2 * math.sin(x / 9) + 2 * math.sin(x / 23 + 1) + rng.randint(0, 1)
+            for y in range(bb[-1] - int(bank), bb[-1] + 3):
+                if bb[0] <= y < h:
+                    im.putpixel((x, y), px("ash" if y > bb[-1] or (x * 3 + y) % 11 == 0 else "bone"))
             if 70 < x < 190:
                 for y in range(bb[0], bb[0] + rng.randint(1, 3)):
                     im.putpixel((x, y), px("bone"))
     del inside
     save(im, "surface/dome_out")
-
-
-def cairn():
-    """32x40: a pile of stones, the biggest with two red handprints, a flat one on top scratched with an arrow."""
-    im, d = new(32, 40)
-    def stone(x0, y0, x1, y1, base="stone"):
-        d.rounded_rectangle((x0, y0, x1, y1), 3, fill=px(base), outline=px("ink"))
-        d.line((x0 + 3, y0 + 1, x1 - 3, y0 + 1), fill=px("ash"))
-        d.line((x0 + 3, y1 - 1, x1 - 3, y1 - 1), fill=px("slate"))
-    stone(1, 28, 12, 39); stone(11, 29, 21, 39, "slate"); stone(20, 28, 31, 39)
-    stone(4, 15, 27, 30)
-    stone(8, 8, 23, 17, "ash")
-    for x in (8, 17):                                     # a hand: palm and five fingers
-        d.rectangle((x + 1, 22, x + 4, 25), fill=px("brick"))
-        for i, top in enumerate((20, 19, 19, 20)):
-            d.line((x + 1 + i, top, x + 1 + i, 22), fill=px("brick"))
-        d.point((x + 5, 24), fill=px("brick"))
-    d.line((11, 12, 19, 12), fill=px("ink")); d.line((17, 10, 19, 12), fill=px("ink")); d.line((17, 14, 19, 12), fill=px("ink"))
-    stone(12, 2, 19, 9)
-    save(im, "surface/cairn")
-
-
-def spire_base():
-    """112x112: the foot of the Spire, white and smooth, a thin light running up it; its top is off the map."""
-    w, h = 112, 112
-    im, d = new(w, h)
-    for y in range(h):
-        half = 40 + (y * y) // (h * 9) + (10 if y > h - 8 else 0)
-        for x in range(56 - half, 56 + half):
-            if not 0 <= x < w:
-                continue
-            t = (x - (56 - half)) / (2 * half)
-            c = "ash" if t < 0.10 else "bone" if t < 0.58 else "ash" if t < 0.82 else "stone"
-            if t in (0,) or x in (56 - half, 56 + half - 1) or y == h - 1:
-                c = "ink"
-            elif y in (30, 31, 70):
-                c = "stone"
-            im.putpixel((x, y), px(c))
-    for x in (30, 82):
-        d.line((x, 0, x, h - 14), fill=px("glow")); d.line((x + 1, 0, x + 1, h - 14), fill=px("vat"))
-    save(im, "surface/spire_base")
-
-
-def spire_door():
-    """32x48 (and the open one, two clear rows under it: it stands 2 px in front)."""
-    for open_, extra in ((False, 0), (True, 2)):
-        im, d = new(32, 48 + extra)
-        d.rectangle((0, 0, 31, 47), fill=px("slate"), outline=px("ink"))
-        d.rectangle((2, 2, 29, 47), fill=px("glow" if not open_ else "vat"))
-        if open_:
-            d.rectangle((4, 4, 27, 47), fill=px("bone"))
-            d.polygon([(4, 47), (10, 36), (21, 36), (27, 47)], fill=px("ash"))
-            d.rectangle((10, 12, 21, 35), fill=px("mist"))
-            d.rectangle((14, 20, 17, 35), fill=px("night"))   # somebody dark, a long way in
-        else:
-            d.rectangle((4, 4, 27, 47), fill=px("ash"))
-            d.line((15, 4, 15, 47), fill=px("slate")); d.line((16, 4, 16, 47), fill=px("bone"))
-            d.rectangle((20, 24, 25, 30), fill=px("ink")); d.rectangle((21, 25, 24, 29), fill=px("glow"))
-        save(im, "surface/spire_door_open" if open_ else "surface/spire_door")
 
 
 def person(im, path, x, y):
@@ -269,34 +212,7 @@ def schedule():
     save(im, "spire/schedule")
 
 
-def director():
-    """48x64: tall, narrow, a dark coat to the floor, no face but two lights; a white ring behind the head."""
-    im, d = new(48, 64)
-    d.ellipse((11, 0, 36, 25), outline=px("bone"), width=2)
-    d.ellipse((10, 0, 37, 26), outline=px("ice"))
-    for y in range(20, 63):                                  # the coat, widening to the floor
-        half = 7 + (y - 20) * 9 // 43
-        d.line((24 - half, y, 23 + half, y), fill=px("ink"))
-        d.line((24 - half + 2, y, 24 - half + 3, y), fill=px("night"))
-        if y > 30:
-            d.point((23 + half - 2, y), fill=px("shadow"))
-    d.line((23, 26, 23, 62), fill=px("shadow"))
-    d.rectangle((10, 26, 13, 46), fill=px("ink")); d.rectangle((34, 26, 37, 46), fill=px("ink"))     # sleeves
-    d.line((10, 27, 10, 45), fill=px("night")); d.rectangle((10, 46, 13, 48), fill=px("ice")); d.rectangle((34, 46, 37, 48), fill=px("ice"))
-    d.ellipse((17, 5, 30, 21), fill=px("ink"), outline=px("night"))
-    d.rectangle((20, 12, 21, 14), fill=px("glow")); d.rectangle((26, 12, 27, 14), fill=px("glow"))
-    save(im, "spire/director")
-    sat, d = new(48, 40)
-    d.ellipse((6, 27, 41, 39), fill=px("ink")); d.polygon([(15, 18), (32, 18), (38, 36), (9, 36)], fill=px("ink"))
-    d.line((15, 20, 10, 35), fill=px("night")); d.line((23, 20, 23, 36), fill=px("shadow"))
-    d.ellipse((17, 3, 30, 19), fill=px("ice"), outline=px("ink"))                # its hood is back: it is old, and blue
-    d.arc((17, 3, 30, 19), 180, 360, fill=px("night"), width=2)
-    d.rectangle((20, 11, 21, 12), fill=px("ink")); d.rectangle((26, 11, 27, 12), fill=px("ink")); d.line((22, 16, 25, 16), fill=px("dusk"))
-    d.rectangle((17, 28, 20, 31), fill=px("ice")); d.rectangle((27, 28, 30, 31), fill=px("ice"))
-    save(sat, "spire/director_sat")
-
-
 if __name__ == "__main__":
-    for f in (dome_out, cairn, spire_base, spire_door, pillar, boots_case, schedule, director, flash_sky, flash_open, flash_free, flash_home):
+    for f in (dome_out, pillar, boots_case, schedule, flash_sky, flash_open, flash_free, flash_home):
         f()
     print("drawn")
