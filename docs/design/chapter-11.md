@@ -55,6 +55,10 @@ shut until the hatch is open and open both ways after, Seven at his lamp until h
 the cows after, the Vats' hatch open only after Seven's hand and still open after a reload, a save at every checkpoint loads back,
 and every class wins the strays at the level the story has by then.
 
+## Test results
+
+`heavy cargo test`: 95 pass (runner about 2 s of 12 s), clippy clean. Browser smoke (ONLY the 9 new states + ring-hatch): all pass, 544 s (sideways and upright). PixelLab: $0 spent, balance $6.678 (first and last).
+
 ## Open calls
 
 - **Seven is not a third fighter** (lean: keep until a battle-system pass; he is in the story from here on).
