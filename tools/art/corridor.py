@@ -1,0 +1,147 @@
+"""The Long Corridor and the Iron Door's last scene, drawn in code from sprites that already exist (no PixelLab).
+
+python3 tools/art/corridor.py     -> assets/textures/corridor/*, assets/textures/irondoor/{straggler_down,iron_door_open,scanner}.png
+
+Does not touch any other texture (build.py's `corridor` area would ask PixelLab for sprites: don't run it for this).
+- straggler_down: the Curator foe turned on his side, lying where he fell (as Dad lies in the burnt town).
+- iron_door_open: the door's middle, drawn open (a dark way in, teal light spilling out), laid over the closed door.
+- scanner: a waist-high grey post with a smooth teal plate, by the door.
+- floor_plate: a paler square in the corridor's floor, where a flash of the hero's birth comes back.
+- flash_1..3: full-screen cut-ins (480x270) built from the vats' sprites: waking in the vat, the templates, the
+  thirty-seven before.
+"""
+import os
+from PIL import Image, ImageDraw
+from palette import NAMED as P
+from scale_sheet import T
+from sheets import ROOT
+
+OUT = os.path.join(ROOT, "assets", "textures")
+
+
+def px(n):
+    return P[n] + (255,)
+
+
+def save(im, dst):
+    path = os.path.join(OUT, dst)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    im.save(path)
+
+
+def straggler_down():
+    foe = T("irondoor/curator_foe.png")
+    box = foe.getchannel("A").getbbox()
+    lying = foe.crop(box).rotate(90, expand=True)
+    sheet = Image.new("RGBA", foe.size)
+    sheet.alpha_composite(lying, ((foe.width - lying.width) // 2, foe.height - lying.height))
+    save(sheet, "irondoor/straggler_down.png")
+
+
+def door_open():
+    """The middle 32 columns of the door, its panel slid aside to a dark way in, light spilling on the floor. Two
+    clear rows under it: it stands 2 px in front of the door's base (so it draws over it)."""
+    door = T("irondoor/iron_door.png")
+    mid = door.crop((16, 0, 48, 48))
+    d = ImageDraw.Draw(mid)
+    # the panel (x 24..37, y 17..39 in the door) is x 8..21 here: the leaf slid left, a dark opening to its right
+    for x in range(12, 21):
+        for y in range(18, 39):
+            k = (y - 18) / 20
+            d.point((x, y), fill=px("ink") if k < 0.7 else px("shadow") if k < 0.85 else px("slate"))
+    for y in range(18, 39):
+        d.point((11, y), fill=px("stone"))   # the leaf's edge
+        d.point((12, y), fill=px("vat") if y % 3 else px("glow"))   # the light along it
+    for x in range(12, 21):   # teal on the sill, from the light inside
+        d.point((x, 38), fill=px("vat"))
+        d.point((x, 39), fill=px("glow") if x % 2 else px("vat"))
+    out = Image.new("RGBA", (32, 50))
+    out.alpha_composite(mid, (0, 0))
+    save(out, "irondoor/iron_door_open.png")
+
+
+def scanner():
+    im = Image.new("RGBA", (16, 28))
+    d = ImageDraw.Draw(im)
+    d.rectangle((5, 12, 10, 27), fill=px("stone"), outline=px("ink"))
+    d.rectangle((3, 4, 12, 13), fill=px("slate"), outline=px("ink"))
+    d.rectangle((5, 6, 10, 11), fill=px("vat"))          # the plate, a hand's size at this scale
+    d.line((5, 6, 10, 6), fill=px("glow"))
+    d.point((7, 8), fill=px("glow"))
+    d.line((5, 26, 10, 26), fill=px("shadow"))
+    save(im, "irondoor/scanner.png")
+
+
+def floor_plate():
+    im = Image.new("RGBA", (32, 16))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, 31, 15), fill=px("mist"), outline=px("ice"))
+    d.rectangle((3, 3, 28, 12), outline=px("bone"))
+    d.line((4, 7, 27, 7), fill=px("ice"))
+    save(im, "corridor/floor_plate.png")
+
+
+def vignette(im, strength):
+    """Ink creeping in from the edges, in whole palette steps (a dither, not a gradient)."""
+    w, h = im.size
+    out = im.copy()
+    px_ = out.load()
+    for y in range(h):
+        for x in range(w):
+            dx, dy = abs(x - w / 2) / (w / 2), abs(y - h / 2) / (h / 2)
+            d = max(dx, dy * 1.2) + (0.03 if (x + y) % 2 else -0.03)
+            if d > strength:
+                px_[x, y] = P["ash"] + (255,) if d < strength + 0.12 else P["stone"] + (255,)
+    return out
+
+
+def scaled(sprite, k):
+    return sprite.resize((sprite.width * k, sprite.height * k), Image.NEAREST)
+
+
+def flash(n):
+    im = Image.new("RGBA", (480, 270), px("bone"))
+    d = ImageDraw.Draw(im)
+    for y in range(0, 270, 18):   # the corridor's floor panels, faint, in whatever the flash is
+        d.line((0, y, 480, y), fill=px("mist"))
+    for x in range(0, 480, 32):
+        d.line((x, 0, x, 270), fill=px("mist"))
+    vat = lambda name: T(f"vats/{name}.png")
+    if n == 1:   # waking in a vat: one tank, tubes either side, the floor line, a light from above
+        d.polygon([(240, 0), (150, 270), (330, 270)], fill=px("mist"))
+        d.rectangle((0, 226, 480, 270), fill=px("ash"))
+        d.line((0, 226, 480, 226), fill=px("stone"))
+        for x, flip in ((40, False), (392, True)):
+            t = scaled(T("vats/tube_bundle.png"), 2)
+            im.alpha_composite(t.transpose(Image.FLIP_LEFT_RIGHT) if flip else t, (x, 150))
+        im.alpha_composite(scaled(vat("vat_hero"), 4), (176, 50))
+    elif n == 2:   # the templates: Bram and Hilde, and what was made from them between
+        d.rectangle((0, 226, 480, 270), fill=px("ash"))
+        d.line((0, 226, 480, 226), fill=px("stone"))
+        for x, name in ((50, "vat_bram"), (192, "vat_hero"), (334, "vat_hilde")):
+            im.alpha_composite(scaled(vat(name), 3), (x, 82))
+        for x in (146, 288):   # a line from each template to the middle tank
+            d.line((x, 154, x + 40, 154), fill=px("vat"), width=2)
+    else:   # the thirty-seven before: rows of dark tanks, broken and empty, and one lit at the end
+        d.rectangle((0, 0, 480, 270), fill=px("ash"))
+        for row in range(2):
+            for col in range(5):
+                name = "vat_broken" if (row * 5 + col) % 3 == 0 else "vat"
+                t = scaled(vat(name), 2)
+                dark = Image.new("RGBA", t.size, P["shadow"] + (150,))
+                dark.putalpha(t.getchannel("A").point(lambda a: 150 if a else 0))
+                t.alpha_composite(dark)
+                im.alpha_composite(t, (30 + col * 66, 22 + row * 104))
+        d.rectangle((372, 70, 468, 226), fill=px("mist"))   # the last: lit
+        im.alpha_composite(scaled(vat("vat_hero"), 3), (372, 80))
+    save(vignette(im, 0.82), f"corridor/flash_{n}.png")
+
+
+if __name__ == "__main__":
+    straggler_down()
+    door_open()
+    scanner()
+    floor_plate()
+    for n in (1, 2, 3):
+        flash(n)
+    print("drawn")

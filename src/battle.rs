@@ -436,7 +436,7 @@ fn draw(
         "river" => "textures/ui/battle_river.png",
         "mine_road" => "textures/ui/battle_hill.png",
         "mine" | "mine_deep" => "textures/ui/battle_mine.png",
-        "wyrmwood" => "textures/ui/battle_wyrm.png",
+        "wyrmwood" | "irondoor" => "textures/ui/battle_wyrm.png",
         "hearthvale" | "burning" => "textures/ui/battle_yard.png",
         _ => "textures/ui/battle_cellar.png",
     };

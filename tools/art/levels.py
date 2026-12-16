@@ -46,7 +46,7 @@ def foot(n, s, x, b):
     return x + x0, b - depth, x + x1 + 1, b
 
 
-FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole"}
+FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole", "floor_plate", "wall_face"}
 scenes.WALKABLE |= FLAT  # flat things lie on the floor: walked over, drawn into the ground
 FOOT_DEPTH = {"dome_wall": 4, "ladder": 4, "bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
               "weapon_rack": 6, "kegs": 12, "table": 14, "inn_table": 14}
@@ -678,23 +678,53 @@ def irondoor():
     s.dark = True
     s.put("iron_door", "irondoor/iron_door.png", 298, 144)
     s.put("hiding_bush", "irondoor/hiding_bush.png", 392, 250)
+    s.put("scanner", "irondoor/scanner.png", 384, 148)   # the post by the door, with the plate a hand fits
     for x, b in ((128, 372), (258, 388), (452, 372), (456, 266)):
         s.put("glow_mushrooms", "wyrmwood/glow_mushrooms.png", x, b)
     s.put("standing_stone", "wyrmwood/standing_stone.png", 120, 230)
     s.put("thorns", "wyrmwood/thorns.png", 168, 270)
     s.put("roots", "wyrmwood/roots.png", 470, 300)
     # the door's lights (the sprite's teal ones), the mushrooms by the trail
-    s.lights = [(328, 108), (328, 156), (236, 330), (366, 342), (466, 330), (136, 350), (462, 250)]
+    s.lights = [(328, 108), (328, 156), (236, 330), (366, 342), (466, 330), (136, 350), (462, 250), (392, 134)]
     people = [("curator", "irondoor/characters/curator_south.png", 328, 184),
               ("guard_1", "irondoor/characters/curator_guard_south-east.png", 296, 174),
               ("guard_2", "irondoor/characters/curator_guard_south-west.png", 360, 174)]
-    things = [("iron_door", 328, 164), ("hiding_bush", 398, 246)]
-    exits = [(4, 21 * CELL, "wyrmwood", "tangle")]
+    # after the purge: the Curator left to lock up stands by the door (a foe), lies there once beaten; the door
+    # stands open once his hand has been to the post's plate (an overlay of the door's middle, drawn open)
+    people += [("straggler_down", "irondoor/straggler_down.png", 364, 196), ("door_open", "irondoor/iron_door_open.png", 330, 146)]
+    foes = [("straggler", "irondoor/curator_foe.png", 364, 196)]
+    things = [("iron_door", 328, 176), ("hiding_bush", 398, 246), ("scanner", 392, 164)]
+    exits = [(4, 21 * CELL, "wyrmwood", "tangle"), (328, 158, "corridor", "grey_door")]
     wet = lambda x, y: irondoor_hill_at(x, y)
-    _woods(s, people, wet, clear=(0, 8, 28, 24), seed=71, kinds=("wyrm_tree", "twisted_tree", "twisted_tree", "eyes_bush"))
-    level = Level(s, people, spawn=(36, 21 * CELL), exits=exits, things=things)
-    level.staged = {n for n, *_ in people}
+    _woods(s, people + foes, wet, clear=(0, 8, 28, 24), seed=71, kinds=("wyrm_tree", "twisted_tree", "twisted_tree", "eyes_bush"))
+    level = Level(s, people, spawn=(36, 21 * CELL), exits=exits, things=things, foes=foes)
+    level.staged = {n for n, *_ in people} | {"straggler"}
+    # the Curators of the scene at the bush and the one left at the door never stand there together; what is left
+    # of the one left at the door lies where he stood; the open door is drawn over the shut one
+    level.together = {"curator", "guard_1", "guard_2", "straggler", "straggler_down"}
+    level.replaces = {"door_open": "iron_door"}
+    level.arrivals = {"grey_door": (346, 178)}   # (the spot below the door is where the Curators stand in the scene)
     return level
+
+
+def corridor():
+    """The Long Corridor: one white hall running east to a sealed door, nothing in it. Three paler squares in the
+    floor are where a flash of the hero's birth comes back (the story shows each as a full-screen cut-in)."""
+    cols, rows = 60, 13
+    W = cols * CELL
+    s = Scene("lab_top", cols=cols, rows=rows, w=W, h=rows * CELL)
+    s.min_gap = 16
+    s.routes, s.plazas = [], []
+    s.areas = [("lab_floor", lambda x, y: 5 <= y <= 11)]
+    s.walls = [(0, 0, W, 112)]   # the wall's face stands over the floor's first rows: nobody walks behind it
+    for x in range(0, W, 16):
+        if not W - 48 <= x < W - 16:
+            s.put("wall_face", "objects/lab_face.png", x, 112)
+    s.put("sealed_door", "corridor/sealed_door.png", W - 48, 112)
+    for i, cx in enumerate((232, 472, 712), 1):
+        s.put("floor_plate", "corridor/floor_plate.png", cx - 16, 152)
+    things = [(f"plate_{i}", cx, 148) for i, cx in enumerate((232, 472, 712), 1)] + [("sealed_door", W - 32, 138)]
+    return Level(s, [], spawn=(40, 144), exits=[(4, 144, "irondoor", "grey_door")], things=things)
 
 
 # ---------------------------------------------------------------------------------------------- rooms
@@ -938,5 +968,5 @@ def mill():
 
 
 LEVELS = {"hearthvale": hearthvale, "burning": lambda: hearthvale(burnt=True), "fields": fields, "woods": woods, "river": river, "mine_road": mine_road,
-          "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "irondoor": irondoor, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
+          "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "irondoor": irondoor, "corridor": corridor, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
           "pips_house": pips_house, "smithy": smithy, "lodge": lodge, "mill": mill}

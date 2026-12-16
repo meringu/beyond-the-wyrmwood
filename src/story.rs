@@ -127,6 +127,9 @@ pub enum Step {
     Recast,
     /// Lines decided when they're reached.
     Then(fn(&Story) -> Vec<Step>),
+    /// A full-screen cut-in behind the talk box, until the next one or the end of the talk ("" clears it): the
+    /// flashes of the hero's birth in the corridor.
+    Flash(&'static str),
 }
 
 /// What applying a step did, for whoever plays it (`Story::apply`).
@@ -140,6 +143,8 @@ pub struct Applied {
     pub fight: Option<&'static str>,
     /// Someone moved: place the map's people again.
     pub recast: bool,
+    /// A cut-in to show behind the talk box ("" clears it).
+    pub flash: Option<&'static str>,
 }
 
 fn say(who: &'static str, text: &str) -> Step {
@@ -251,8 +256,26 @@ impl Story {
         if !has("pip_joined") {
             return self.objective.clone();
         }
-        let line = if has("ch8_done") {
-            "More of the story is on its way"
+        let line = if has("ch9_done") {
+            "More of the story is on its way (beyond the sealed door)"
+        } else if has("corridor_seen") {
+            if !has("flash_1") {
+                "Walk down the corridor (the first pale square)"
+            } else if !has("flash_2") {
+                "Walk on (the second pale square)"
+            } else if !has("flash_3") {
+                "Walk on (the last pale square)"
+            } else {
+                "Go to the sealed door (the east end)"
+            }
+        } else if has("door_open") {
+            "Go through the grey door (the Iron Door)"
+        } else if has("straggler") {
+            "Open the grey door (the post beside it)"
+        } else if has("straggler_seen") {
+            "Get past the Curator at the door (the Iron Door)"
+        } else if has("ch8_done") {
+            "Go back to the Iron Door (the south trail, then east)"
         } else if has("ch7_done") {
             if !has("purge_seen") {
                 "Hurry home through the Wyrmwood (the south trail)"
@@ -361,9 +384,10 @@ impl Story {
     }
 
     /// A place the purge has taken out of the game: the town's rooms, the Fields, the woods, the river, the mine.
-    /// Only the Wyrmwood, the Iron Door, the burnt town and the Mayor's hall (whole) are left.
+    /// Only the Wyrmwood, the Iron Door, the burnt town, the Mayor's hall (whole) and what lies beyond the door
+    /// (the corridor) are left.
     pub fn lost(&self, map: &str) -> bool {
-        self.purged() && !matches!(map, "wyrmwood" | "irondoor" | "burning" | "hall")
+        self.purged() && !matches!(map, "wyrmwood" | "irondoor" | "burning" | "hall" | "corridor")
     }
 
     /// A game saved in a place the purge has taken out (an old save, from the town, the Fields, the mine) wakes at
@@ -527,6 +551,7 @@ impl Story {
             }
             Step::Fight(id) => out.fight = Some(id),
             Step::Recast => out.recast = true,
+            Step::Flash(picture) => out.flash = Some(picture),
             Step::Then(f) => out.then = f(self),
         }
         out
@@ -598,6 +623,9 @@ impl Story {
             "feast_table" | "spit_roast" | "gorrin_feast" | "farmer_feast" | "smith_feast" | "bram_feast" => self.feasting(),
             // after the purge the town's people are gone, and Dad lies by what was home
             "bram_last" => self.purged(),
+            // the Curator left at the door lies where he fell; the door stands open once his hand has been to the plate
+            "straggler_down" => self.has("straggler"),
+            "door_open" => self.has("door_open"),
             "gorrin" | "farmer" | "smith" | "bram" | "hilde" | "wenna" | "guard" | "guard_north" if self.purged() => false,
             "gorrin" | "farmer" | "smith" | "bram" => !self.feasting(),
             "sage_1" | "sage_2" | "sage_3" => !self.has(who),
@@ -621,11 +649,13 @@ impl Story {
             .foes
             .iter()
             .filter(|f| crate::map::MAPS.contains_key(map) && !self.has(&f.name))
+            // the Curator left to lock up the door is only there once the purge has been done
+            .filter(|f| f.name != "straggler" || self.has("ch8_done"))
             .map(|f| FoeSpawn {
                 id: f.name.as_str(),
                 sprite: f.sprite.as_str(),
                 feet: Vec2::new(f.x, f.y),
-                wanders: !matches!(f.name.as_str(), "scarecrow" | "boar_chief" | "snapper" | "golem" | "warden"),
+                wanders: !matches!(f.name.as_str(), "scarecrow" | "boar_chief" | "snapper" | "golem" | "warden" | "straggler"),
             })
             .collect();
         if map == "cellar" && self.has("rats_quest") {
@@ -685,6 +715,24 @@ impl Story {
                 say("Pip", "That's the light from the tangle. It was a door. A door, in a hill, at the end of a forest that says DON'T."),
                 Step::Goal,
             ],
+            // back at the door after the purge: one Curator was left to lock up
+            "irondoor" if self.has("ch8_done") && !self.has("straggler_seen") => vec![
+                Step::Set("straggler_seen"),
+                line("The clearing is as you left it. The door's lights go out, come back and go out again, as if nothing had happened to anybody."),
+                line("One Curator stands in front of the door, alone, a rod in his hand and his back to the trail. He wasn't with the others."),
+                say("Pip", "They leave one behind to lock up. After a purge. Somebody has to put the chairs on the tables."),
+                say("Pip", "I'd like to be funny about that. I've been trying since the town. It won't come."),
+                Step::Goal,
+            ],
+            // the long white hall beyond the door
+            "corridor" if !self.has("corridor_seen") => vec![
+                Step::Set("corridor_seen"),
+                line("You go in under the grey door, and the cold of the stone is gone at once. Here the air smells of nothing at all."),
+                line("It is one long white hall, and the light comes from everywhere, so nothing in it has a shadow. It runs away east, to a door at its far end."),
+                say("Pip", "It's clean. Nobody's ever been dirty in here. I feel like I should take my boots off."),
+                line("Three squares in the floor are paler than the rest, a long way apart."),
+                Step::Goal,
+            ],
             // the burnt town, first seen at first light from the south road
             "burning" if !self.has("purge_seen") => vec![
                 Step::Set("purge_seen"),
@@ -703,6 +751,14 @@ impl Story {
                 Step::Set("smoke_seen"),
                 line("The trail home takes all night. As the trees thin ahead, the sky to the south is the wrong colour: orange underneath, grey on top."),
                 say("Pip", "That isn't the sun. The sun goes down in the north. That's south. That's us."),
+                Step::Goal,
+            ],
+            // back up the trail after the burnt town: nobody runs
+            "wyrmwood" if self.has("ch8_done") && !self.has("return_seen") => vec![
+                Step::Set("return_seen"),
+                line("You go back up the trail the way you ran it down. Neither of you runs now. The mushroom rings are where they were, and the dead tree with the B cut in it, and none of it looks any different."),
+                say("Pip", "I keep thinking the town will be back when I look behind us. I've looked four times. It's very consistent about not being there."),
+                say("Pip", "East, past the stones. There'll be somebody at that door. There's always somebody. I'd like to meet them."),
                 Step::Goal,
             ],
             "wyrmwood" if !self.has("wyrm_seen") => vec![
@@ -787,6 +843,11 @@ impl Story {
                 say("Pip", "The Mayor gives permits. Probably. He gives a lot of things."),
             ],
             "north" => vec![say("Guard", "The Old Mine is closed. For your safety. Move along, small... villager.")],
+            "grey_door" if self.has("door_open") => return None,
+            "grey_door" => vec![
+                line("The grey door is shut. It has no handle and no hinges, and it doesn't know you, and it isn't going to start."),
+                say("Pip", "I'm not asking it twice."),
+            ],
             "tangle" if self.has("ch6_done") => return None,
             "tangle" => vec![
                 line("Past the stones the trail runs on east between two knots of thorns, and the thorns have grown across it, knotted tight. They hum, like the stones."),
@@ -828,6 +889,12 @@ impl Story {
         match who {
             "curator" | "guard_1" | "guard_2" => vec![line("They haven't seen you. Keep your head down.")],
             "bram_last" => self.bram_last(),
+            "straggler_down" if self.has("door_open") => vec![
+                line("The Curator hasn't moved. His hand is still on the ground by the post, palm up, and you don't look at it for long."),
+            ],
+            "straggler_down" => vec![
+                line("The Curator sits against the cliff where he fell, eyes shut, his blue chest rising and falling. You leave him be."),
+            ],
             "bram" => self.bram(),
             "wenna" => self.wenna(),
             "pip" => self.pip(),
@@ -1123,6 +1190,74 @@ impl Story {
             Step::Set("ch8_done"),
             Step::Goal,
         ]
+    }
+
+    /// The long white corridor beyond the grey door: three squares in the floor each bring back a flash of how
+    /// you were made (a cut-in behind the words), and the sealed door at the end opens on the dark, and the act
+    /// ends.
+    fn corridor(&self, thing: &str) -> Vec<Step> {
+        match thing {
+            "plate_1" if !self.has("flash_1") => vec![
+                line("You step onto the pale square, and the hall goes white."),
+                Step::Flash("textures/corridor/flash_1.png"),
+                line("Water, and cold, and a light from above. Something presses on all of you from the outside, softly, like a hand."),
+                line("A voice, flat and polite, from nowhere: \"Subject thirty-eight. Waking. Eyes open on day one, as expected.\""),
+                line("You are very small, and then you are not. Tubes. A number on the glass, backwards from the inside: 38."),
+                Step::Flash(""),
+                line("The hall comes back. White floor, white wall, and your own breath."),
+                say("Pip", "That was you, in the tank. I saw it. Don't look at me. I'm busy counting something else."),
+                Step::Set("flash_1"),
+                Step::Goal,
+            ],
+            "plate_2" if !self.has("flash_1") => vec![
+                line("The second square is only a square. The first one hasn't finished with you."),
+            ],
+            "plate_2" if !self.has("flash_2") => vec![
+                line("The second square. The hall goes white again."),
+                Step::Flash("textures/corridor/flash_2.png"),
+                line("Three tanks in a row, and you are the one in the middle. The other two are older. A man with Dad's shoulders. A woman with Mum's hands."),
+                line("The voice: \"Template B. Template H. Combined, with the usual allowances. Subject to be named at sixteen. Sixteen years of memories loaded.\""),
+                line("Sixteen years of mornings. The bed, the fire, the soup. You remember every one of them, and you remember them all at once."),
+                Step::Flash(""),
+                line("The hall. White. The place where your memory should have a floor."),
+                say("Pip", "Loaded. That's a word for a cart, not a person. I remember my whole life. I remember it a bit too neatly."),
+                Step::Set("flash_2"),
+                Step::Goal,
+            ],
+            "plate_3" if !self.has("flash_2") => vec![
+                line("The last square is only a square. The second one comes first."),
+            ],
+            "plate_3" if !self.has("flash_3") => vec![
+                line("The last square. White, and then dark, rows and rows of it."),
+                Step::Flash("textures/corridor/flash_3.png"),
+                line("Tanks, in rows, going back and back. Most are empty and some are broken. Each has a number on its glass: one, two, three."),
+                line("The voice: \"Iterations one to thirty-seven: compromised, purged, reset. Iteration thirty-eight: Threshold Test failed. Subject crossed the forest. Reset pending.\""),
+                line("The last tank is the only one with its light on. It has your number on it, and a space beside it for the next."),
+                Step::Flash(""),
+                say("Pip", "Thirty-seven. They grew the town thirty-seven times before us, and burned it every time."),
+                say("Pip", "Your dad said some of him had been there every time. I thought he was being sad. He was being exact."),
+                Step::Set("flash_3"),
+                Step::Goal,
+            ],
+            "plate_1" | "plate_2" | "plate_3" => vec![
+                line("The square is just a square now. Whatever it had to show you, it showed."),
+            ],
+            "sealed_door" if !self.has("flash_3") => vec![
+                line("A tall white door in the white wall, shut flush, with no handle and no seam. It isn't for you yet. The pale squares come first."),
+            ],
+            "sealed_door" if !self.has("ch9_done") => vec![
+                line("You walk the length of the hall. The sealed door is white too, with one thin teal seam down the middle. It doesn't look like a door. It looks like the end of a sentence."),
+                line("It opens when you are a pace away, as though it had expected you since the first tank. It had."),
+                line("Beyond it the dark goes on, and a long way down in the dark, small and round and green, is something you know."),
+                say("Pip", "That's the dome. That's all of it, the town and the Fields and the forest, in a bowl. Somebody has been looking at it from up here."),
+                line("Whatever you were told you were, you aren't that any more. You were grown. You are going on anyway."),
+                Step::Set("ch9_done"),
+                Step::Goal,
+            ],
+            _ => vec![
+                line("The door stands open on the dark. Far below, small and round and green, is home. There's more to come that way, and not yet."),
+            ],
+        }
     }
 
     /// Things to look at in the burnt town (Hearthvale Burning): the same spots as the town, each as the purge left it.
@@ -1470,6 +1605,35 @@ impl Story {
     pub fn look(&self, thing: &str, map: &str) -> Vec<Step> {
         match (map, thing) {
             ("burning", _) => self.burning(thing),
+            ("corridor", _) => self.corridor(thing),
+            ("irondoor", "iron_door") if self.has("door_open") => vec![
+                line("The door stands open on a dark way in, and teal light lies along the floor of it. It isn't in any hurry."),
+            ],
+            ("irondoor", "iron_door") if self.has("straggler") => vec![
+                line("The door is shut, and it doesn't know your hand. It was made for a hand like his."),
+                say("Pip", "The post. By the door. That plate's the size of a palm."),
+            ],
+            ("irondoor", "iron_door") if self.has("ch8_done") => vec![
+                line("You walk up to the door. The Curator looks round. He has been waiting a long time for somebody to ask what he is doing there, and nobody has."),
+                line("\"Halt. This door is not open to Subjects. Go back to your town,\" he says, and then, because he has been told what the town is now, \"to your... place.\""),
+                say("Pip", "Don't. Don't say it nicely. Don't say a single thing nicely."),
+                Step::Fight("straggler"),
+            ],
+            ("irondoor", "scanner") if self.has("door_open") => vec![
+                line("The plate's light has gone steady. The door has what it wanted."),
+            ],
+            ("irondoor", "scanner") if self.has("straggler") => vec![
+                line("You take the Curator's hand. It's warm, and heavier than it looks, and you don't look at his face while you do it."),
+                line("You lay it flat on the plate. The plate reads it, and thinks, and the teal on it goes from slow to steady."),
+                line("Somewhere in the cliff something unlocks, and the door begins to grind aside, slowly, like a door with all the time in the world."),
+                Step::Set("door_open"),
+                Step::Recast,
+                say("Pip", "Right. That's open. I'll go first. No, you go first. No. Together, and don't let go of my sleeve."),
+                Step::Goal,
+            ],
+            ("irondoor", "scanner") => vec![
+                line("A grey post with a smooth teal plate on it, the size of a hand. It hums, low, like the door. You don't touch it. It isn't for you."),
+            ],
             ("hall", "desk") if self.purged() => vec![
                 line("'Ordinary Human Customs, Vol. 2', open at 'Smiling, and When'. In the margin, in small neat writing: SUBJECT CROSSED THE WYRMWOOD. ITERATION 38 COMPROMISED."),
                 line("Under it: PURGE: 64. And a tick, as if it were a shopping list."),
@@ -1730,6 +1894,13 @@ impl Story {
             "wolves_trail" => vec![say("Pip", "Wolves. Real ones don't come in matching pairs. Or leave without a single paw print.")],
             "thorns_hollow" => vec![say("Pip", "A thorn beast. It's mostly bush. I feel better about everything now.")],
             "wolves_bog" => vec![say("Pip", "More of them. The trail's quiet now. Quiet is worse.")],
+            "straggler" => vec![
+                line("The Curator's rod rolls out of his hand and goes dark. He sits down against the cliff, like a man who has been told to, and doesn't get up again."),
+                say("Pip", "He's breathing. That's good? I don't know what that is. I thought I'd feel something about it."),
+                line("One blue hand lies open on the ground, palm up, beside the post by the door."),
+                say("Pip", "That door has no handle. It has a post with a plate on it. The plate wants a hand, and there's a hand."),
+                Step::Goal,
+            ],
             "warden" => vec![
                 line("The Thorn Warden sags, rattles, and crumples into a heap of dry thorns. The moss takes it down."),
                 line("The stones stop humming. The wood is very quiet."),
@@ -2268,6 +2439,14 @@ mod tests {
         &["ch7_done", "smoke_seen"],
         &["purge_seen", "hall_seen"],
         &["bram_gone", "ch8_done"],
+        &["return_seen", "straggler_seen"],
+        &["straggler"],
+        &["door_open"],
+        &["corridor_seen"],
+        &["flash_1"],
+        &["flash_2"],
+        &["flash_3"],
+        &["ch9_done"],
     ];
 
     fn walk(steps: &[Step], story: &Story) {
@@ -2314,7 +2493,7 @@ mod tests {
                     walk(&story.look(&t.name, map), &story);
                 }
             }
-            for road in ["north", "east_road", "west", "woods", "river", "shaft", "south"] {
+            for road in ["north", "east_road", "west", "woods", "river", "shaft", "south", "grey_door"] {
                 walk(&story.road_closed(road).unwrap_or_default(), &story);
             }
             for fight in crate::battle::rules::FIGHTS {
@@ -2452,6 +2631,25 @@ mod tests {
             } else if goal.contains("east past the stones") {
                 assert!(story.road_closed("tangle").is_none(), "the thorns still hold the trail");
                 story.arrive("irondoor", "tangle")
+            } else if goal.starts_with("Go back to the Iron Door") {
+                assert!(story.road_closed("south").is_none() && story.road_closed("tangle").is_none(), "the way back is shut");
+                story.arrive("irondoor", "tangle")
+            } else if goal.starts_with("Get past the Curator") {
+                story.flags.insert("straggler".into());
+                story.won("straggler")
+            } else if goal.starts_with("Open the grey door") {
+                story.look("scanner", "irondoor")
+            } else if goal.starts_with("Go through the grey door") {
+                assert!(story.road_closed("grey_door").is_none(), "the grey door is shut");
+                story.arrive("corridor", "grey_door")
+            } else if goal.starts_with("Walk down the corridor") {
+                story.look("plate_1", "corridor")
+            } else if goal.starts_with("Walk on (the second") {
+                story.look("plate_2", "corridor")
+            } else if goal.starts_with("Walk on (the last") {
+                story.look("plate_3", "corridor")
+            } else if goal.starts_with("Go to the sealed door") {
+                story.look("sealed_door", "corridor")
             } else if goal.contains("grey door") {
                 story.look("iron_door", "irondoor")
             } else if goal.contains("Hide in the bush") || goal.contains("Stay down") {

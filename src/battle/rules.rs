@@ -393,6 +393,18 @@ const WARDEN: &[Move] = &[
     Move::Charge("Rears up"),
     Move::Big("ROOT CRUSH", 22),
 ];
+/// The Curator left to lock up the Iron Door: polite, tired, and armed with a rod that hums before it fires.
+const STRAGGLER: &[Move] = &[
+    Move::Hit("Strikes with his rod", 13),
+    Move::Guard("Sets his feet"),
+    Move::Hit("Strikes with his rod", 13),
+    Move::Charge("His rod hums: PURGE BOLT"),
+    Move::Big("PURGE BOLT", 25),
+    Move::Hit("Strikes with his rod", 13),
+    Move::Charge("Sweeps the rod round"),
+    Move::All("SWEEP", 12),
+];
+pub const STRAGGLER_SPRITE: &str = "textures/irondoor/curator_foe.png";
 pub const WISP_SPRITE: &str = "textures/wyrmwood/wisp.png";
 pub const WOLF_SPRITE: &str = "textures/wyrmwood/rot_wolf.png";
 pub const THORN_SPRITE: &str = "textures/wyrmwood/thorn_beast.png";
@@ -556,6 +568,7 @@ pub fn reward(id: &str) -> (i32, i32) {
         "thorns_hollow" => (16, 44),
         "wolves_bog" => (16, 46),
         "warden" => (60, 90),
+        "straggler" => (50, 110),
         _ => (3, 3),
     }
 }
@@ -618,7 +631,7 @@ pub fn finish(fight: &Fight, story: &mut Story) -> Finished {
 }
 
 /// Every fight there is, in the order a player meets them.
-pub const FIGHTS: [&str; 30] = [
+pub const FIGHTS: [&str; 31] = [
     "dummy",
     "rats_1",
     "rats_2",
@@ -649,6 +662,7 @@ pub const FIGHTS: [&str; 30] = [
     "thorns_hollow",
     "wolves_bog",
     "warden",
+    "straggler",
 ];
 
 impl Fight {
@@ -711,6 +725,11 @@ impl Fight {
                 boss.def = 3;
                 fighters.push(boss);
             }
+            "straggler" => {
+                let mut boss = foe("Curator", STRAGGLER_SPRITE, 250, 17, Some(Kind::Shock), STRAGGLER);
+                boss.def = 3;
+                fighters.push(boss);
+            }
             "pip_duel" => {
                 let mut pip = foe("Pip", PIP_FOE_SPRITE, story.pip_max_hp(), 12, None, PIP_DUEL);
                 pip.def = 1;
@@ -755,6 +774,7 @@ impl Fight {
             "wolves_trail" | "wolves_bog" => "Rot wolves! Grey, patchy, and silent until the very last moment.".into(),
             "thorns_hollow" => "The thorn beast unrolls. Every spike on it points at you.".into(),
             "warden" => "The Thorn Warden rises out of the moss. The stones round it hum, very low.".into(),
+            "straggler" => "The Curator raises his rod. \"You are not on the list of persons,\" he says, almost kindly.".into(),
             "pip_duel" => "The Harvest Tournament! Pip bows, very low, and nearly falls over.".into(),
             _ => "Rats! They look hungry, and slightly offended.".into(),
         }
@@ -1603,6 +1623,23 @@ mod tests {
         }
     }
 
+    /// The Curator left at the Iron Door is winnable by every class at the level the story has by then (9 after the
+    /// Warden), coming up the trail hurt (two thirds health, two potions), played sensibly or like the playtest.
+    #[test]
+    fn the_curator_at_the_door_is_winnable() {
+        for class in Class::ALL {
+            let mut s = story_for(class, "straggler");
+            s.hp = s.max_hp() * 2 / 3;
+            s.pip_hp = s.pip_max_hp() * 2 / 3;
+            s.potions = 2;
+            for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+                let (out, turns, hp, _) = play(&s, "straggler");
+                println!("{class:?} L{} straggler {how}: {out:?} in {turns} turns, {hp} hp left", s.level());
+                assert_eq!(out, Outcome::Won, "{class:?} L{} lost to the Curator at the door playing {how}", s.level());
+            }
+        }
+    }
+
     /// Staggering the Warden while its roots sink stops the regrowth; left alone, it mends.
     #[test]
     fn staggering_the_warden_stops_its_regrowth() {
@@ -1795,7 +1832,7 @@ mod tests {
     #[test]
     fn bosses_punish_button_mashing() {
         for class in Class::ALL {
-            for id in ["rat_king", "scarecrow", "boar_chief", "snapper", "golem", "warden"] {
+            for id in ["rat_king", "scarecrow", "boar_chief", "snapper", "golem", "warden", "straggler"] {
                 let mut f = Fight::new(id, &story_for(class, id));
                 while f.outcome() == Outcome::Going {
                     let t = f.foes().next().unwrap().0;

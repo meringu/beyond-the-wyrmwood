@@ -124,6 +124,7 @@ maps!(
     "wyrmwood",
     "irondoor",
     "burning",
+    "corridor",
     "home",
     "inn",
     "cellar",

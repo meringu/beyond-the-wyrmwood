@@ -109,6 +109,8 @@ def arrival(levels, to, door):
     """Where the hero stands after going through a door into `to`: just inside a room's front gap, or just in
     front of a building's door in town."""
     target = levels[to]
+    if door in getattr(target, "arrivals", {}):  # a level that names where you step out (its spot below the door is a scene's)
+        return target.arrivals[door]
     for x, y, t, d in target.exits:
         if d == door:  # the matching exit back: step off it, in from a map's side edge, up from a room's front gap,
             # else down

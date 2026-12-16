@@ -29,6 +29,8 @@ pub struct Talk {
     queue: VecDeque<Step>,
     shown: Option<Shown>,
     fight: Option<&'static str>,
+    /// The cut-in behind the box now ("" for none).
+    flash: &'static str,
 }
 
 enum Shown {
@@ -39,6 +41,13 @@ enum Shown {
 /// The box and everything in it.
 #[derive(Component)]
 struct TalkBox;
+
+/// A full-screen picture behind the box (a flash of the hero's birth in the corridor).
+#[derive(Component)]
+struct TalkFlash;
+
+/// The size cut-ins are drawn at (tools/art/corridor.py).
+const FLASH_SIZE: Vec2 = Vec2::new(480.0, 270.0);
 
 /// The glyphs being typed out.
 #[derive(Component)]
@@ -91,6 +100,8 @@ struct Ctx<'w, 's> {
     view: Res<'w, View>,
     root: Single<'w, 's, Entity, With<UiRoot>>,
     old: Query<'w, 's, Entity, With<TalkBox>>,
+    flashes: Query<'w, 's, Entity, With<TalkFlash>>,
+    assets: Res<'w, AssetServer>,
     notes: MessageWriter<'w, ShowNote>,
     recast: MessageWriter<'w, Recast>,
     fight: MessageWriter<'w, StartFight>,
@@ -128,6 +139,10 @@ fn advance(talk: &mut Talk, story: &mut Story, mode: &mut NextState<Mode>, ctx: 
                 if done.recast {
                     ctx.recast.write(Recast);
                 }
+                if let Some(picture) = done.flash {
+                    talk.flash = picture;
+                    show_flash(ctx, picture);
+                }
                 for s in done.then.into_iter().rev() {
                     talk.queue.push_front(s);
                 }
@@ -135,6 +150,10 @@ fn advance(talk: &mut Talk, story: &mut Story, mode: &mut NextState<Mode>, ctx: 
         }
     }
     // the talk is over
+    if !talk.flash.is_empty() {
+        talk.flash = "";
+        show_flash(ctx, "");
+    }
     ctx.save.write(SaveNow);
     if let Some(id) = talk.fight.take() {
         ctx.fight.write(StartFight(id.to_string()));
@@ -142,6 +161,24 @@ fn advance(talk: &mut Talk, story: &mut Story, mode: &mut NextState<Mode>, ctx: 
     } else {
         mode.set(Mode::Explore);
     }
+}
+
+/// Put a cut-in behind the box, covering the whole screen however the phone is held, or take it away ("").
+fn show_flash(ctx: &mut Ctx, picture: &str) {
+    for e in &ctx.flashes {
+        ctx.commands.entity(e).despawn();
+    }
+    if picture.is_empty() {
+        return;
+    }
+    let view = *ctx.view;
+    let size = FLASH_SIZE * (view.w / FLASH_SIZE.x).max(view.h / FLASH_SIZE.y);
+    ctx.commands.spawn((
+        TalkFlash,
+        Sprite { image: ctx.assets.load(picture.to_string()), custom_size: Some(size), ..default() },
+        Transform::from_xyz(0.0, 0.0, -1.0),
+        ChildOf(*ctx.root),
+    ));
 }
 
 /// The box's width on this screen: full size, or the screen's width less a margin when held upright.
@@ -257,6 +294,9 @@ fn relayout(mut seen: Local<Option<View>>, mut talk: ResMut<Talk>, mut ctx: Ctx)
     let view = *ctx.view;
     let turned = seen.is_some_and(|v| v != view);
     *seen = Some(view);
+    if turned && !talk.flash.is_empty() {
+        show_flash(&mut ctx, talk.flash);
+    }
     if !turned || talk.shown.is_none() {
         return;
     }

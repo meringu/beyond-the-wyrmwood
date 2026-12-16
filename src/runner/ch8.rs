@@ -11,7 +11,6 @@ pub const AREA: Area = Area {
     goals: &[
         ("Hurry home through the Wyrmwood", Target::Door("wyrmwood", "south")),
         ("Find Dad", Target::Talk("burning", &["bram_last"])),
-        ("More of the story is on its way", Target::Done),
     ],
     bosses: &[],
     speakers: &[("Bram", &["bram_last"])],
@@ -74,16 +73,17 @@ fn play(r: &mut Run) {
     r.look("bookshelf").said("Volume 2 is missing");
     r.go("mayors_hall").on("burning");
 
+    // the way back is the way you came, both ways
+    r.go("south").on("wyrmwood").go("south").on("burning");
+
     // Dad: his last words, and he stays where he lies
     r.pick(&["Where did"]).talk("bram_last").said("Captain Vess").said("grey door in the hill").has(&["bram_gone", "ch8_done"]);
-    r.goal("More of the story is on its way").present("burning", "bram_last", true).pip(true);
+    r.goal("Go back to the Iron Door (the south trail, then east)").present("burning", "bram_last", true).pip(true);
     r.reload().on("burning").present("burning", "bram_last", true).has(&["ch8_done"]);
     r.talk("bram_last").said("do it properly");
     r.look("inn").said("Alive. He said alive");
     r.look("ruin_home").said("nothing in them you could carry out");
     r.reload().on("burning").checkpoint("burning-end");
-    // the way back is the way you came, both ways
-    r.go("south").on("wyrmwood").go("south").on("burning");
 }
 
 #[cfg(test)]
@@ -96,7 +96,7 @@ mod tests {
         for class in Class::ALL {
             let mut r = Run::at("burning", class);
             r.pick(&["Stay with me"]).talk("bram_last").said("only ever take me home").said("Proud of you");
-            r.has(&["bram_gone", "ch8_done"]).goal("More of the story is on its way");
+            r.has(&["bram_gone", "ch8_done"]).goal("Go back to the Iron Door (the south trail, then east)");
         }
     }
 

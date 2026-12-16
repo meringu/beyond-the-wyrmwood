@@ -43,5 +43,15 @@
   {"name": "burning-hall-front", "checkpoint": "burning", "do": "look:hall_front"},
   {"name": "burning-dad", "checkpoint": "burning", "do": "talk:bram_last"},
   {"name": "burning-hall", "checkpoint": "hall-desk", "do": "look:desk"},
-  {"name": "burning-after", "checkpoint": "burning-end", "do": "look:inn"}
+  {"name": "burning-after", "checkpoint": "burning-end", "do": "look:inn"},
+  {"name": "trail-back", "checkpoint": "trail-back"},
+  {"name": "curator-at-door", "checkpoint": "straggler"},
+  {"name": "straggler-fight", "checkpoint": "straggler", "do": "fight:straggler"},
+  {"name": "straggler-down", "checkpoint": "straggler-down", "do": "talk:straggler_down"},
+  {"name": "door-opened", "checkpoint": "door-opened", "do": "look:iron_door"},
+  {"name": "corridor", "checkpoint": "corridor"},
+  {"name": "corridor-flash-1", "checkpoint": "corridor", "do": "look:plate_1"},
+  {"name": "corridor-flash-2", "checkpoint": "flash-one", "do": "look:plate_2"},
+  {"name": "corridor-flash-3", "checkpoint": "flash-two", "do": "look:plate_3"},
+  {"name": "corridor-end", "checkpoint": "flash-three", "do": "look:sealed_door"}
 ]
