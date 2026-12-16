@@ -1214,6 +1214,16 @@ mod tests {
                 "the rat's fight cleared itself (asker before start: {before})"
             );
             assert_eq!(app.world().resource::<Exits>().0, 1, "the fight screen was left and re-entered (asker before start: {before})");
+            // that fight won (no win lines), straight on into the next rat, touched for frames again
+            win(&mut app, false);
+            app.world_mut().resource_mut::<Touching>().0 = "rats_2";
+            for _ in 0..8 {
+                app.update();
+            }
+            app.world_mut().resource_mut::<Touching>().0 = "";
+            app.update();
+            assert_eq!((mode(&app), on(&app).as_deref()), (Mode::Battle, Some("rats_2")), "the next rat (asker before start: {before})");
+            assert_eq!(app.world().resource::<Exits>().0, 2, "the next rat's screen was re-entered (asker before start: {before})");
         }
     }
 

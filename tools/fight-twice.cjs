@@ -4,6 +4,11 @@
 // Sideways, then upright. Henry 2026-12-16: "I fought the training dummy fine, but froze again on the second
 // fight? The rat."
 //
+// A SLOW MANUAL CHECK, not part of routine runs: about 25 minutes per orientation under the software GPU (the rat
+// froze at 1540 s sideways before the fix). The same bug is covered in seconds by battle.rs's tests
+// (a_fight_after_a_fight_stays_open, fights_back_to_back_each_open_once); run this only when how fights start or
+// end in play changes.
+//
 //   heavy trunk build --release --dist /tmp/bw-dist
 //   heavy node tools/fight-twice.cjs /tmp/bw-dist [out-dir] [class 1-3]
 //
