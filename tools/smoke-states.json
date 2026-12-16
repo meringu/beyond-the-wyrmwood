@@ -63,5 +63,14 @@
   {"name": "ring-sentry", "checkpoint": "alarm", "do": "fight:sentry"},
   {"name": "ring-sentry-down", "checkpoint": "sentry-down", "do": "talk:sentry_down"},
   {"name": "ring-hatch", "checkpoint": "sentry-down", "do": "look:hatch"},
-  {"name": "ring-end", "checkpoint": "ring-end"}
+  {"name": "ring-end", "checkpoint": "ring-end"},
+  {"name": "undercroft", "checkpoint": "undercroft"},
+  {"name": "undercroft-cows", "checkpoint": "undercroft", "do": "look:cow_1"},
+  {"name": "undercroft-shop", "checkpoint": "undercroft", "do": "talk:trader"},
+  {"name": "undercroft-elder", "checkpoint": "undercroft", "do": "talk:elder", "shots": [1, 4]},
+  {"name": "undercroft-strays", "checkpoint": "elder", "do": "fight:strays"},
+  {"name": "undercroft-tunnel", "checkpoint": "strays", "do": "talk:calf"},
+  {"name": "undercroft-seven-door", "checkpoint": "seven", "do": "talk:seven_door"},
+  {"name": "undercroft-hatch", "checkpoint": "seven", "do": "look:vats_hatch"},
+  {"name": "undercroft-end", "checkpoint": "undercroft-end"}
 ]

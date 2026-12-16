@@ -46,7 +46,7 @@ def foot(n, s, x, b):
     return x + x0, b - depth, x + x1 + 1, b
 
 
-FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole", "floor_plate", "wall_face", "dome_view", "hatch"}
+FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole", "floor_plate", "wall_face", "dome_view", "hatch", "vats_hatch"}
 scenes.WALKABLE |= FLAT  # flat things lie on the floor: walked over, drawn into the ground
 FOOT_DEPTH = {"dome_wall": 4, "ladder": 4, "bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
               "weapon_rack": 6, "kegs": 12, "table": 14, "inn_table": 14}
@@ -766,15 +766,71 @@ def ring():
     s.put("viewer", "ring/viewer.png", 580, 186)
     s.put("hatch", "ring/hatch.png", W - 64, 168)
     things = [("console_1", 136, 152), ("console_2", 396, 152), ("console_3", 656, 152), ("window", 448, 188),
-              ("viewer", 596, 180), ("planter", 72, 152), ("hatch", W - 48, 164)]
+              ("viewer", 596, 180), ("planter", 72, 152), ("hatch", W - 48, 142)]
     # drones patrol the walkway (fights), and the sentry drops from the ceiling at the hatch when the alarm goes
     drone = "ring/security_drone.png"
     foes = [("drones_west", drone, 330, 172), ("drones_east", drone, 700, 172), ("sentry", drone, W - 110, 172)]
     people = [("sentry_down", "ring/sentry_down.png", W - 110, 172), ("hatch_open", "ring/hatch_open.png", W - 48, 168)]
-    level = Level(s, people, spawn=(40, 150), exits=[(4, 150, "corridor", "ring_door")], things=things, foes=foes)
+    # the hatch is the way down once it is open (to the Undercroft): its look spot sits above it, off the door
+    level = Level(s, people, spawn=(40, 150), exits=[(4, 150, "corridor", "ring_door"), (W - 48, 162, "undercroft", "under_hatch")],
+                  things=things, foes=foes)
+    level.arrivals = {"under_hatch": (W - 84, 148)}
     level.staged = {"sentry_down", "hatch_open"}
     level.replaces = {"sentry_down": "sentry", "hatch_open": "hatch"}
     level.together = {"sentry", "sentry_down"}
+    return level
+
+
+# ---------------------------------------------------------------------------------------------- the Undercroft
+
+UNDER_COLS, UNDER_ROWS = 40, 24
+UNDER_MOUTH = (416, 496)   # the north tunnel's walls (x), and its end (y)
+UNDER_WALL = 144
+
+
+def undercroft():
+    """The Undercroft: the Discards' camp in a wide maintenance tunnel under the ring. Teepees made of sheet metal,
+    a trader's stall, an oil-drum fire, hay and the four-eyed cows, lit by warm bulbs on poles and by nothing else.
+    A side tunnel runs north to the hatch down to the Vats. The ladder up to the ring is at the west end."""
+    cols, rows = UNDER_COLS, UNDER_ROWS
+    W, H = cols * CELL, rows * CELL
+    s = Scene("under_top", cols=cols, rows=rows, w=W, h=H)
+    s.min_gap = 16
+    s.routes, s.plazas = [], []
+    m0, m1 = UNDER_MOUTH
+    s.areas = [("under_floor", lambda x, y: y >= UNDER_WALL // CELL or (m0 // CELL <= x <= m1 // CELL and 2 <= y))]
+    s.walls = [(0, 0, m0, UNDER_WALL), (m1, 0, W, UNDER_WALL), (m0, 0, m1, 32)]
+    for x in range(0, W, 16):
+        if not m0 <= x < m1:
+            s.put("wall_face", "objects/under_face.png", x, UNDER_WALL)
+    for x in (24, 168, 328, 520, 600):
+        s.put("pipe_valve", "undercroft/pipe_valve.png", x, UNDER_WALL)
+    s.put("ladder", "mine/ladder.png", 40, 166)
+    # the camp: three teepees, the stall, the fire, hay, scrap, and the cows
+    for n, x, b in [("scrap_teepee", 24, 236), ("scrap_teepee_blue", 24, 298), ("scrap_teepee", 88, 272),
+                    ("shop_stall", 160, 236), ("oil_drum_fire", 304, 276), ("scrap_pile", 128, 340),
+                    ("scrap_pile", 300, 356), ("hay_crate", 520, 260), ("hay_crate", 576, 340)]:
+        s.put(n, f"undercroft/{n}.png", x, b)
+    for x, b in ((104, 212), (232, 226), (344, 216), (400, 168), (606, 236), (200, 348)):
+        s.put("lantern", "undercroft/work_lamp.png", x, b)
+    s.put("lantern", "undercroft/work_lamp.png", 480, 66)   # in the tunnel, by the hatch
+    for x, b in ((430, 346), (480, 322), (528, 352)):
+        s.put("cow", "hearthvale/cow.png", x, b)
+    s.put("vats_hatch", "undercroft/vats_hatch.png", 440, 64)
+    s.lights = [(320, 262)]   # the oil drum's fire
+    s.dark = True
+    things = [("cow_1", 446, 334), ("cow_2", 496, 310), ("cow_3", 544, 340), ("teepee", 40, 244), ("fire", 320, 290),
+              ("vats_hatch", 456, 56), ("hay", 536, 250)]
+    uc = lambda n, d="south": f"undercroft/characters/{n}_{d}.png"
+    people = [("elder", uc("discard_elder", "east"), 364, 284), ("trader", uc("discard_trader"), 184, 194),
+              ("kid", uc("discard_kid", "east"), 396, 330), ("seven", uc("seven", "west"), 582, 244),
+              ("seven_door", uc("seven", "south"), 426, 86), ("calf", "hearthvale/cow.png", 466, 92),
+              ("calf_home", "hearthvale/cow.png", 372, 366), ("vats_hatch_open", "undercroft/vats_hatch_open.png", 456, 64)]
+    foes = [("strays", "vats/failed_clone.png", 456, 132)]
+    level = Level(s, people, spawn=(48, 190), exits=[(48, 170, "ring", "under_hatch")], things=things, foes=foes)
+    level.arrivals = {"under_hatch": (48, 192)}
+    level.staged = {"seven_door", "calf", "calf_home", "vats_hatch_open"}
+    level.replaces = {"vats_hatch_open": "vats_hatch"}
     return level
 
 
@@ -1019,5 +1075,5 @@ def mill():
 
 
 LEVELS = {"hearthvale": hearthvale, "burning": lambda: hearthvale(burnt=True), "fields": fields, "woods": woods, "river": river, "mine_road": mine_road,
-          "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "irondoor": irondoor, "corridor": corridor, "ring": ring, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
+          "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "irondoor": irondoor, "corridor": corridor, "ring": ring, "undercroft": undercroft, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
           "pips_house": pips_house, "smithy": smithy, "lodge": lodge, "mill": mill}

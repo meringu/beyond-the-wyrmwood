@@ -186,11 +186,13 @@ impl Story {
     pub fn max_hp(&self) -> i32 {
         let base = self.class.map_or(20, |c| c.base_hp() + c.growth() * (self.level() - 1));
         base + if self.gear.contains("vest") { 8 } else { 0 } + if self.gear.contains("plate") { 10 } else { 0 }
+            + if self.gear.contains("coat") { 12 } else { 0 }
     }
 
     pub fn attack(&self) -> i32 {
         let base = self.class.map_or(4, |c| c.base_attack() + self.level() - 1);
         base + if self.gear.contains("sword") { 2 } else { 0 } + if self.gear.contains("steel") { 2 } else { 0 }
+            + if self.gear.contains("scrap") { 3 } else { 0 }
     }
 
     /// Pip covers a role you don't: a Rogue, or a Fighter if you are the Rogue.
@@ -256,8 +258,18 @@ impl Story {
         if !has("pip_joined") {
             return self.objective.clone();
         }
-        let line = if has("ch10_done") {
-            "More of the story is on its way (down the hatch)"
+        let line = if has("ch11_done") {
+            "More of the story is on its way (down the hatch to the Vats)"
+        } else if has("under_seen") {
+            if !has("elder_met") {
+                "Talk to the elder by the fire (the Discards' camp)"
+            } else if !has("seven_met") {
+                "Find the Curator in grey (the camp's east end)"
+            } else {
+                "Open the hatch down to the Vats (the end of the north tunnel)"
+            }
+        } else if has("ch10_done") {
+            "Go down the hatch (the east end)"
         } else if has("ring_seen") {
             if !has("window_seen") {
                 "Look through the window (the glass in the floor)"
@@ -399,7 +411,7 @@ impl Story {
     /// Only the Wyrmwood, the Iron Door, the burnt town, the Mayor's hall (whole) and what lies beyond the door
     /// (the corridor, and the ring beyond it) are left.
     pub fn lost(&self, map: &str) -> bool {
-        self.purged() && !matches!(map, "wyrmwood" | "irondoor" | "burning" | "hall" | "corridor" | "ring")
+        self.purged() && !matches!(map, "wyrmwood" | "irondoor" | "burning" | "hall" | "corridor" | "ring" | "undercroft")
     }
 
     /// A game saved in a place the purge has taken out (an old save, from the town, the Fields, the mine) wakes at
@@ -553,10 +565,18 @@ impl Story {
                 if self.gold >= price {
                     self.gold -= price;
                     self.gear.insert(item.to_string());
-                    if item == "vest" {
-                        self.hp += 8;
+                    match item {
+                        "vest" => self.hp += 8,
+                        "coat" => self.hp += 12,
+                        _ => {}
                     }
-                    out.then.push(say("Smith Harl", "Pleasure doing business. All three hands shake on it."));
+                    if matches!(item, "scrap" | "coat") {
+                        out.then.push(say("Tally", "Pleasure. Don't say where you got it. They keep asking."));
+                    } else {
+                        out.then.push(say("Smith Harl", "Pleasure doing business. All three hands shake on it."));
+                    }
+                } else if matches!(item, "scrap" | "coat") {
+                    out.then.push(Step::Say("Tally", format!("That's {price} gold. You've got {}. I don't do tabs. Tabs get reset.", self.gold)));
                 } else {
                     out.then.push(Step::Say("Smith Harl", format!("That's {price} gold. You've got {}. Rats pay, I hear.", self.gold)));
                 }
@@ -643,6 +663,13 @@ impl Story {
             "sealed_door_open" => self.has("ch9_done"),
             "sentry_down" => self.has("sentry"),
             "hatch_open" => self.has("hatch_open"),
+            // Seven is at the east lamp until he comes with you, and then at the hatch down; the lost calf stands in the
+            // north tunnel until she is found, and then with the camp's cows; the Vats' hatch stands open once he has opened it
+            "seven" => !self.has("seven_met"),
+            "seven_door" => self.has("seven_met"),
+            "calf" => !self.has("calf_found"),
+            "calf_home" => self.has("calf_found"),
+            "vats_hatch_open" => self.has("ch11_done"),
             "gorrin" | "farmer" | "smith" | "bram" | "hilde" | "wenna" | "guard" | "guard_north" if self.purged() => false,
             "gorrin" | "farmer" | "smith" | "bram" => !self.feasting(),
             "sage_1" | "sage_2" | "sage_3" => !self.has(who),
@@ -761,6 +788,16 @@ impl Story {
                 say("Pip", "Benches. Facing the window. Somebody sat here on purpose and watched. I don't like that anybody did."),
                 Step::Goal,
             ],
+            // down the hatch: the Discards' camp
+            "undercroft" if !self.has("under_seen") => vec![
+                Step::Set("under_seen"),
+                line("The ladder drops you into a wide concrete tunnel. The air is warm and smells of hay and hot oil, and bulbs on poles are the only light there is."),
+                line("There are teepees made of sheet metal and tarps, a stall, a fire in an oil drum, and a herd of cows, every one with four eyes, chewing."),
+                say("Pip", "Those are Dunn's cows' cousins. They all looked at me at once. Not one of them blinked, and they've got eight chances."),
+                line("People sit round the fire in coats made of other coats. Each has a face you have seen before. None of them looks at you twice."),
+                say("Pip", "That man has Harl's chin. That kid has my ears. My ears, I'd know them anywhere. Nobody here is nobody."),
+                Step::Goal,
+            ],
             // the burnt town, first seen at first light from the south road
             "burning" if !self.has("purge_seen") => vec![
                 Step::Set("purge_seen"),
@@ -871,6 +908,10 @@ impl Story {
                 say("Pip", "The Mayor gives permits. Probably. He gives a lot of things."),
             ],
             "north" => vec![say("Guard", "The Old Mine is closed. For your safety. Move along, small... villager.")],
+            "under_hatch" if self.has("hatch_open") => return None,
+            "under_hatch" => vec![
+                line("The hatch is shut flush with the floor, ringed in yellow. NO SUBJECTS, it says again, in case you hoped."),
+            ],
             "ring_door" if self.has("ch9_done") => return None,
             "ring_door" => vec![
                 line("The sealed door is shut flush with the wall, and the pale squares come first."),
@@ -921,6 +962,27 @@ impl Story {
         match who {
             "curator" | "guard_1" | "guard_2" => vec![line("They haven't seen you. Keep your head down.")],
             "bram_last" => self.bram_last(),
+            "elder" => self.elder(),
+            "trader" => self.trader(),
+            "kid" => self.kid(),
+            "seven" => self.seven(),
+            "seven_door" if self.has("ch11_done") => vec![
+                say("Seven", "It's open. Please don't look at the log. I'll look at the log. I'll look at it for both of us."),
+            ],
+            "seven_door" => vec![
+                say("Seven", "The hatch is at the end. My hand is ready. Whatever is in the way, I'll be right behind you. I'm very good at being behind people."),
+            ],
+            "calf" if !self.has("strays") => vec![
+                line("A calf with four eyes stands at the far end of the tunnel, backed against the wall. The clones are between you and her, and they've seen you."),
+            ],
+            "calf" => vec![
+                line("The calf lets you take her halter. All four eyes take you in, one pair after the other, and she follows you out of the tunnel as if you were a very tall cow."),
+                Step::Set("calf_found"),
+                Step::Recast,
+            ],
+            "calf_home" => vec![
+                line("Clover chews, and looks at you with one pair of eyes and then the other. She has decided you are fine."),
+            ],
             "sentry_down" => vec![
                 line("The big drone lies on its side before the hatch, its lens gone dull and grey. It doesn't hum any more, and the ring is quieter for it."),
             ],
@@ -1347,7 +1409,7 @@ impl Story {
                 say("Pip", "Nothing real is this tidy. Even the weeds in Hearthvale were untidy on purpose."),
             ],
             "hatch" if self.has("hatch_open") => vec![
-                line("The hatch stands open on a ladder, warm orange light and the smell of hay and hot metal. There is more to come that way, and not yet."),
+                line("The hatch stands open on a ladder, warm orange light and the smell of hay and hot metal. The way down is the hatch itself."),
             ],
             "hatch" if self.has("sentry") => vec![
                 line("You get your fingers under the lip of the hatch and heave. It comes up on a ladder going down, warm orange light, a smell of hay and hot metal, and from a long way off, a cow."),
@@ -1366,6 +1428,134 @@ impl Story {
             ],
             _ => vec![],
         }
+    }
+
+    /// The Discards' camp under the ring: cows, a fire, a stall, a lost calf, and the hatch at the end of the north tunnel
+    /// down to the Vats.
+    fn undercroft(&self, thing: &str) -> Vec<Step> {
+        match thing {
+            "cow_1" | "cow_2" | "cow_3" => vec![
+                line("A cow, chewing. It has four eyes, two over two, and every one of them is looking somewhere different."),
+                say("Pip", "Vet Hollis said four eyes was perfectly normal. He said it too fast. He knew."),
+            ],
+            "teepee" => vec![
+                line("A teepee made of sheet metal and blue tarp, stitched with wire. The door flap is a road sign, bolted on upside down: HEARTHVALE 3 MILES."),
+            ],
+            "fire" => vec![
+                line("An oil drum with a fire in it and a hole cut in the side for the draught. Someone has stood four mugs on the rim, each a different size."),
+                line("You warm your hands, and someone passes you a mug. Health and potions restored."),
+                Step::Rest,
+            ],
+            "hay" => vec![
+                line("Crates of hay, stencilled: COW, 4-EYED (40). Somebody up there ordered the feed and never asked who it was for."),
+            ],
+            "vats_hatch" if self.has("ch11_done") => vec![
+                line("The hatch stands open on cold teal light, and a smell like salt water. More to come that way, and not yet."),
+            ],
+            "vats_hatch" if self.has("seven_met") => vec![
+                line("Seven lays his hand on the plate by the hatch. It reads him, and thinks, and the ring round the hatch goes from slate to teal."),
+                line("The lid lifts on a ladder going down, cold light and a smell like salt water, and from a long way off a pump, slow and steady."),
+                say("Seven", "That logs me. Everyone who looks at the log will know who it was. I'm going to be sick in a minute, and then I'm coming."),
+                say("Pip", "Row nine, third tank from the bright one. We heard you. We're coming."),
+                Step::Set("ch11_done"),
+                Step::Recast,
+                Step::Goal,
+            ],
+            "vats_hatch" => vec![
+                line("A hatch in the floor at the end of the tunnel, ringed in teal paint, shut. A small plate by it wants a Curator's hand."),
+                say("Pip", "We know one Curator. He's a bit shy. Don't hurt him."),
+            ],
+            _ => vec![],
+        }
+    }
+
+    /// The elder: what the Discards are, and what the Threshold Test is, from the other side of it.
+    fn elder(&self) -> Vec<Step> {
+        if !self.has("elder_met") {
+            return vec![
+                say("Elder Nine", "Another one down the ladder. Sit, sit. Nobody comes down that hatch who meant to. We were all nobody, once."),
+                line("She hands you a tin mug of something hot and brown. You and Pip drink it by the fire. Health and potions restored."),
+                Step::Rest,
+                say("Elder Nine", "Discards, they call us. The Curators raise a town from templates. What comes out wrong, or leaves, comes down here."),
+                say("Pip", "You look fine. You look like Farmer Dunn's grandad."),
+                say("Elder Nine", "I am Dunn's grandad, a round or two back. That's what the Test is for, child: raise a town, forbid the forest, and count who crosses."),
+                say("Elder Nine", "Thirty-seven times, they raised it. Whoever crossed was reset, and the ones who got away from the resets are sat round this fire."),
+                say("Elder Nine", "Some of Template B crossed first, every time. You have the look about the eyes."),
+                say("Pip", "There's a woman from the inn. Taken alive. They said the Vats."),
+                say("Elder Nine", "Row nine. The queue runs on Curators' time, and Curators are never late. Go east. A Curator in grey feeds us, and files no report. Ask him."),
+                Step::Set("elder_met"),
+                Step::Goal,
+            ];
+        }
+        if self.has("seven_met") {
+            return vec![
+                say("Elder Nine", "He came with you. Well. A Curator who minds the cows is a Curator who can be taught. Go carefully, and come back for the soup."),
+            ];
+        }
+        vec![say("Elder Nine", "East, past the hay. The one in grey, with the little slate. Don't shout. He doesn't know what to do with it.")]
+    }
+
+    /// Tally's stall: scrap blades and tarp coats, for gold (the same shop as Harl's).
+    fn trader(&self) -> Vec<Step> {
+        let mut s = vec![];
+        if !self.has("trader_met") {
+            s.push(Step::Set("trader_met"));
+            s.push(say("Tally", "Never stolen, only found. Blades from drone casings, coats from tarps. Cash only. Gold, I mean. Gold is the only thing they never reset."));
+        }
+        let mut options: Vec<(String, Vec<Step>)> = vec![];
+        if !self.gear.contains("scrap") {
+            options.push(("Scrap blade, +3 attack (60 gold)".into(), vec![Step::Buy("scrap", 60)]));
+        }
+        if !self.gear.contains("coat") {
+            options.push(("Tarp coat, +12 health (50 gold)".into(), vec![Step::Buy("coat", 50)]));
+        }
+        if options.is_empty() {
+            s.push(say("Tally", "That's the lot. You've bought me out, and the Curators will think the tunnel was robbed."));
+            return s;
+        }
+        s.push(Step::Say("Tally", format!("What'll it be? You've got {} gold.", self.gold)));
+        options.push(("Just looking".into(), vec![say("Tally", "Look all you like. Looking is free. It's the only thing down here that is.")]));
+        s.push(Step::Choose(options));
+        s
+    }
+
+    /// Wick, the kid in goggles: Clover the calf is lost up the north tunnel with something that moans in it.
+    fn kid(&self) -> Vec<Step> {
+        if self.has("kid_paid") {
+            return vec![say("Wick", "Clover won't leave my side now. She's even looking at me with all four eyes. It's a bit much.")];
+        }
+        if self.has("calf_found") {
+            return vec![
+                say("Wick", "You found her! Four of you looking at once, and still she wandered off. Here. It's everything in the tin."),
+                Step::Gold(40),
+                Step::Set("kid_paid"),
+            ];
+        }
+        if self.has("kid_quest") {
+            return vec![say("Wick", "She's still up the north tunnel. Please. She's not clever. She's four-eyed, and none of it helps.")];
+        }
+        vec![
+            say("Wick", "Hey. You fight, don't you? I can tell by how you walk. Like somebody who's lost an argument with a door."),
+            say("Wick", "Clover's gone up the north tunnel, and something's in there that moans. She's a calf. She's got four eyes and no sense."),
+            Step::Set("kid_quest"),
+        ]
+    }
+
+    /// Seven: a junior Curator who loves the exhibit, and has been watching you for years.
+    fn seven(&self) -> Vec<Step> {
+        vec![
+            line("A short Curator in grey overalls stands under the lamp, a little slate held to his chest. He jumps when you come up. Then, slowly, he stops looking afraid, and looks glad."),
+            say("Seven", "You came down. You actually came down. I'm Seven. Junior technician, exhibit care. I'm not supposed to be here, or to know you."),
+            say("Seven", "I typed your name in the margin of the schedule. {name}. Every night shift. It's a good name. I've been saying it into the glass for years."),
+            say("Pip", "The telescope. The warm one, with the card on it. That was you."),
+            say("Seven", "The coin ones stop at the dome's edge, so I took the card off and watched the Fields instead. I've named all of you. You're the first who got this far."),
+            say("Seven", "The sentry set off the alarm. Soon they'll know it was a Subject. Sooner, that it was my badge on the ring's door."),
+            say("Seven", "Your mother's in the Vats. Row nine, third tank from the bright one. The hatch at the end of the north tunnel goes down, and it reads a Curator's hand."),
+            say("Seven", "Mine. It logs who opens it, and then I'm finished here. Come on, before somebody reads the log."),
+            Step::Set("seven_met"),
+            Step::Recast,
+            Step::Goal,
+        ]
     }
 
     /// Reading the third console sounds the alarm: the red light, and the big drone drops in front of the hatch.
@@ -1730,6 +1920,7 @@ impl Story {
             ("burning", _) => self.burning(thing),
             ("corridor", _) => self.corridor(thing),
             ("ring", _) => self.ring(thing),
+            ("undercroft", _) => self.undercroft(thing),
             ("irondoor", "iron_door") if self.has("door_open") => vec![
                 line("The door stands open on a dark way in, and teal light lies along the floor of it. It isn't in any hurry."),
             ],
@@ -2024,6 +2215,10 @@ impl Story {
                 line("One blue hand lies open on the ground, palm up, beside the post by the door."),
                 say("Pip", "That door has no handle. It has a post with a plate on it. The plate wants a hand, and there's a hand."),
                 Step::Goal,
+            ],
+            "strays" => vec![
+                line("The last clone folds up on the concrete, and the tunnel is quiet. They were not made to fight. They were made to be somebody, and sent down when they weren't."),
+                say("Pip", "Don't look at their faces. I looked. One of them was almost my cousin."),
             ],
             "drones_west" => vec![
                 line("The drones' lenses go dark one after the other, and they sink to the floor, humming to themselves."),
@@ -2461,7 +2656,8 @@ mod tests {
         ("Mayor Gorrin", &["gorrin", "gorrin_feast"]), ("Smith Harl", &["smith", "smith_feast"]),
         ("Farmer Dunn", &["farmer", "farmer_feast"]), ("Guard", &["guard", "guard_north"]), ("Vet Hollis", &["vet"]),
         ("Rook", &["rook"]), ("Oswin", &["oswin"]), ("Cobb", &["cobb"]), ("Pip", &["pip", "pip_gate"]),
-        ("Curator", &["curator"]), ("Curator Guard", &["guard_1", "guard_2"]),
+        ("Curator", &["curator"]), ("Curator Guard", &["guard_1", "guard_2"]), ("Elder Nine", &["elder"]), ("Tally", &["trader"]),
+        ("Wick", &["kid"]), ("Seven", &["seven", "seven_door"]),
     ];
 
     /// Every line, with the lines decided when reached (`Then`) worked out, and the ones behind each choice.
@@ -2530,6 +2726,7 @@ mod tests {
             ("Smith Harl", "smith"), ("Farmer Dunn", "farmer"), ("Guard", "guard_north"), ("Vet Hollis", "vet"),
             ("Rook", "rook"), ("Oswin", "oswin"), ("Cobb", "cobb"), ("Pip", "pip"), ("Curator", "curator"),
             ("Curator Guard", "guard_1"),
+            ("Elder Nine", "elder"), ("Tally", "trader"), ("Wick", "kid"), ("Seven", "seven"),
         ];
         let source = include_str!("story.rs");
         for part in source.split("say(\"").skip(1).chain(source.split("Step::Say(\"").skip(1)) {
@@ -2598,6 +2795,13 @@ mod tests {
         &["console_3", "alarm"],
         &["sentry"],
         &["hatch_open", "ch10_done"],
+        &["under_seen"],
+        &["elder_met", "trader_met"],
+        &["kid_quest"],
+        &["strays"],
+        &["calf_found", "kid_paid"],
+        &["seven_met"],
+        &["ch11_done"],
     ];
 
     fn walk(steps: &[Step], story: &Story) {
@@ -2634,7 +2838,7 @@ mod tests {
                 story.class = Some(Class::Mage);
             }
             story.flags.extend(flags.iter().map(|f| f.to_string()));
-            for who in ["bram_last", "bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "guard_north", "vet", "whiskers", "sage_1", "rook", "oswin", "cobb", "pick", "drone"] {
+            for who in ["bram_last", "bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "guard_north", "vet", "whiskers", "sage_1", "rook", "oswin", "cobb", "pick", "drone", "elder", "trader", "kid", "seven", "seven_door", "calf", "calf_home"] {
                 walk(&story.talk(who), &story);
             }
             for map in crate::map::MAP_NAMES {
@@ -2644,7 +2848,7 @@ mod tests {
                     walk(&story.look(&t.name, map), &story);
                 }
             }
-            for road in ["north", "east_road", "west", "woods", "river", "shaft", "south", "grey_door", "ring_door"] {
+            for road in ["north", "east_road", "west", "woods", "river", "shaft", "south", "grey_door", "ring_door", "under_hatch"] {
                 walk(&story.road_closed(road).unwrap_or_default(), &story);
             }
             for fight in crate::battle::rules::FIGHTS {
@@ -2709,7 +2913,7 @@ mod tests {
         };
         let pip = story.pip_gate();
         apply(&mut story, pip);
-        for _ in 0..60 {
+        for _ in 0..90 {
             let goal = story.objective.clone();
             if goal.starts_with("More of the story") {
                 return;
@@ -2814,6 +3018,15 @@ mod tests {
                 story.won("sentry")
             } else if goal.starts_with("Look at the hatch") {
                 story.look("hatch", "ring")
+            } else if goal.starts_with("Go down the hatch") {
+                assert!(story.road_closed("under_hatch").is_none(), "the hatch is shut");
+                story.arrive("undercroft", "under_hatch")
+            } else if goal.starts_with("Talk to the elder") {
+                story.talk("elder")
+            } else if goal.starts_with("Find the Curator in grey") {
+                story.talk("seven")
+            } else if goal.starts_with("Open the hatch down") {
+                story.look("vats_hatch", "undercroft")
             } else if goal.contains("grey door") {
                 story.look("iron_door", "irondoor")
             } else if goal.contains("Hide in the bush") || goal.contains("Stay down") {

@@ -450,6 +450,7 @@ fn draw(
         "wyrmwood" | "irondoor" => "textures/ui/battle_wyrm.png",
         "hearthvale" | "burning" => "textures/ui/battle_yard.png",
         "ring" => "textures/ui/battle_ring.png",
+        "undercroft" => "textures/ui/battle_under.png",
         _ => "textures/ui/battle_cellar.png",
     };
     // its top rows (sky, a back wall, a tree line) just above the screen's top, so the scenery shows behind the

@@ -157,3 +157,25 @@ below the ring.
 and held below; that somebody up here names subjects. Not yet known: who that is (Seven), the Discards, what lies down the hatch
 (warm light, hay, a cow).
 
+
+
+## Facts from chapter 11 (the Undercroft)
+
+**The camp.** Down the ring's hatch (a ladder, west end of the Undercroft): a wide concrete maintenance tunnel lit only by warm bulbs
+on poles and an oil-drum fire (the map is dark; the lamps and the fire light the ground and whoever stands by them). Three teepees of
+sheet metal and tarp (the door flap is a road sign: HEARTHVALE 3 MILES), Tally's stall, crates of hay stencilled COW, 4-EYED (40), and
+four-eyed cows (three to look at, plus Clover the calf once found). A north tunnel runs to a hatch ringed in teal paint, down to the Vats.
+**The Discards.** Clones rejected for defects or escaped; they wear the faces of villagers from earlier iterations (the elder is Dunn's
+grandad "a round or two back", the trader has Harl's chin, the kid Wick has Pip's ears). Elder Nine tells the Threshold Test from the
+other side: a town raised from templates, the forest forbidden, whoever crossed was reset, thirty-seven times; some of Template B crossed
+first every time ("you have the look about the eyes"). The four-eyed cows are the Curators' failed herd; Vet Hollis's "perfectly normal" was
+a man who knew.
+**Seven.** A junior Curator technician (exhibit care) who feeds the Discards and files no report. He typed the hero's name in console 1's
+margin and wore the coin telescope's stand smooth, watching the Fields; he has named every iteration. He comes with you (`seven_met`):
+he stands at the Vats' hatch and opens it with his hand, which logs him. Companion in the story only until a later area decides whether
+the party grows to three in fights.
+**Who knows what now.** You and Pip know the Discards are clones like you; that Hilde is in row nine of the Vats, "third tank from the
+lit one"; that the Vats' hatch reads a Curator's hand and logs it, so the Curators will know. Not yet known: what the Vats hold besides
+Hilde, what Captain Vess is for. Hilde is not rescued yet; the Vats are the next area.
+**Running oddities (more).** The shop is a Discard's stall; the failed clones in the north tunnel were "sent down when they weren't
+somebody"; the dark map is lit by lamps, so what stands in their light is lit (smoke test).

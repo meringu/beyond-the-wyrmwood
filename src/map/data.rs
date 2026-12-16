@@ -126,6 +126,7 @@ maps!(
     "burning",
     "corridor",
     "ring",
+    "undercroft",
     "home",
     "inn",
     "cellar",

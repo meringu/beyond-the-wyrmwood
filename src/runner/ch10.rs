@@ -14,7 +14,7 @@ pub const AREA: Area = Area {
         ("Read the consoles", Target::Look("ring", "console_1")),
         ("Get past the drone at the hatch", Target::Fight("ring", &["sentry"])),
         ("Look at the hatch", Target::Look("ring", "hatch")),
-        ("More of the story is on its way", Target::Done),
+        ("Go down the hatch", Target::Door("ring", "under_hatch")),
     ],
     bosses: &[Boss { fight: "sentry", map: "ring", remains: Some("sentry_down"), leaves: "" }],
     speakers: &[],
@@ -65,9 +65,9 @@ fn play(r: &mut Run) {
     r.talk("sentry_down").said("lies on its side");
     r.reload().on("ring").present("ring", "sentry_down", true).foe("sentry", false);
     r.look("hatch").said("a cow").has(&["hatch_open", "ch10_done"]).present("ring", "hatch_open", true);
-    r.goal("More of the story is on its way (down the hatch)").checkpoint("ring-end");
+    r.goal("Go down the hatch (the east end)").checkpoint("ring-end");
     r.reload().on("ring").present("ring", "hatch_open", true).present("ring", "sentry_down", true);
-    r.look("hatch").said("not yet");
+    r.look("hatch").said("way down is the hatch");
     // the road back both ways
     r.go("ring_door").on("corridor").go("ring_door").on("ring");
     r.travel("irondoor").on("irondoor");

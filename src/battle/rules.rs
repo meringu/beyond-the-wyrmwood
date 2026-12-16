@@ -424,6 +424,22 @@ const SENTRY: &[Move] = &[
     Move::Charge("Its coils whine"),
     Move::All("SWEEP FIRE", 13),
 ];
+/// A failed clone in the Undercroft's north tunnel: a face that didn't settle, a hand of the wrong shape. It wails
+/// after it winds up.
+const CLONE: &[Move] = &[
+    Move::Hit("Lurches at you", 12),
+    Move::Hit("Swipes with a wrong-shaped hand", 12),
+    Move::Charge("Its three eyes roll"),
+    Move::Big("WAIL", 20),
+];
+/// A clone blob: a heap of somebody that folds up round what it hits.
+const BLOB: &[Move] = &[
+    Move::Hit("Slops over you", 10),
+    Move::Guard("Folds in on itself"),
+    Move::Hit("Slops over you", 10),
+];
+pub const CLONE_SPRITE: &str = "textures/vats/failed_clone.png";
+pub const BLOB_SPRITE: &str = "textures/vats/clone_blob.png";
 pub const DRONE_SPRITE: &str = "textures/ring/security_drone.png";
 pub const STRAGGLER_SPRITE: &str = "textures/irondoor/curator_foe.png";
 pub const WISP_SPRITE: &str = "textures/wyrmwood/wisp.png";
@@ -522,6 +538,21 @@ fn thorn_beast() -> Fighter {
     t
 }
 
+/// A failed clone: slow, strong, weak to a hard blow.
+fn clone(n: usize) -> Fighter {
+    let mut c = foe("Failed clone", CLONE_SPRITE, 50, 8, Some(Kind::Strike), CLONE);
+    c.def = 1;
+    c.step = n;
+    c
+}
+
+/// A clone blob: it soaks and folds. Water breaks it up.
+fn blob(n: usize) -> Fighter {
+    let mut b = foe("Clone blob", BLOB_SPRITE, 56, 8, Some(Kind::Water), BLOB);
+    b.step = n;
+    b
+}
+
 /// A security drone: it patrols in pairs. Water shorts it out.
 fn drone(n: usize) -> Fighter {
     let mut d = foe("Security drone", DRONE_SPRITE, 52, 8, Some(Kind::Water), DRONE);
@@ -600,6 +631,7 @@ pub fn reward(id: &str) -> (i32, i32) {
         "straggler" => (50, 110),
         "drones_west" | "drones_east" => (18, 60),
         "sentry" => (70, 130),
+        "strays" => (40, 120),
         _ => (3, 3),
     }
 }
@@ -662,7 +694,7 @@ pub fn finish(fight: &Fight, story: &mut Story) -> Finished {
 }
 
 /// Every fight there is, in the order a player meets them.
-pub const FIGHTS: [&str; 34] = [
+pub const FIGHTS: [&str; 35] = [
     "dummy",
     "rats_1",
     "rats_2",
@@ -697,6 +729,7 @@ pub const FIGHTS: [&str; 34] = [
     "drones_west",
     "drones_east",
     "sentry",
+    "strays",
 ];
 
 impl Fight {
@@ -765,6 +798,7 @@ impl Fight {
                 fighters.push(boss);
             }
             "drones_west" | "drones_east" => fighters.extend([drone(0), drone(2)]),
+            "strays" => fighters.extend([clone(0), blob(1), clone(2)]),
             "sentry" => {
                 let mut boss = foe("Sentry drone", DRONE_SPRITE, 250, 18, Some(Kind::Water), SENTRY);
                 boss.def = 3;
@@ -816,6 +850,7 @@ impl Fight {
             "warden" => "The Thorn Warden rises out of the moss. The stones round it hum, very low.".into(),
             "straggler" => "The Curator raises his rod. \"You are not on the list of persons,\" he says, almost kindly.".into(),
             "drones_west" | "drones_east" => "Security drones! Two lenses swing round together, politely, like a pair of bank clerks.".into(),
+            "strays" => "Failed clones! Three faces that never settled, and a heap of somebody beside them. They turn, all together, like a herd.".into(),
             "sentry" => "The sentry drone is twice the size of the others. Its lens narrows to a slit, and the red light on the ceiling stays red.".into(),
             "pip_duel" => "The Harvest Tournament! Pip bows, very low, and nearly falls over.".into(),
             _ => "Rats! They look hungry, and slightly offended.".into(),
@@ -1707,6 +1742,23 @@ mod tests {
             let (out, turns, hp, _) = sensible(&s, "sentry");
             println!("{class:?} L{} sentry with no walkway fights: {out:?} in {turns} turns, {hp} hp left", s.level());
             assert_eq!(out, Outcome::Won, "{class:?} L{} lost the sentry without the walkway fights", s.level());
+        }
+    }
+
+    /// The Undercroft's strays (two failed clones and a blob in the north tunnel) are winnable by every class at the
+    /// level the story has by then, coming in at two thirds health with two potions, sensibly or as the playtest plays.
+    #[test]
+    fn the_undercroft_strays_are_winnable() {
+        for class in Class::ALL {
+            let mut s = story_for(class, "strays");
+            s.hp = s.max_hp() * 2 / 3;
+            s.pip_hp = s.pip_max_hp() * 2 / 3;
+            s.potions = 2;
+            for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+                let (out, turns, hp, _) = play(&s, "strays");
+                println!("{class:?} L{} strays {how}: {out:?} in {turns} turns, {hp} hp left", s.level());
+                assert_eq!(out, Outcome::Won, "{class:?} L{} lost the strays playing {how}", s.level());
+            }
         }
     }
 

@@ -244,6 +244,24 @@ def ring():
     im.save(os.path.join(OUT, "battle_ring.png"))
 
 
+def under():
+    """The Undercroft: concrete floor, a rusty pipe wall with valves, warm bulbs on poles, hay and a scrap teepee."""
+    s = Scene("under_top", cols=W // 16, rows=H // 16, w=W, h=H)
+    s.areas = [("under_floor", lambda x, y: y >= 6)]
+    im, _ = s.ground()
+    face = T("objects/under_face.png")
+    for x in range(0, W, 16):
+        im.alpha_composite(face, (x, 108 - face.height))
+    for x in range(30, W - 30, 110):
+        im.alpha_composite(T("undercroft/pipe_valve.png"), (x, 108 - 32))
+    for x, name in ((20, "scrap_teepee"), (170, "hay_crate"), (300, "scrap_teepee_blue"), (430, "hay_crate"), (560, "scrap_pile")):
+        spr = T(f"undercroft/{name}.png")
+        im.alpha_composite(spr, (x, 142 - spr.height))
+    for x in (110, 250, 400, 520):
+        im.alpha_composite(T("undercroft/work_lamp.png"), (x, 150 - 32))
+    im.save(os.path.join(OUT, "battle_under.png"))
+
+
 # The rows of a backdrop a phone held sideways shows behind the fighters' heads. Scenery has to be there, not above
 # it (the first woods backdrop put its trees above, and its fights looked like an empty lawn).
 SHOWN = (90, 170)
@@ -256,7 +274,7 @@ def check(name):
     return None if plain < 0.8 else f"battle_{name}.png: the part a phone shows is {plain:.0%} bare ground"
 
 
-ALL = {"yard": yard, "cellar": cellar, "fields": fields, "woods": woods, "river": river, "hill": hill, "mine": mine, "wyrm": wyrm, "ring": ring}
+ALL = {"yard": yard, "cellar": cellar, "fields": fields, "woods": woods, "river": river, "hill": hill, "mine": mine, "wyrm": wyrm, "ring": ring, "under": under}
 
 if __name__ == "__main__":
     import sys
