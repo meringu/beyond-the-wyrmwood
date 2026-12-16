@@ -156,6 +156,18 @@ A fourth fresh reviewer: one borderline serious finding and eighteen small ones.
 - The burnt pond is black inside its banks. Dad's feast place is beside the table, not in it.
 - "The south trail" home went west. Dad's log is from the night you left.
 
+## The sixth look
+
+A fifth fresh reviewer: three serious findings (two of them in the story) and nine small ones. All fixed.
+
+- Pip's diary used your name before you had one, and the goal said to meet Pip while Pip was walking behind you. Both
+  are now tests.
+- The dark round the dome door in the deep mine follows the door, with no grey box round it.
+- The moon's dark side is the sky. The boar lying down is the boar that fought. The guards' spears have no green cloud.
+- The mine's notice, and the B on the dead tree, are drawn.
+- Elder Nine has a chin and a scarf. The spares in the Vats' hall are Dunn, Harl and Wenna: the first Dad is in row nine.
+- Pip only mentions the telescope and the tree if you looked at them, and remembers who won the tournament.
+
 ## The list to check (new art, and all of it before a release)
 
 Run `python3 tools/art/review.py /tmp/rv` and look at every sheet; then look at every `docs/images/<level>-map.png`.
@@ -176,3 +188,6 @@ Run `python3 tools/art/review.py /tmp/rv` and look at every sheet; then look at 
 - A full-screen picture uses the same drawings as the maps, and shows what its line says: how dark, how many, who.
 - The same creature on the map, in its fight and lying beaten is recognisably the same creature.
 - When a line says something changes (opens, goes red, shuts), the map changes on that line.
+- A line that looks back ("that was you!", "my rematch") checks that it happened: optional looks and lost fights have two
+  versions.
+- Everything you can look at is drawn, however small.

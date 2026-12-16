@@ -40,9 +40,9 @@ def overlay(s):
         return None
     from PIL import Image
     ls, radius = lights(s), getattr(s, "radius", RADIUS)
-    boxes = [(x, b - spr.height, x + spr.width, b) for n, spr, x, b in s.objects if n in SET_IN_ROCK]
-    lamps = {(x + i, b - spr.height + j) for n, spr, x, b in s.objects if n == "lantern"
-             for i in range(spr.width) for j in range(spr.height) if spr.getpixel((i, j))[3]}
+    drawn = lambda names: {(x + i, b - spr.height + j) for n, spr, x, b in s.objects if n in names
+                           for i in range(spr.width) for j in range(spr.height) if spr.getpixel((i, j))[3]}
+    inset, lamps = drawn(SET_IN_ROCK), drawn({"lantern"})
     im = Image.new("RGBA", (s.w, s.h), (0, 0, 0, 0))
     px = im.load()
     for y in range(s.h):
@@ -50,7 +50,7 @@ def overlay(s):
             d = min(((x - lx) ** 2 + (y - ly) ** 2) ** 0.5 for lx, ly in ls) if ls else 1e9
             d += 3 if (x + y) % 2 else -3
             k = 0 if d < radius else 1 if d < 2 * radius else 2
-            if any(x0 <= x < x1 and y0 <= y < y1 for x0, y0, x1, y1 in boxes):
+            if (x, y) in inset:
                 k = min(k, 1)  # a thing set into the rock (the grey door) is part of the room, not the rock's dark
             elif s.terrain((x + 8) // 16, (y + 8) // 16) == "rock":
                 k = 0 if (x, y) in lamps else 2

@@ -562,7 +562,8 @@ def mine():
     s.put("scrap", "mine/scrap.png", 552, 200)
     s.put("crate", "hearthvale/crate.png", 72, 150)
     s.put("barrel", "hearthvale/barrel.png", 132, 136)
-    lanterns(s, [(322, 400), (366, 400), (232, 252), (456, 252), (104, 140), (560, 120), (272, 56), (424, 56)])
+    lanterns(s, [(366, 400), (232, 252), (456, 252), (104, 140), (560, 120), (272, 56), (424, 56)])
+    s.put("lantern", "mine/lantern_notice.png", 322, 400)
     people = [("pick", "mine/pick.png", 100, 176), ("rockfall", "mine/rockfall.png", 350, 82)]   # until you have dug down
     things = [("notice", 328, 404), ("mine_cart", 228, 292), ("scrap", 560, 204), ("ore_rock", 626, 132),
               ("crate", 80, 154)]
@@ -642,7 +643,7 @@ def wyrmwood():
     # the edge: a warning, glowing mushrooms
     s.put("signpost", wy("turn_back"), 180, 76)
     # the tree with the letter cut in it, at the trail's second bend
-    s.put("carved_tree", wy("twisted_tree"), 408, 176)
+    s.put("carved_tree", wy("carved_tree"), 408, 176)
     # two rings of glowing mushrooms: places to rest (west on the trail, and east before the stone circle)
     s.put("mushroom_ring", wy("mushroom_ring"), 258, 476)
     s.put("mushroom_ring_east", wy("mushroom_ring"), 606, 388)
@@ -886,15 +887,16 @@ def vats():
             s.put("glow_pipe", "objects/glow_pipe.png", x, 152)
     s.put("ladder", "mine/ladder.png", 24, 134)
     vat = lambda n, x, b, name=None: s.put(name or "vat", f"vats/{n}.png", x, b)
-    for n, x in (("vat_farmer", 72), ("vat_farmer", 112), ("vat_bram", 152)):            # row one, the west wing
+    # (no spare Dad in the hall: the first one is in row nine, where you and Pip stop for him)
+    for n, x in (("vat_farmer", 72), ("vat_farmer", 112), ("vat_smith", 152)):            # row one, the west wing
         vat(n, x, 128, "vat_farmer" if x == 112 else None)
-    for n, x in (("vat_bram", 256), ("vat", 296), ("vat_farmer", 376), ("vat_bram", 416)):   # the hall's back wall
+    for n, x in (("vat_wenna", 256), ("vat", 296), ("vat_farmer", 376), ("vat_smith", 416)):   # the hall's back wall
         vat(n, x, 256)
-    for n, x in (("vat_farmer", 48), ("vat_bram", 88), ("vat", 128), ("vat_broken", 168)):   # standing free, west
+    for n, x in (("vat_farmer", 48), ("vat_wenna", 88), ("vat", 128), ("vat_broken", 168)):   # standing free, west
         vat(n, x, 336, "vat_broken" if n == "vat_broken" else None)
-    for n, x in (("vat_bram", 504), ("vat", 544), ("vat_farmer", 584), ("vat_bram", 624)):   # and east
+    for n, x in (("vat_smith", 504), ("vat", 544), ("vat_farmer", 584), ("vat_wenna", 624)):   # and east
         vat(n, x, 336)
-    for n, x in (("vat", 480), ("vat_bram", 520)):                                # row eight, by the shutter
+    for n, x in (("vat", 480), ("vat_smith", 520)):                                # row eight, by the shutter
         vat(n, x, 128)
     s.put("shutter", "vats/shutter.png", 576, VATS_WALL)
     s.put("valve_west", "vats/valve.png", 208, VATS_WALL)

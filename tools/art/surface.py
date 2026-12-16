@@ -101,7 +101,10 @@ def sky(im, d, horizon, seed=3):
     for _ in range(140):
         x, y = rng.randrange(im.width), rng.randrange(int(horizon * 0.6))
         im.putpixel((x, y), px(rng.choice(("bone", "mist", "ice"))))
-    d.ellipse((70, 26, 118, 74), fill=px("mist")); d.ellipse((84, 22, 126, 66), fill=px("bruise"))
+    behind = im.copy()                              # the moon's dark side is the sky itself, not a disc laid over it
+    d.ellipse((70, 26, 118, 74), fill=px("mist"))
+    shade = Image.new("L", im.size); ImageDraw.Draw(shade).ellipse((84, 22, 126, 66), fill=255)
+    im.paste(behind, (0, 0), shade)
     for x, y, r in ((76, 48, 2), (82, 60, 3)):
         d.ellipse((x - r, y - r, x + r, y + r), fill=px("ice"))
     d.ellipse((352, 60, 370, 78), fill=px("ice")); d.ellipse((355, 62, 362, 69), fill=px("bone"))

@@ -265,3 +265,8 @@ his face at his side in the fight. Cobb stands; he doesn't sit. TURN BACK has a 
 marched off. The ring's light strip is red (`alarm_light`) from the third console until the sentry falls. The way home from the
 Iron Door is the trail west. Dad's gold log is the night of the Harvest Feast, just after you leave. Logs 9 and 22 end in
 TOWN BURNED too. The standing stones are as tall as you. The burnt pond's water is black.
+
+**From the sixth review.** Pip follows you from the east end of the street on, so you fight Pip by the dummy, you don't meet Pip
+there. The spares in the Vats' hall are Dunn, Harl and Wenna; the only spare Dad is in row nine. The shutter doesn't move until
+both valves are shut. The mine's notice hangs on the left lantern at its mouth. Dad's B is on a bare patch of the dead tree.
+`carved_seen` and `viewer_seen` remember whether you looked at the B and the telescope.

@@ -485,7 +485,7 @@ impl Story {
             } else if !has("feast") {
                 "Go to the Harvest Feast (the inn)"
             } else if !has("pip_duel") {
-                "Meet Pip at the training dummy (the yard)"
+                "Fight Pip by the training dummy (the yard)"
             } else {
                 "Talk to Dad, in private (home)"
             }
@@ -1732,6 +1732,7 @@ impl Story {
             "viewer" => vec![
                 line("The telescope, with its card: OUT OF ORDER. It works. Through it you can see one burnt roof at a time. The eyepiece is warm."),
                 say("Pip", "Somebody's been using it. And they put the card up so nobody else would."),
+                Step::Set("viewer_seen"),
             ],
             "planter" => vec![
                 line("A planter of small, perfect shrubs, each exactly the height of the last."),
@@ -1809,9 +1810,9 @@ impl Story {
             ];
         }
         vec![line(if self.has("valve_west") {
-            "The shutter has come up a hand's width and stuck. The valve in this wing, the east one, still holds it."
+            "The shutter shudders, but it stays down. The valve in this wing, the east one, still holds it."
         } else if self.has("valve_east") {
-            "The shutter has come up a hand's width and stuck. The valve at the far end of the west wing still holds it."
+            "The shutter shudders, but it stays down. The valve at the far end of the west wing still holds it."
         } else {
             "The shutter is down. Both valves still hold it: one on this wing's wall, one at the far end of the west wing."
         })]
@@ -2100,7 +2101,11 @@ impl Story {
                 line("You touch the cube. HEARTHVALE 19."),
                 line("The same man walks in the Wyrmwood, at night. He has got a long way. He takes out a knife and cuts a letter into a dead tree: B."),
                 line("He says it's so the next one knows it can be done. FOREST CROSSED. TOWN BURNED."),
-                say("Pip", "The B on the dead tree! That was him. He left it there for us."),
+                say("Pip", if self.has("carved_seen") {
+                    "The B on the dead tree! That was him. He left it there for us."
+                } else {
+                    "We walked right past that tree! He left it there for us, and we never saw it."
+                }),
                 Step::Set("log_2"),
                 Step::Then(|s: &Story| s.logs_played()),
             ],
@@ -2298,7 +2303,11 @@ impl Story {
             line("A short Curator in grey overalls stands under the lamp, holding a slate to his chest. He jumps when he sees you. Then he looks glad."),
             say("Seven", "It's you. It's really you. I'm Seven. I look after the exhibit. That is, I looked after Hearthvale."),
             say("Seven", "I typed your name on the schedule. {name}. I'm only supposed to use the number, but you all have names. I've watched you since you woke up."),
-            say("Pip", "The warm telescope, with the card on it. That was you!"),
+            say("Pip", if self.has("viewer_seen") {
+                "The warm telescope, with the card on it. That was you!"
+            } else {
+                "The name on the screen! That was you!"
+            }),
             say("Seven", "I never wanted it burned. Nobody asks a junior technician. So I bring these people food, and I don't write it down."),
             say("Seven", "Your mother is in the Vats, below us. Row nine, the third tank from the bright one. The hatch is at the end of the north tunnel, and it only opens for a Curator's hand."),
             say("Seven", "I'll open it. It will write down that it was me, and then I can't go back. ...Yes. I'll open it. Come on."),
@@ -2361,7 +2370,7 @@ impl Story {
             "well" => vec![line("The well. The rope has burnt through, and far down the water lies black with ash.")],
             "training_dummy" => vec![
                 line("The dummy stands in the yard, scorched down one side, still ready."),
-                say("Pip", "Best of one, no help. I never did get my rematch."),
+                say("Pip", if self.has("duel_lost") { "Best of one, no help. I never did give you your rematch." } else { "Best of one, no help. I never did get my rematch." }),
             ],
             "signpost" => vec![line("The signpost, black but standing: WEST: Millrun. EAST: the Fields. NORTH: Old Mine. Every arm points into smoke.")],
             "market_stall" => vec![line("The market stall, its awning scorched and torn along the edge. Nobody is selling anything.")],
@@ -2579,7 +2588,7 @@ impl Story {
             return s;
         }
         if self.has("feast") && !self.has("pip_duel") {
-            s.push(say("Hilde", "Go on, the training yard, by the dummy. Pip's been stretching since the soup."));
+            s.push(say("Hilde", "Go on, the training yard, by the dummy. Pip hasn't sat still since the soup."));
             return s;
         }
         if self.has("spit") && !self.has("ch5_done") {
@@ -2731,7 +2740,7 @@ impl Story {
                 Step::Fight("dummy"),
             ],
             (_, "training_dummy") if self.has("feast") && !self.has("pip_duel") => vec![
-                line("Pip stretches by the dummy, loudly, so the whole square can hear."),
+                line("Pip stretches, loudly, so the whole square can hear."),
                 say("Pip", "Best of one. You and me, no help. Keep your potions, I'm not a monster. Ready?"),
                 Step::Fight("pip_duel"),
             ],
@@ -2811,6 +2820,7 @@ impl Story {
                 line("A letter is cut into the bark of the dead tree: a B, deep and square. The bark has grown thick round it."),
                 line("It's old. Much older than you. It's at about the height of Dad's shoulder."),
                 say("Pip", "Lots of things start with B. Boar. Bess. Bram. ...Bad idea."),
+                Step::Set("carved_seen"),
             ],
             ("wyrmwood", "mushroom_ring" | "mushroom_ring_east") => vec![
                 line("A ring of violet mushrooms, each one exactly as far from the next. The moss inside it is dry and warm."),
@@ -2920,7 +2930,11 @@ impl Story {
             ],
             ("pips_house", "chest") if !self.has("chest_pip") => vec![
                 Step::Set("chest_pip"),
-                line("Pip's diary. 'Day 1 of being {name}'s rival. They don't know yet.' Underneath it, 10 gold."),
+                line(if self.named() {
+                    "Pip's diary. 'Day 1 of being {name}'s rival. They don't know yet.' Underneath it, 10 gold."
+                } else {
+                    "Pip's diary. 'Day 1 of being next door's rival. They don't know yet.' Underneath it, 10 gold."
+                }),
                 Step::Gold(10),
             ],
             (_, "chest") => vec![line("Empty.")],
@@ -3161,6 +3175,24 @@ mod tests {
     }
 
     use super::*;
+
+    /// Until you have told Elder Wenna your name, nothing in the village may use it ("Day 1 of being you's rival").
+    #[test]
+    fn nobody_uses_a_name_you_have_not_given() {
+        let story = Story::default();
+        for map in ["hearthvale", "home", "pips_house", "inn", "smithy", "mayors_hall", "wennas_cottage"] {
+            let level = crate::map::get(map);
+            let people = level.people.iter().filter(|p| story.present(map, &p.name)).map(|p| (&p.name, story.talk(&p.name)));
+            let things = level.things.iter().map(|t| (&t.name, story.look(&t.name, map)));
+            for (name, steps) in people.chain(things) {
+                for step in steps {
+                    if let Step::Say(_, text) = step {
+                        assert!(!text.contains("{name}"), "{map}: {name} says your name before you do: {text}");
+                    }
+                }
+            }
+        }
+    }
 
     /// Where a named person, thing, door, foe or object stands on a map (game coordinates, y up): a person's or
     /// foe's feet, a thing's spot, a door's spot, an object's bottom middle.

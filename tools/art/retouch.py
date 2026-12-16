@@ -711,8 +711,66 @@ def fifth_look():
     save(viewer, "ring/viewer")
 
 
+def sixth_look():
+    for way in ("south", "south-east", "south-west", "north", "north-east", "north-west", "east", "west"):
+        path = f"irondoor/characters/curator_guard_{way}"
+        im = load(path)                                # the spear's point: an ink edge, and no green cloud by it
+        green = (NAMED["moss"], NAMED["vat"])
+        light = (NAMED["ice"], NAMED["sky"], NAMED["glow"], NAMED["bone"])
+        src = im.copy()
+        for y in range(13):
+            for x in range(32):
+                c = src.getpixel((x, y))
+                if not c[3] or c[:3] not in green:
+                    continue
+                if way == "east" and 12 <= x <= 16 and y >= 8:       # his head shows through there
+                    im.putpixel((x, y), px("dusk" if y > 8 else "sky"))
+                    continue
+                by = any(0 <= x + i < 32 and 0 <= y + j < 32 and src.getpixel((x + i, y + j))[3] and src.getpixel((x + i, y + j))[:3] in light
+                         for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                im.putpixel((x, y), px("sky") if c[:3] == NAMED["vat"] else px("ink") if by else CLEAR)
+        for x, y in {"north-west": ((25, 3), (26, 4)), "south-west": ((17, 5),)}.get(way, ()):   # stray dots
+            im.putpixel((x, y), CLEAR)
+        save(im, path)
+    for way, x0, x1 in (("south", 13, 18), ("south-east", 14, 19), ("south-west", 12, 17), ("east", 16, 19), ("west", 12, 15)):
+        path = f"undercroft/characters/discard_elder_{way}"
+        im = load(path)                                # a chin, and a blue scarf under it, where the grey read as a beard
+        for x in range(32):
+            for y in (13, 14, 15):
+                c = im.getpixel((x, y))
+                if x0 <= x <= x1 and c[3] and c[:3] in (NAMED["slate"], NAMED["stone"], NAMED["bruise"], NAMED["dusk"]):
+                    im.putpixel((x, y), px("skin" if y == 13 and x0 < x < x1 else "dusk" if y < 15 else "night"))
+        save(im, path)
+    chief = load("woods/boar_chief")                   # the same boar, down on its belly with its eyes shut
+    d = ImageDraw.Draw(chief)
+    d.rectangle((15, 19, 18, 21), fill=px("timber")); d.line((14, 21, 17, 21), fill=px("ink"))
+    d.rectangle((19, 19, 22, 21), fill=px("oak")); d.line((19, 21, 22, 21), fill=px("ink")); d.line((19, 20, 21, 20), fill=px("timber"))
+    down = shrink(chief, set(range(34, 43)))
+    for x in range(down.width):                        # its belly on the ground: the cut closed with a line
+        ys = [y for y in range(down.height) if down.getpixel((x, y))[3]]
+        if ys and down.getpixel((x, ys[-1]))[:3] != NAMED["ink"]:
+            down.putpixel((x, ys[-1]), px("ink"))
+    for x0, y0, x1, y1, at in ((7, 38, 15, 43, 31), (33, 37, 41, 42, 31)):   # and its other feet, tucked under
+        down.alpha_composite(chief.crop((x0, y0, x1 + 1, y1 + 1)), (x0, at))
+    save(down, "woods/boar_lying")
+    post = load("mine/lantern")                        # the mine's notice, nailed to the lantern post at the mouth
+    d = ImageDraw.Draw(post)
+    d.rectangle((0, 17, 10, 28), fill=px("sand"), outline=px("ink"))
+    d.line((2, 19, 8, 19), fill=px("brick")); d.line((2, 20, 8, 20), fill=px("brick"))
+    for y, x in ((22, 8), (24, 7), (26, 5)):
+        d.line((2, y, x, y), fill=px("bark"))
+    save(post, "mine/lantern_notice")
+    tree = load("wyrmwood/twisted_tree")               # the dead tree Dad cut his B into, pale in the bark
+    d = ImageDraw.Draw(tree)                           # (the trunk is thin: the bark is off round the letter)
+    d.rectangle((15, 28, 21, 32), fill=px("straw")); d.rectangle((16, 26, 20, 34), fill=px("straw")); d.rectangle((16, 27, 20, 33), fill=px("sand"))
+    for i, row in enumerate(("XX.", "X.X", "XX.", "X.X", "XX.")):
+        for j, c in enumerate(row):
+            if c == "X":
+                tree.putpixel((17 + j, 28 + i), px("ink"))
+    save(tree, "wyrmwood/carved_tree")
+
+
 def third_look():
-    save(cut(pick("boar_lying_2")), "woods/boar_lying")
     save(cut(pick("rockfall_1")), "mine/rockfall")
     cart = cut(pick("specimen_cart_3"))
     save(cart, "vats/specimen_cart")
@@ -813,7 +871,7 @@ def main():
     cow(); calf(); whiskers(); smith(); rust_golem()
     mayors_hall(); inn(); smithy(); market_stall(); crate(); bush(); cottages(); teepees(); scrap_teepees(); lamp_post(); training_dummy(); vet_cottage()
     feet("signpost", 28, [(7, 9)]); feet("quest_board", 24, [(5, 8), (24, 27)])
-    flames(); small(); work_lamp(); cairn(); director(); spire(); dais(); burnt(); second_look(); third_look(); fourth_look(); fifth_look(); wyrm_hill(); pin_holes()
+    flames(); small(); work_lamp(); cairn(); director(); spire(); dais(); burnt(); second_look(); third_look(); fourth_look(); fifth_look(); sixth_look(); wyrm_hill(); pin_holes()
     print("retouched")
 
 

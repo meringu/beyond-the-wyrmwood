@@ -880,6 +880,9 @@ impl Run {
         if goal.is_empty() {
             return;
         }
+        if goal.starts_with("Meet Pip") && self.story.pip_along(&self.story.map) {
+            self.fail(format!("the goal line is {goal:?}, and Pip is walking right behind you"));
+        }
         let Some((_, target)) = AREAS.iter().flat_map(|a| a.goals).find(|(start, _)| goal.starts_with(start)) else {
             self.fail(format!("the goal line {goal:?} is in no area's goals table"));
         };

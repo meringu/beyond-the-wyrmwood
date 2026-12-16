@@ -33,11 +33,13 @@ def save(im, name):
 GLASS = (8, 20, 23, 40)  # the liquid, once the glass is tall enough for a person's head and shoulders
 SLEEPERS = {"vat_hero": "hearthvale/characters/hero_south.png", "vat_hilde": "hearthvale/characters/hilde_south.png",
             "vat_bram": "hearthvale/characters/bram_south.png", "vat_pip": "hearthvale/characters/pip_south.png",
-            "vat_farmer": "hearthvale/characters/farmer_south.png"}
+            "vat_farmer": "hearthvale/characters/farmer_south.png",
+            "vat_smith": "interiors/characters/smith_south.png", "vat_wenna": "hearthvale/characters/wenna_south.png"}
 
 
 LIDS = {"vat_hero": ("sand", 13, 17, 28, 30), "vat_hilde": ("sand", 13, 17, 30, 31), "vat_bram": ("straw", 13, 18, 28, 29),
-        "vat_pip": ("sand", 12, 18, 29, 30), "vat_farmer": ("sand", 13, 17, 27, 27)}
+        "vat_pip": ("sand", 12, 18, 29, 30), "vat_farmer": ("sand", 13, 17, 27, 27),
+        "vat_smith": ("straw", 13, 18, 28, 29), "vat_wenna": ("straw", 13, 17, 27, 28)}
 
 
 REDHEADS = ("pip", "hilde")

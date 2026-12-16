@@ -17,7 +17,7 @@ pub const AREA: Area = Area {
         ("Find what clanks in the deep mine", Target::Fight("mine_deep", &["golem"])),
         ("Take the metal to Smith Harl", Target::Talk("smithy", &["smith"])),
         ("Go to the Harvest Feast", Target::Map("inn")),
-        ("Meet Pip at the training dummy", Target::Look("hearthvale", "training_dummy")),
+        ("Fight Pip by the training dummy", Target::Look("hearthvale", "training_dummy")),
         ("Talk to Dad, in private", Target::Talk("home", &["bram"])),
     ],
     // the golem kneels where it fell, a maintenance drone with its hatch open
@@ -69,8 +69,8 @@ fn play(r: &mut Run) {
     r.go("smithy").present("hearthvale", "farmer", false).go("inn").said("The Harvest Feast.").has(&["feast"]);
     r.present("inn", "feast_table", true).present("home", "bram", false).checkpoint("feast");
     r.talk("feast_table").said("mostly gone").talk("spit_roast").talk("gorrin_feast").talk("farmer_feast");
-    r.talk("smith_feast").talk("bram_feast").talk("hilde").said("Pip's been stretching");
-    r.goal("Meet Pip at the training dummy (the yard)");
+    r.talk("smith_feast").talk("bram_feast").talk("hilde").said("hasn't sat still");
+    r.goal("Fight Pip by the training dummy (the yard)");
     // the tournament (it can be lost: the story goes on), then Dad, in private
     r.go("inn").checkpoint("duel").look("training_dummy").has(&["pip_duel"]).said("He wants a word.");
     r.present("inn", "feast_table", false).present("hearthvale", "farmer", true);
