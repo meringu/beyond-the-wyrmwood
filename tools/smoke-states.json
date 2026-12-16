@@ -84,5 +84,12 @@
   {"name": "row-nine-fight", "checkpoint": "thirty-seven", "do": "fight:thirty_seven"},
   {"name": "row-nine-mum", "checkpoint": "hilde-free", "do": "talk:hilde_row", "shots": [2]},
   {"name": "row-nine-lift", "checkpoint": "hilde", "do": "look:lift"},
-  {"name": "vats-end", "checkpoint": "vats-end"}
+  {"name": "vats-end", "checkpoint": "vats-end"},
+  {"name": "archive", "checkpoint": "archive"},
+  {"name": "archive-log", "checkpoint": "archive", "do": "look:log_1", "shots": [2, 4]},
+  {"name": "archive-sentries", "checkpoint": "archive", "do": "fight:sentries_east"},
+  {"name": "archive-vess", "checkpoint": "logs", "do": "talk:vess_waits", "shots": [2]},
+  {"name": "archive-vess-fight", "checkpoint": "before-vess", "do": "fight:vess"},
+  {"name": "archive-dad", "checkpoint": "vess-gone", "do": "look:dad_shelf", "shots": [2, 6]},
+  {"name": "archive-end", "checkpoint": "archive-end"}
 ]

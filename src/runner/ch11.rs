@@ -54,7 +54,7 @@ fn play(r: &mut Run) {
     r.look("vats_hatch").said("Curator's hand");
     r.bump("vats_ladder").said("wants a Curator's hand");
     // the shut road up, and the stall
-    r.talk("trader").said("Never stolen").has(&["trader_met"]).pick(&["Scrap blade"]);
+    r.pick(&["Scrap blade"]).talk("trader").said("Never stolen").has(&["trader_met"]);
     // Wick's calf
     r.talk("kid").said("Clover").has(&["kid_quest"]);
     r.talk("calf").said("clones are between");

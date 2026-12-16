@@ -49,7 +49,7 @@ pub struct Story {
 pub const MAX_POTIONS: i32 = 3;
 
 /// The XP each level starts at: level 1 at 0, level 2 at 50, and so on.
-pub const LEVEL_XP: [i32; 12] = [0, 50, 110, 190, 290, 410, 550, 710, 890, 1090, 1310, 1550];
+pub const LEVEL_XP: [i32; 16] = [0, 50, 110, 190, 290, 410, 550, 710, 890, 1090, 1310, 1550, 1810, 2090, 2390, 2710];
 
 /// Level for an amount of XP.
 pub fn level_for(xp: i32) -> i32 {
@@ -267,8 +267,22 @@ impl Story {
         if !has("pip_joined") {
             return self.objective.clone();
         }
-        let line = if has("ch12_done") {
-            "More of the story is on its way (up the lift to the Archive)"
+        let line = if has("ch13_done") {
+            "More of the story is on its way (up the lift to the surface)"
+        } else if has("archive_seen") {
+            if has("dad_log") {
+                "Take the lift to the surface (the east end)"
+            } else if has("vess") {
+                "Play Dad's log (the shelf with the gold light)"
+            } else if has("vess_met") {
+                "Get past Captain Vess (the lift at the east end)"
+            } else if self.logs() < 3 {
+                return format!("Play the logs of the old towns ({} of 3)", self.logs());
+            } else {
+                "Talk to Captain Vess (the lift at the east end)"
+            }
+        } else if has("ch12_done") {
+            "Take the lift up to the Archive (the east end)"
         } else if has("vats_seen") {
             if has("hilde_met") {
                 "Look at the lift (the east end of row nine)"
@@ -444,7 +458,7 @@ impl Story {
     /// Only the Wyrmwood, the Iron Door, the burnt town, the Mayor's hall (whole) and what lies beyond the door
     /// (the corridor, and the ring beyond it) are left.
     pub fn lost(&self, map: &str) -> bool {
-        self.purged() && !matches!(map, "wyrmwood" | "irondoor" | "burning" | "hall" | "corridor" | "ring" | "undercroft" | "vats" | "row_nine")
+        self.purged() && !matches!(map, "wyrmwood" | "irondoor" | "burning" | "hall" | "corridor" | "ring" | "undercroft" | "vats" | "row_nine" | "archive")
     }
 
     /// A game saved in a place the purge has taken out (an old save, from the town, the Fields, the mine) wakes at
@@ -465,6 +479,11 @@ impl Story {
     /// Boar rumps from the woods: one a boar, the Chief's counts as two.
     pub fn rumps(&self) -> usize {
         ["boars_west", "boars_camp", "boars_hollow", "boars_ridge", "boar_chief"].iter().filter(|f| self.has(f)).count() * 2
+    }
+
+    /// The log readers played in the Archive (three on the way through; two more logs lie in crates).
+    pub fn logs(&self) -> usize {
+        ["log_1", "log_2", "log_3"].iter().filter(|f| self.has(f)).count()
     }
 
     /// The groups of crabs and eels cleared off Oswin's bank.
@@ -712,11 +731,17 @@ impl Story {
             "seven_door" => self.has("seven_met") && !self.has("vats_seen"),
             // he goes down to the Vats ahead of you, and on to row nine once its shutter is up
             "seven_vats" => self.has("ch11_done") && !self.has("row_seen"),
-            "seven_row" => self.shutter_up(),
+            "seven_row" => self.shutter_up() && !self.has("archive_seen"),
+            // they come up in the lift with you, wait by it, and gather at Dad's shelf once Vess is gone from in front of it
+            "seven_arch" | "hilde_arch" => !self.has("vess"),
+            "seven_shelf" | "hilde_shelf" => self.has("vess"),
+            "vess_waits" => !self.has("vess_met"),
+            "lift_up_open" => self.has("ch13_done"),
             "valve_west_shut" => self.has("valve_west"),
             "valve_east_shut" => self.has("valve_east"),
             "shutter_up" => self.shutter_up(),
-            "hilde_row" | "tank_drained" => self.has("hilde_free"),
+            "hilde_row" => self.has("hilde_free") && !self.has("archive_seen"),
+            "tank_drained" => self.has("hilde_free"),
             "lift_open" => self.has("ch12_done"),
             "calf" => !self.has("calf_found"),
             "calf_home" => self.has("calf_found"),
@@ -750,11 +775,13 @@ impl Story {
             .filter(|f| f.name != "sentry" || self.has("alarm"))
             // the Thirty-Seven climbs out of the drain when Hilde's tank is let out
             .filter(|f| f.name != "thirty_seven" || self.has("drain_started"))
+            // Captain Vess talks first; he is a foe once he has said his piece
+            .filter(|f| f.name != "vess" || self.has("vess_met"))
             .map(|f| FoeSpawn {
                 id: f.name.as_str(),
                 sprite: f.sprite.as_str(),
                 feet: Vec2::new(f.x, f.y),
-                wanders: !matches!(f.name.as_str(), "scarecrow" | "boar_chief" | "snapper" | "golem" | "warden" | "straggler" | "sentry" | "thirty_seven"),
+                wanders: !matches!(f.name.as_str(), "scarecrow" | "boar_chief" | "snapper" | "golem" | "warden" | "straggler" | "sentry" | "thirty_seven" | "vess"),
                 width: f.w,
             })
             .collect();
@@ -865,6 +892,17 @@ impl Story {
                 Step::Set("row_seen"),
                 line("Row nine is a single row along one wall. The first tank has its lamp on, brighter than the rest. There is somebody in it, and in the next three."),
                 say("Seven", "She's the third one along from the bright one. Go to her tank, and I'll let the water out."),
+                Step::Goal,
+            ],
+            // up the lift: every Hearthvale there has ever been, on shelves
+            "archive" if !self.has("archive_seen") => vec![
+                Step::Set("archive_seen"),
+                line("The lift opens on rows of dark shelves. They are full of small glowing cubes, hundreds of them."),
+                say("Seven", "This is the Archive. Every cube is a log: one day in one of the towns, exactly as it happened."),
+                say("Hilde", "Vess said Bram was in here. All of him."),
+                say("Seven", "Yes. There was a Bram in every town. Three of his logs are out on the readers. Touch one and it plays."),
+                line("At the far end a guard in a red plume stands in front of another lift. He has seen you. He doesn't move."),
+                say("Pip", "That's Captain Vess. Why isn't he doing anything?"),
                 Step::Goal,
             ],
             // the burnt town, first seen at first light from the south road
@@ -983,6 +1021,8 @@ impl Story {
             ],
             "vats_ladder" if self.has("ch11_done") => return None,
             "vats_ladder" => vec![line("The hatch is shut, ringed in teal paint. The plate beside it wants a Curator's hand.")],
+            "archive_lift" if self.has("ch12_done") => return None,
+            "archive_lift" => vec![line("The lift is shut, and you aren't going anywhere without Mum.")],
             "row_nine" if self.shutter_up() => return None,
             "row_nine" => self.shutter(),
             "ring_door" if self.has("ch9_done") => return None,
@@ -1040,6 +1080,26 @@ impl Story {
             "kid" => self.kid(),
             "seven" => self.seven(),
             "seven_vats" | "seven_row" => self.seven_below(),
+            "seven_arch" => vec![
+                say("Seven", "There's still soup in the flask. Here."),
+                line("You and Pip share it. Health and potions restored."),
+                Step::Rest,
+                say("Seven", "The readers are the glowing cubes on stands. There are two more logs in crates by the south wall, if you want them."),
+            ],
+            "hilde_arch" => vec![if self.logs() < 3 {
+                say("Hilde", "Go and look, love. I'll come when you find him. I'm not ready for the others. They aren't mine.")
+            } else {
+                say("Hilde", "He tried every time, didn't he? In every town. He never once told me.")
+            }],
+            "vess_waits" => self.vess(),
+            "seven_shelf" if !self.has("dad_log") => vec![say("Seven", "That's his, with the gold light. Thirty-eight's are gold. I marked them.")],
+            "seven_shelf" => vec![
+                say("Seven", "One more lift. Here, finish the soup. It isn't a thing to do on an empty stomach."),
+                line("You and Pip share it. Health and potions restored."),
+                Step::Rest,
+            ],
+            "hilde_shelf" if !self.has("dad_log") => vec![say("Hilde", "You do it, love. My hands are shaking.")],
+            "hilde_shelf" => vec![say("Hilde", "I've got him in my apron pocket. He always did want to see what was out there.")],
             "hilde_row" => self.hilde_out(),
             "seven_door" if self.has("ch11_done") => vec![
                 say("Seven", "It's open. Please don't look at the log. I'll look at the log. I'll look at it for both of us."),
@@ -1677,11 +1737,8 @@ impl Story {
                 Step::Recast,
                 Step::Goal,
             ],
-            "lift" if self.has("ch12_done") => vec![
-                line("The lift stands open with its lamp on. There is more to come that way, and not yet."),
-            ],
             "lift" if self.has("hilde_met") => vec![
-                line("You press the button, and the doors open on a small bright room with three more buttons: VATS, ARCHIVE, SURFACE."),
+                line("You press the button, and the doors open on a small bright room with three more buttons: VATS, ARCHIVE, SURFACE. The last one is dark. CAPTAIN'S BADGE ONLY, it says."),
                 say("Pip", "Surface. The surface of what?"),
                 say("Seven", "Outside. Really outside. I've only ever seen it on a warning poster. But you need the Archive first. It's on the way."),
                 Step::Set("ch12_done"),
@@ -1734,6 +1791,138 @@ impl Story {
             say("Hilde", "Then that's where we're going. I'm not leaving him on a shelf."),
             Step::Set("hilde_met"),
             Step::Goal,
+        ]
+    }
+
+    /// The Archive: three logs of earlier Brams, each getting further than the last; two more in crates; Dad's own.
+    fn archive(&self, thing: &str) -> Vec<Step> {
+        match thing {
+            "log_1" | "log_2" | "log_3" if self.has(thing) => vec![line(match thing {
+                "log_1" => "HEARTHVALE 1. The man with Dad's face takes one step into the forest, and stops.",
+                "log_2" => "HEARTHVALE 19. The man with Dad's face cuts a B into a tree, for whoever comes next.",
+                _ => "HEARTHVALE 37. The man with Dad's face looks up at you, and says to send the child next time.",
+            })],
+            "log_1" => vec![
+                line("You touch the cube, and a picture lights up inside it. HEARTHVALE 1."),
+                line("A man with Dad's face stands at the edge of the Wyrmwood. He takes one step in, and stops. Then the log says: FOREST CROSSED. TOWN BURNED."),
+                say("Pip", "That's the first Bram there ever was. They burned a whole town because he took one step."),
+                Step::Set("log_1"),
+                Step::Then(|s: &Story| s.perk_choice()),
+                Step::Then(|s: &Story| s.logs_played()),
+            ],
+            "log_2" => vec![
+                line("You touch the cube. HEARTHVALE 19."),
+                line("The same man walks in the Wyrmwood, at night. He has got a long way. He takes out a knife and cuts a letter into a dead tree: B."),
+                line("He says it's so the next one knows it can be done. FOREST CROSSED. TOWN BURNED."),
+                say("Pip", "The B on the dead tree! That was him. He left it there for us."),
+                Step::Set("log_2"),
+                Step::Then(|s: &Story| s.logs_played()),
+            ],
+            "log_3" => vec![
+                line("You touch the cube. HEARTHVALE 37. The town just before yours."),
+                line("The same man reaches the grey door. He pushes it, and hits it, and it doesn't open. Then he looks up, as if he knows that somebody is watching."),
+                line("\"I always get this far,\" he says. \"I can't do it alone. Next time, send the child.\" TOWN BURNED."),
+                say("Pip", "Next time was us. And he did it. He sat you down in that kitchen and he sent you."),
+                Step::Set("log_3"),
+                Step::Then(|s: &Story| s.logs_played()),
+            ],
+            "log_4" => vec![
+                line("A crate of logs. You pick one up. HEARTHVALE 9. The town is burning. A girl climbs down a hatch with a four-eyed calf under one arm. SUBJECT NOT FOUND."),
+                say("Pip", "Elder Nine! She was younger than us. And she went back for the cow."),
+                Step::Set("log_4"),
+            ],
+            "log_5" => vec![
+                line("A crate of logs. You pick one up. HEARTHVALE 22. Two children race to the warning sign and back. One has red hair. \"I win,\" he shouts. \"Best of three!\""),
+                say("Pip", "That's us. Sixteen towns ago, that's us. ...So I have always known you. They didn't load that. It just kept happening."),
+                Step::Set("log_5"),
+            ],
+            "archive_terminal" => vec![
+                line("LOGS HELD: ALL. LOGS WATCHED: NONE. The second line has been NONE for a very long time."),
+                say("Pip", "They kept every single day, and nobody ever looked."),
+            ],
+            "dad_shelf" if self.has("dad_log") => vec![line("An empty shelf. Mum has the cube that was on it.")],
+            "dad_shelf" if !self.has("vess") => vec![
+                line("A shelf with a single log on it, and its light is gold. HEARTHVALE 38. Captain Vess puts out his rod, and it stays between you and the shelf."),
+            ],
+            "dad_shelf" => vec![
+                line("The log with the gold light. HEARTHVALE 38. TEMPLATE B. You touch it."),
+                Step::Flash("textures/archive/flash_dad.png"),
+                line("It is the night before you went into the Wyrmwood. Dad stands by the table at home. Everyone is asleep. He looks up."),
+                line("\"I don't know who you are,\" he says, \"but I think you can hear me. My child is going through that forest tomorrow. I asked them to.\""),
+                line("\"Don't tell them they did something wrong. Going to see what's there is the best thing about us.\""),
+                line("\"And Hilde, if you ever see this: it was me who broke the blue jug. I love you. Good night.\""),
+                Step::Flash(""),
+                say("Hilde", "I knew it was him. I always knew it was him."),
+                line("She laughs, and then she cries, and then she takes the cube off the shelf and puts it in her apron pocket."),
+                say("Hilde", "He's coming with us. Let's go and see what's there."),
+                Step::Set("dad_log"),
+                Step::Goal,
+            ],
+            "lift_up" if self.has("dad_log") => vec![
+                line("You hold Captain Vess's badge to the plate. The doors open, and cold air comes down the shaft. It smells of nothing you know."),
+                say("Pip", "That's outside. That's really outside. I think I'm going to be sick. In a good way."),
+                Step::Set("ch13_done"),
+                Step::Recast,
+                Step::Goal,
+            ],
+            "lift_up" if self.has("vess") => vec![
+                line("The lift to the surface. You have the badge. But Dad's log is still on its shelf."),
+            ],
+            "lift_up" => vec![line("The lift to the surface. It opens for a captain's badge, and the captain is standing in front of it.")],
+            _ => vec![],
+        }
+    }
+
+    /// What the first log teaches: the Brams before you learnt something, and some of it is in you. You choose one of
+    /// two, and Pip takes the other.
+    fn perk_choice(&self) -> Vec<Step> {
+        use crate::battle::rules::Perk;
+        let (a, b) = (Perk::QuickStart, Perk::ToughSkin);
+        vec![
+            line("You know how he stands. You stand like that. There is some of him in you, and you can use it. Choose one:"),
+            Step::Say("", format!("{}: {}", a.name(), a.text())),
+            Step::Say("", format!("{}: {}", b.name(), b.text())),
+            Step::Choose(vec![(a.name().to_string(), vec![Step::Set(a.flag())]), (b.name().to_string(), vec![Step::Set(b.flag())])]),
+            Step::Then(|s: &Story| {
+                let mine = if s.has(Perk::QuickStart.flag()) { Perk::ToughSkin } else { Perk::QuickStart };
+                vec![Step::Say("Pip", format!("Then I'll have {}. We'll cover for each other.", mine.name()))]
+            }),
+        ]
+    }
+
+    /// After each of the three logs: the last one shows you how the Curators work, and how to spoil it.
+    fn logs_played(&self) -> Vec<Step> {
+        if self.logs() < 3 {
+            return vec![Step::Goal];
+        }
+        vec![
+            line("Three logs, and they all work the same way. The Curators write down what will happen, and then they do it."),
+            line("But you left the schedule. So you can change what's written. You have learned to Rewrite."),
+            line("Rewrite: once in every fight, aim at a foe and it forgets its next move. It doesn't use up your turn."),
+            Step::Set("rewrite"),
+            Step::Goal,
+        ]
+    }
+
+    /// Captain Vess, before the lift to the surface: he lets you look at the logs, and then he says why they burn it.
+    fn vess(&self) -> Vec<Step> {
+        if self.logs() < 3 {
+            return vec![
+                say("Captain Vess", "Good morning, Subject. Play the logs, by all means. Everyone should see how this ends."),
+                say("Pip", "He's letting us look round. I don't like how polite he is."),
+            ];
+        }
+        vec![
+            say("Captain Vess", "You've seen them, then. Thirty-seven times somebody walked out, and thirty-seven times I burned the town."),
+            say("Pip", "Why? They only wanted to see what was there!"),
+            say("Captain Vess", "So did the first humans. They went everywhere. They never stopped. And then one day there were none left, anywhere."),
+            say("Captain Vess", "We don't go anywhere. We keep things. We are still here. That is the difference between us."),
+            say("Hilde", "You kept my husband on a shelf!"),
+            say("Captain Vess", "He is quite safe there, madam. Now, Subject: the lift behind me goes outside, and you do not. Back to your tank, please."),
+            Step::Set("vess_met"),
+            Step::Recast,
+            Step::Goal,
+            Step::Fight("vess"),
         ]
     }
 
@@ -2194,7 +2383,7 @@ impl Story {
     /// remains aside): not someone to talk to. Henry 2026-12-16: tapping the open Iron Door got "They nod politely".
     pub fn overlay(who: &str) -> bool {
         matches!(who, "door_open" | "sealed_door_open" | "hatch_open" | "vats_hatch_open" | "valve_west_shut" | "valve_east_shut"
-            | "shutter_up" | "tank_drained" | "lift_open")
+            | "shutter_up" | "tank_drained" | "lift_open" | "lift_up_open")
     }
 
     /// Whether a tap on a thing's picture looks at it. A thing that is also a way through (a hatch, a shutter, the Iron
@@ -2212,6 +2401,7 @@ impl Story {
             ("undercroft", _) => self.undercroft(thing),
             ("vats", _) => self.vats(thing),
             ("row_nine", _) => self.row_nine(thing),
+            ("archive", _) => self.archive(thing),
             ("irondoor", "iron_door") if self.has("straggler") => vec![
                 line("The door is shut. It doesn't know your hand. It was made for a Curator's."),
                 say("Pip", "The post by the door has a plate the size of a hand. And we've got a Curator."),
@@ -2527,6 +2717,16 @@ impl Story {
                 line("One by one the hands let go of each other. It comes apart, slides away down the drain, and is quiet."),
                 say("Pip", "It wasn't angry. I think it was lonely."),
                 line("Behind you the water in Mum's tank is nearly gone."),
+                Step::Goal,
+            ],
+            "sentries_west" => vec![say("Pip", "Librarians. We just beat up two librarians.")],
+            "sentries_east" => vec![say("Pip", "It said 'shhh' at me. In the middle of a fight!")],
+            "vess" => vec![
+                line("Captain Vess lowers his rod. He unpins his badge, puts it on the floor, and looks at it for a while."),
+                line("\"Thirty-eight,\" he says. \"You keep getting further.\" Then he walks away between the shelves, and he doesn't look back."),
+                say("Pip", "He just... left. I think that's the first time he's ever gone anywhere."),
+                line("You pick up the badge. Mum and Seven come over to the shelf with the gold light."),
+                Step::Recast,
                 Step::Goal,
             ],
             "drones_west" => vec![
@@ -2939,6 +3139,12 @@ mod tests {
         ("They have turned round", Shown::Drawn("textures/vats/failed_clone.png")),
         ("You lean on the wheel", Shown::Drawn("textures/vats/valve_shut.png")),
         ("with clear water running away under it", Shown::Said),
+        ("full of small glowing cubes", Shown::Drawn("textures/archive/log_shelf.png")),
+        ("the glowing cubes on stands", Shown::Drawn("textures/archive/log_reader.png")),
+        ("He doesn't move.", Shown::Said),
+        ("change what's written. You", Shown::Said),
+        ("The town is burning. A girl", Shown::Said),
+        ("doesn't use up your turn", Shown::Said),
     ];
 
     #[test]
@@ -2985,12 +3191,13 @@ mod tests {
 
     /// The people a speaker's name stands for on the maps.
     const SPEAKERS: &[(&str, &[&str])] = &[
-        ("Bram", &["bram", "bram_feast", "bram_last"]), ("Hilde", &["hilde", "hilde_row"]), ("Elder Wenna", &["wenna"]),
+        ("Bram", &["bram", "bram_feast", "bram_last"]), ("Hilde", &["hilde", "hilde_row", "hilde_arch", "hilde_shelf"]), ("Elder Wenna", &["wenna"]),
         ("Mayor Gorrin", &["gorrin", "gorrin_feast"]), ("Smith Harl", &["smith", "smith_feast"]),
         ("Farmer Dunn", &["farmer", "farmer_feast"]), ("Guard", &["guard", "guard_north"]), ("Vet Hollis", &["vet"]),
         ("Rook", &["rook"]), ("Oswin", &["oswin"]), ("Cobb", &["cobb"]), ("Pip", &["pip", "pip_gate"]),
         ("Curator", &["curator"]), ("Curator Guard", &["guard_1", "guard_2"]), ("Elder Nine", &["elder"]), ("Tally", &["trader"]),
-        ("Wick", &["kid"]), ("Seven", &["seven", "seven_door", "seven_vats", "seven_row"]),
+        ("Wick", &["kid"]), ("Seven", &["seven", "seven_door", "seven_vats", "seven_row", "seven_arch", "seven_shelf"]),
+        ("Captain Vess", &["vess_waits"]),
     ];
 
     /// Every line, with the lines decided when reached (`Then`) worked out, and the ones behind each choice.
@@ -3059,7 +3266,7 @@ mod tests {
             ("Smith Harl", "smith"), ("Farmer Dunn", "farmer"), ("Guard", "guard_north"), ("Vet Hollis", "vet"),
             ("Rook", "rook"), ("Oswin", "oswin"), ("Cobb", "cobb"), ("Pip", "pip"), ("Curator", "curator"),
             ("Curator Guard", "guard_1"),
-            ("Elder Nine", "elder"), ("Tally", "trader"), ("Wick", "kid"), ("Seven", "seven"),
+            ("Elder Nine", "elder"), ("Tally", "trader"), ("Wick", "kid"), ("Seven", "seven"), ("Captain Vess", "vess_waits"),
         ];
         let source = include_str!("story.rs");
         for part in source.split("say(\"").skip(1).chain(source.split("Step::Say(\"").skip(1)) {
@@ -3145,6 +3352,13 @@ mod tests {
         &["hilde_free"],
         &["hilde_met"],
         &["ch12_done"],
+        &["archive_seen", "sentries_west"],
+        &["log_1", "perk_quick"],
+        &["log_2", "log_3", "rewrite", "sentries_east"],
+        &["vess_met"],
+        &["vess"],
+        &["dad_log"],
+        &["ch13_done"],
     ];
 
     fn walk(steps: &[Step], story: &Story) {
@@ -3181,7 +3395,7 @@ mod tests {
                 story.class = Some(Class::Mage);
             }
             story.flags.extend(flags.iter().map(|f| f.to_string()));
-            for who in ["bram_last", "bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "guard_north", "vet", "whiskers", "sage_1", "rook", "oswin", "cobb", "pick", "drone", "elder", "trader", "kid", "seven", "seven_door", "calf", "calf_home", "seven_vats", "seven_row", "hilde_row"] {
+            for who in ["bram_last", "bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "guard_north", "vet", "whiskers", "sage_1", "rook", "oswin", "cobb", "pick", "drone", "elder", "trader", "kid", "seven", "seven_door", "calf", "calf_home", "seven_vats", "seven_row", "hilde_row", "seven_arch", "hilde_arch", "vess_waits", "seven_shelf", "hilde_shelf"] {
                 walk(&story.talk(who), &story);
             }
             for map in crate::map::MAP_NAMES {
@@ -3191,7 +3405,7 @@ mod tests {
                     walk(&story.look(&t.name, map), &story);
                 }
             }
-            for road in ["north", "east_road", "west", "woods", "river", "shaft", "south", "grey_door", "ring_door", "under_hatch", "vats_ladder", "row_nine"] {
+            for road in ["north", "east_road", "west", "woods", "river", "shaft", "south", "grey_door", "ring_door", "under_hatch", "vats_ladder", "row_nine", "archive_lift"] {
                 walk(&story.road_closed(road).unwrap_or_default(), &story);
             }
             for fight in crate::battle::rules::FIGHTS {
@@ -3256,7 +3470,7 @@ mod tests {
         };
         let pip = story.pip_gate();
         apply(&mut story, pip);
-        for _ in 0..110 {
+        for _ in 0..160 {
             let goal = story.objective.clone();
             if goal.starts_with("More of the story") {
                 return;
@@ -3321,7 +3535,7 @@ mod tests {
             } else if goal.contains("training dummy") {
                 story.flags.insert("pip_duel".into());
                 story.won("pip_duel")
-            } else if goal.contains("Dad") {
+            } else if goal.contains("Dad") && !goal.starts_with("Play Dad's log") {
                 story.talk("bram")
             } else if goal.contains("south road") {
                 assert!(story.road_closed("south").is_none(), "the south road is still shut");
@@ -3391,6 +3605,21 @@ mod tests {
                 story.talk("hilde_row")
             } else if goal.starts_with("Look at the lift") {
                 story.look("lift", "row_nine")
+            } else if goal.starts_with("Take the lift up to the Archive") {
+                assert!(story.road_closed("archive_lift").is_none(), "the lift is shut");
+                story.arrive("archive", "archive_lift")
+            } else if goal.starts_with("Play the logs") {
+                let next = ["log_1", "log_2", "log_3"].into_iter().find(|f| !story.has(f)).unwrap();
+                story.look(next, "archive")
+            } else if goal.starts_with("Talk to Captain Vess") {
+                story.talk("vess_waits")
+            } else if goal.starts_with("Get past Captain Vess") {
+                story.flags.insert("vess".into());
+                story.won("vess")
+            } else if goal.starts_with("Play Dad's log") {
+                story.look("dad_shelf", "archive")
+            } else if goal.starts_with("Take the lift to the surface") {
+                story.look("lift_up", "archive")
             } else if goal.contains("grey door") {
                 story.look("iron_door", "irondoor")
             } else if goal.contains("Hide in the bush") || goal.contains("Stay down") {

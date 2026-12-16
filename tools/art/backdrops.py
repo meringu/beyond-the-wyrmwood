@@ -289,7 +289,22 @@ def check(name):
     return None if plain < 0.8 else f"battle_{name}.png: the part a phone shows is {plain:.0%} bare ground"
 
 
-ALL = {"yard": yard, "cellar": cellar, "fields": fields, "woods": woods, "river": river, "hill": hill, "mine": mine, "wyrm": wyrm, "ring": ring, "under": under, "vats": vats}
+def archive():
+    """The Archive: dark panels, a wall of log shelves broken by light pillars."""
+    s = Scene("arch_top", cols=W // 16, rows=H // 16, w=W, h=H)
+    s.areas = [("arch_floor", lambda x, y: y >= 6)]
+    im, _ = s.ground()
+    face = T("objects/arch_face.png")
+    for x in range(0, W, 16):
+        im.alpha_composite(face, (x, 108 - face.height))
+    for i, x in enumerate(range(6, W - 30, 38)):
+        n, dx = ("light_pillar", 8) if i % 6 == 5 else ("log_shelf_empty" if i % 7 == 3 else "log_shelf", 0)
+        spr = T(f"archive/{n}.png")
+        im.alpha_composite(spr, (x + dx, 140 - spr.height))
+    im.save(os.path.join(OUT, "battle_archive.png"))
+
+
+ALL = {"yard": yard, "cellar": cellar, "fields": fields, "woods": woods, "river": river, "hill": hill, "mine": mine, "wyrm": wyrm, "ring": ring, "under": under, "vats": vats, "archive": archive}
 
 if __name__ == "__main__":
     import sys

@@ -926,14 +926,68 @@ def row_nine():
     s.put("row_mark", "vats/row_9.png", 40, 172)
     tank_lights(s, extra=[(24, 150), (512, 112), (376, 190), (280, 112)])
     things = [("vat_bright", 88, 140), ("vat_pip", 136, 140), ("vat_bram", 184, 140), ("vat_hilde", 232, 140),
-              ("reset_terminal", 280, 146), ("drain", 376, 236), ("lift", 512, 126)]
+              ("reset_terminal", 280, 146), ("drain", 376, 236), ("lift", 512, 144)]
     people = [("seven_row", "undercroft/characters/seven_west.png", 306, 168),
               ("hilde_row", "hearthvale/characters/hilde_south.png", 262, 166),
               ("tank_drained", "vats/tank_drained.png", 232, 130), ("lift_open", "vats/lift_open.png", 512, VATS_WALL + 2)]
     foes = [("thirty_seven", "vats/mass_of_iterations.png", 376, 214)]
-    level = Level(s, people, spawn=(40, 180), exits=[(4, 180, "vats", "row_nine")], things=things, foes=foes)
+    level = Level(s, people, spawn=(40, 180), exits=[(4, 180, "vats", "row_nine"), (512, 120, "archive", "archive_lift")], things=things, foes=foes)
+    level.arrivals = {"archive_lift": (512, 150)}
     level.staged = {"tank_drained", "lift_open"}
     level.replaces = {"tank_drained": "vat_hilde", "lift_open": "lift"}
+    return level
+
+
+# ---------------------------------------------------------------------------------------------- the Archive
+
+def archive():
+    """The Archive of Iterations: rows of log shelves in the dark, one per earlier Hearthvale, with three log readers
+    along the way. The lift from the Vats is at the west end; the lift to the surface, Captain Vess before it and Dad's
+    shelf are at the east end."""
+    cols, rows = 44, 24
+    W, H = cols * CELL, rows * CELL
+    s = Scene("arch_top", cols=cols, rows=rows, w=W, h=H)
+    s.min_gap = 14
+    s.routes, s.plazas = [], []
+    s.areas = [("arch_floor", lambda x, y: y >= 5)]
+    s.walls = [(0, 0, W, 80)]
+    for x in range(0, W, 16):
+        s.put("wall_face", "objects/arch_face.png", x, 80)
+    s.put("lift_down", "vats/lift_open.png", 16, 82)
+    s.put("lift_up", "vats/lift.png", W - 48, 80)
+    dead = (2, 11, 15)
+    for i, x in enumerate(range(64, 590, 36)):           # along the wall, broken by light pillars
+        if i in (4, 9, 13):
+            s.put("light_pillar", "archive/light_pillar.png", x + 8, 90)
+        else:
+            s.put("log_shelf", f"archive/{'log_shelf_empty' if i in dead else 'log_shelf'}.png", x, 92)
+    for i, x in enumerate((64, 100, 136, 172, 304, 340, 376, 500, 536)):
+        s.put("log_shelf", f"archive/{'log_shelf_empty' if i == 5 else 'log_shelf'}.png", x, 180)
+    for i, x in enumerate((64, 100, 136, 260, 296, 332, 368, 500, 536, 572)):
+        s.put("log_shelf", f"archive/{'log_shelf_empty' if i in (2, 8) else 'log_shelf'}.png", x, 280)
+    s.put("dad_shelf", "archive/dad_shelf.png", 612, 180)
+    for n, x, b in (("log_1", 240, 180), ("log_2", 200, 290), ("log_3", 440, 210)):
+        s.put(n, "archive/log_reader.png", x, b)
+    s.put("log_4", "archive/cube_crate.png", 32, 344)
+    s.put("log_5", "archive/cube_crate.png", 624, 344)
+    s.put("archive_terminal", "archive/archive_terminal.png", 136, 344)
+    s.dark, s.radius = True, 44
+    s.lights = [(x + 16, b - 30) for n, _, x, b in s.objects if n == "log_shelf"]
+    s.lights += [(x + 16, b - 12) for n, _, x, b in s.objects if n in ("log_1", "log_2", "log_3", "log_4", "log_5", "archive_terminal", "dad_shelf")]
+    s.lights += [(x + 8, b - 20) for n, _, x, b in s.objects if n == "light_pillar"] + [(32, 70), (W - 32, 70), (W - 32, 120)]
+    things = [("log_1", 256, 192), ("log_2", 216, 302), ("log_3", 456, 222), ("log_4", 48, 356), ("log_5", 640, 356),
+              ("archive_terminal", 152, 356), ("dad_shelf", 628, 192), ("lift_up", W - 32, 104)]
+    people = [("seven_arch", "undercroft/characters/seven_south.png", 60, 124), ("hilde_arch", "hearthvale/characters/hilde_south.png", 84, 116),
+              ("vess_waits", "archive/characters/vess_south.png", 654, 126),
+              ("seven_shelf", "undercroft/characters/seven_east.png", 588, 214), ("hilde_shelf", "hearthvale/characters/hilde_east.png", 600, 196),
+              ("lift_up_open", "vats/lift_open.png", W - 32, 82)]
+    foes = [("sentries_west", "archive/archive_sentry.png", 330, 216), ("sentries_east", "archive/archive_sentry_big.png", 470, 326),
+            ("vess", "archive/characters/vess_south.png", 654, 126)]
+    level = Level(s, people, spawn=(32, 116), exits=[(32, 90, "row_nine", "archive_lift")], things=things, foes=foes)
+    level.arrivals = {"archive_lift": (32, 116)}
+    level.staged = {"seven_shelf", "hilde_shelf", "lift_up_open"}
+    level.together = {"log_shelf", "dad_shelf", "hilde_shelf", "seven_shelf"}   # shelves stand in rows; they gather at Dad's
+    level.replaces = {"lift_up_open": "lift_up", "vess_waits": "vess"}
     return level
 
 
@@ -1178,5 +1232,5 @@ def mill():
 
 
 LEVELS = {"hearthvale": hearthvale, "burning": lambda: hearthvale(burnt=True), "fields": fields, "woods": woods, "river": river, "mine_road": mine_road,
-          "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "irondoor": irondoor, "corridor": corridor, "ring": ring, "undercroft": undercroft, "vats": vats, "row_nine": row_nine, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
+          "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "irondoor": irondoor, "corridor": corridor, "ring": ring, "undercroft": undercroft, "vats": vats, "row_nine": row_nine, "archive": archive, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
           "pips_house": pips_house, "smithy": smithy, "lodge": lodge, "mill": mill}

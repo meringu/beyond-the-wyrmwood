@@ -208,7 +208,7 @@ mod tests {
             let map = get(name);
             let Some(dark) = &map.dark else { continue };
             assert!(std::path::Path::new("assets").join(dark).exists(), "{name}");
-            assert!(map.objects.iter().any(|o| o.name == "lantern" || o.name == "iron_door" || o.name == "vat"), "{name}: dark with no light");
+            assert!(map.objects.iter().any(|o| o.name == "lantern" || o.name == "iron_door" || o.name == "vat" || o.name == "log_shelf"), "{name}: dark with no light");
         }
     }
 

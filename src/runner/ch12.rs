@@ -18,13 +18,13 @@ pub const AREA: Area = Area {
         ("Open Mum's tank", Target::Look("row_nine", "vat_hilde")),
         ("Talk to Mum (row nine)", Target::Talk("row_nine", &["hilde_row"])),
         ("Look at the lift", Target::Look("row_nine", "lift")),
-        ("More of the story is on its way", Target::Done),
+        ("Take the lift up to the Archive", Target::Door("row_nine", "archive_lift")),
     ],
     bosses: &[Boss { fight: "thirty_seven", map: "row_nine", remains: None, leaves: "slides away down the drain" }],
     speakers: &[("Seven", &["seven_vats", "seven_row"]), ("Hilde", &["hilde_row"])],
     mentions: &[
         ("Vats", Is::Map("vats")),
-        ("Archive", Is::Absent("the next area: the lift has a button for it")),
+        ("Archive", Is::Map("archive")),
         ("Dunns", Is::Word),
         ("That", Is::Word),
         ("All", Is::Word),
@@ -100,9 +100,8 @@ fn play(r: &mut Run) {
     r.look("reset_terminal").said("STOPPED AT 74");
     r.goal("Look at the lift (the east end of row nine)").checkpoint("hilde");
     r.look("lift").said("ARCHIVE, SURFACE").has(&["ch12_done"]).present("row_nine", "lift_open", true);
-    r.goal("More of the story is on its way (up the lift to the Archive)").checkpoint("vats-end");
+    r.goal("Take the lift up to the Archive (the east end)").checkpoint("vats-end");
     r.reload().on("row_nine").present("row_nine", "lift_open", true);
-    r.look("lift").said("not yet");
     // and back up to the camp, both ways
     r.travel("undercroft").on("undercroft");
     r.talk("elder").said("came back with your mother");

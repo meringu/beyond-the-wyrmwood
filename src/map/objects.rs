@@ -250,12 +250,13 @@ fn door_picture(door: &str) -> &'static [&'static str] {
         "under_hatch" => &["hatch", "ladder"],
         "vats_ladder" => &["vats_hatch", "ladder"],
         "row_nine" => &["shutter"],
+        "archive_lift" => &["lift", "lift_down"],
         _ => &[],
     }
 }
 
 /// The roads whose way in has another picture (`door_picture`).
-const PICTURED: [&str; 5] = ["grey_door", "ring_door", "under_hatch", "vats_ladder", "row_nine"];
+const PICTURED: [&str; 6] = ["grey_door", "ring_door", "under_hatch", "vats_ladder", "row_nine", "archive_lift"];
 
 /// The road a thing to look at is the way into, if it is one.
 pub(crate) fn door_of(thing: &str) -> Option<&'static str> {
@@ -604,7 +605,9 @@ mod tests {
             let mut nav = NavGrid::for_size(Vec2::new(map.width, map.height));
             // the people there at the start (a beaten boss's remains stand on its spot only once it's beaten)
             let story = crate::story::Story::default();
-            block(map, &mut nav, &|n| story.present(name, n));
+            // (someone who talks before they fight stands where the foe will)
+            let foe_to_be = |n: &str| map.people.iter().any(|p| p.name == n && map.foes.iter().any(|f| (f.x, f.y) == (p.x, p.y)));
+            block(map, &mut nav, &|n| story.present(name, n) && !foe_to_be(n));
             for f in &map.foes {
                 let home = Vec2::new(f.x, f.y);
                 assert!(nav.walkable(nav.cell_at(home)), "{name}: {} stands on a blocked cell", f.name);

@@ -34,9 +34,10 @@ mod ch9;
 mod ch10;
 mod ch11;
 mod ch12;
+mod ch13;
 
 /// Every area's script and tables, in the order they are played. A new area adds its module above and a line here.
-pub const AREAS: &[&Area] = &[&ch1::AREA, &ch2::AREA, &ch3::AREA, &ch4::AREA, &ch5::AREA, &ch6::AREA, &ch7::AREA, &ch8::AREA, &ch9::AREA, &ch10::AREA, &ch11::AREA, &ch12::AREA];
+pub const AREAS: &[&Area] = &[&ch1::AREA, &ch2::AREA, &ch3::AREA, &ch4::AREA, &ch5::AREA, &ch6::AREA, &ch7::AREA, &ch8::AREA, &ch9::AREA, &ch10::AREA, &ch11::AREA, &ch12::AREA, &ch13::AREA];
 
 /// One area's part of the story: its script and what it adds to the runner's tables.
 pub struct Area {
@@ -615,6 +616,15 @@ impl Run {
                     }
                     if let Some(id) = done.fight {
                         queue.clear();
+                        // a fight that starts mid-talk is a checkpoint of its own: the foe is there to fight
+                        let name = format!("before-{id}");
+                        if self.checkpoints.iter().all(|c| c.name != name) {
+                            self.checkpoints.push(Checkpoint { name: name.clone(), story: self.story.clone() });
+                        }
+                        if self.stop == Some(name) {
+                            self.stopped = true;
+                            return;
+                        }
                         self.battle(id);
                     }
                     for s in done.then.into_iter().rev() {
@@ -893,7 +903,7 @@ mod tests {
     fn the_story_plays_through() {
         for class in Class::ALL {
             let run = Run::whole_story(class);
-            assert!(run.story.has("ch12_done"), "{class:?}: the story didn't get to the end");
+            assert!(run.story.has("ch13_done"), "{class:?}: the story didn't get to the end");
         }
     }
 
@@ -1103,7 +1113,9 @@ mod tests {
                 && !word.starts_with("I'");
             // a quote opens a title or a sign ('Ordinary Human Customs'), where every word counts
             let opens = raw.starts_with(['\'', '(', '"']);
-            if cap && (!start || opens) {
+            // ...and "..." opens somebody's words, where the first one is capital anyway
+            let speech = raw.starts_with(['"', '\\']) && !raw.trim_end_matches(['.', ',', '!', '?']).ends_with('"');
+            if cap && (!start || opens) && !speech {
                 run.push(word);
             } else if !run.is_empty() {
                 out.push(run.join(" "));

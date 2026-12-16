@@ -196,6 +196,17 @@ All of him." Seven says every Hearthvale is written down there. Not yet known: w
 **The dome from above** (the ring's window and telescope) is one valley that agrees with the signposts: the burnt town in the middle, the
 river west, the Fields east, the hill north, the Wyrmwood south.
 
+## Facts from chapter 13 (the Archive)
+
+**The place.** Up the lift from row nine: rows of dark shelves holding glowing cubes. Each cube is a log, one day in one town. Some shelves
+are empty. Three log readers on stands, two crates of logs by the south wall, a terminal (LOGS WATCHED: NONE), Dad's shelf with a gold
+light, and a second lift, to the surface, that opens for a captain's badge.
+**The Brams.** 1: one step into the forest. 19: cut the B in the Wyrmwood's dead tree. 37: reached the grey door, could not open it, said to
+send the child next time. 38 is Dad, and he did.
+**Captain Vess.** Burned every town. His reason: the first humans went everywhere and then were gone; the Curators stay and keep things.
+Blue under a folded human face. Beaten, he leaves his badge on the floor and walks away between the shelves; alive.
+**Who knows what now.** You have the badge and can Rewrite. Mum carries Dad's log in her apron pocket. Dad broke the blue jug.
+
 ## How later scenes are written, and what they settled (Henry 2026-12-16)
 
 Henry: the later areas' talk was a little messy; simpler reads better. Every scene from the Iron Door on: says where you are and what you

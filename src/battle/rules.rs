@@ -64,6 +64,44 @@ pub struct Fighter {
     pub up: Vec<Upgrade>,
 }
 
+/// What you learn from the first log in the Archive: one of two, and Pip learns the other.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Perk {
+    /// Starts every fight with two more Focus.
+    QuickStart,
+    /// Every hit does one less.
+    ToughSkin,
+}
+
+impl Perk {
+    pub fn flag(self) -> &'static str {
+        match self {
+            Perk::QuickStart => "perk_quick",
+            Perk::ToughSkin => "perk_tough",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Perk::QuickStart => "Quick Start",
+            Perk::ToughSkin => "Tough Skin",
+        }
+    }
+
+    pub fn text(self) -> &'static str {
+        match self {
+            Perk::QuickStart => "You start every fight with 2 more Focus.",
+            Perk::ToughSkin => "Every hit on you does 1 less damage.",
+        }
+    }
+
+    /// The one a hero has: yours by its flag, Pip's the other one.
+    fn held(self, story: &Story, pip: bool) -> bool {
+        let other = if self == Perk::QuickStart { Perk::ToughSkin } else { Perk::QuickStart };
+        story.has(if pip { other.flag() } else { self.flag() })
+    }
+}
+
 impl Fighter {
     pub fn alive(&self) -> bool {
         self.hp > 0
@@ -89,6 +127,8 @@ pub enum Action {
     Guard,
     Potion,
     Skill(Skill),
+    /// Once a fight, and free: a foe loses the move it is showing (learnt from the logs in the Archive).
+    Rewrite,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -214,7 +254,7 @@ impl Upgrade {
 
 impl Action {
     pub fn targets(self) -> bool {
-        matches!(self, Action::Attack | Action::Skill(_))
+        matches!(self, Action::Attack | Action::Skill(_) | Action::Rewrite)
     }
 }
 
@@ -273,6 +313,9 @@ pub struct Fight {
     pub active: usize,
     /// Which heroes have acted this turn.
     pub acted: Vec<bool>,
+    /// You know how to Rewrite a foe's move, and whether you have in this fight.
+    pub knows_rewrite: bool,
+    pub rewritten: bool,
 }
 
 fn foe(name: &str, sprite: &'static str, hp: i32, stagger: i32, weak: Option<Kind>, pattern: &'static [Move]) -> Fighter {
@@ -452,6 +495,21 @@ const MASS: &[Move] = &[
     Move::Charge("Every arm goes up"),
     Move::Big("ALL HANDS", 25),
 ];
+const EYE_SENTRY: &[Move] = &[Move::Hit("Beams", 12), Move::Charge("Its eye goes wide"), Move::Big("FULL BEAM", 19), Move::Hit("Beams", 12)];
+const BIG_SENTRY: &[Move] = &[Move::Hit("Shoves", 14), Move::Guard("Folds its arms"), Move::Hit("Shoves", 14), Move::Charge("Lifts both fists"), Move::Big("SHHH!", 23)];
+/// Captain Vess: drill. He guards, he strikes, and every order he calls out is the move that follows it.
+const VESS: &[Move] = &[
+    Move::Hit("Strikes with his rod", 15),
+    Move::Guard("Stands to attention"),
+    Move::Charge("Calls an order: ROD UP"),
+    Move::Big("ROD DOWN", 27),
+    Move::Hit("Strikes with his rod", 15),
+    Move::Charge("Calls an order: PURGE"),
+    Move::All("PURGE", 16),
+];
+pub const EYE_SENTRY_SPRITE: &str = "textures/archive/archive_sentry.png";
+pub const BIG_SENTRY_SPRITE: &str = "textures/archive/archive_sentry_big.png";
+pub const VESS_SPRITE: &str = "textures/archive/vess_unmasked.png";
 /// What the Thirty-Seven lets go: one clone, hardly there.
 const LOOSE: &[Move] = &[Move::Hit("Clings to you", 8), Move::Idle("Looks for its face")];
 pub const MASS_SPRITE: &str = "textures/vats/mass_of_iterations.png";
@@ -563,6 +621,22 @@ fn clone(n: usize) -> Fighter {
     c
 }
 
+/// An archive sentry: an eye on legs. Water shorts it out.
+fn eye_sentry(n: usize) -> Fighter {
+    let mut d = foe("Archive sentry", EYE_SENTRY_SPRITE, 62, 8, Some(Kind::Water), EYE_SENTRY);
+    d.def = 1;
+    d.step = n;
+    d
+}
+
+/// The big kind: slow, thick, and it folds to a plain heavy blow.
+fn big_sentry(n: usize) -> Fighter {
+    let mut d = foe("Big sentry", BIG_SENTRY_SPRITE, 96, 10, Some(Kind::Strike), BIG_SENTRY);
+    d.def = 2;
+    d.step = n;
+    d
+}
+
 /// One of the Thirty-Seven, let go: weak, and gone in a blow or two.
 fn loose_clone(n: usize) -> Fighter {
     let mut c = foe("Loose clone", CLONE_SPRITE, 26, 5, Some(Kind::Strike), LOOSE);
@@ -608,8 +682,8 @@ pub fn hero(story: &Story, pip: bool) -> Fighter {
         hp: hp.clamp(1, max_hp),
         max_hp,
         atk,
-        def: if class == Class::Fighter { 2 } else { 1 },
-        focus: 2,
+        def: if class == Class::Fighter { 2 } else { 1 } + Perk::ToughSkin.held(story, pip) as i32,
+        focus: 2 + 2 * Perk::QuickStart.held(story, pip) as i32,
         wet: 0,
         exposed: 0,
         guard: false,
@@ -660,6 +734,9 @@ pub fn reward(id: &str) -> (i32, i32) {
         "vats_west" => (20, 70),
         "vats_east" => (22, 80),
         "thirty_seven" => (80, 150),
+        "sentries_west" => (24, 90),
+        "sentries_east" => (26, 100),
+        "vess" => (90, 180),
         _ => (3, 3),
     }
 }
@@ -722,7 +799,7 @@ pub fn finish(fight: &Fight, story: &mut Story) -> Finished {
 }
 
 /// Every fight there is, in the order a player meets them.
-pub const FIGHTS: [&str; 39] = [
+pub const FIGHTS: [&str; 42] = [
     "dummy",
     "rats_1",
     "rats_2",
@@ -762,6 +839,9 @@ pub const FIGHTS: [&str; 39] = [
     "vats_west",
     "vats_east",
     "thirty_seven",
+    "sentries_west",
+    "sentries_east",
+    "vess",
 ];
 
 impl Fight {
@@ -838,6 +918,13 @@ impl Fight {
                 boss.def = 3;
                 fighters.push(boss);
             }
+            "sentries_west" => fighters.extend([eye_sentry(0), eye_sentry(1)]),
+            "sentries_east" => fighters.extend([big_sentry(0), eye_sentry(1)]),
+            "vess" => {
+                let mut boss = foe("Captain Vess", VESS_SPRITE, 310, 17, Some(Kind::Shock), VESS);
+                boss.def = 2;
+                fighters.push(boss);
+            }
             "sentry" => {
                 let mut boss = foe("Sentry drone", DRONE_SPRITE, 250, 18, Some(Kind::Water), SENTRY);
                 boss.def = 3;
@@ -860,6 +947,8 @@ impl Fight {
             tips: id == "dummy",
             active: 0,
             acted: vec![false; party],
+            knows_rewrite: story.has("rewrite"),
+            rewritten: false,
         };
         f.aim_foes();
         f.say(None, None, None, f.opening());
@@ -894,6 +983,9 @@ impl Fight {
             "vats_west" => "Failed clones! One has Smith Harl's shoulders. It only got two of the arms.".into(),
             "vats_east" => "Clone blobs, and the one who was looking after them. They slide between you and the wall.".into(),
             "thirty_seven" => "The Thirty-Seven pulls itself up out of the drain, hand over hand over hand. Every face on it is looking at you.".into(),
+            "sentries_west" => "Archive sentries! They put down the cubes they were dusting.".into(),
+            "sentries_east" => "Two archive sentries. The big one cracks its knuckles. It has had them fitted specially.".into(),
+            "vess" => "Captain Vess takes off his face, folds it and puts it in his pocket. Underneath he is blue, and very calm.".into(),
             "sentry" => "The sentry drone is twice the size of the others. Its lens narrows to a slit, and the red light on the ceiling stays red.".into(),
             "pip_duel" => "The Harvest Tournament! Pip bows, very low, and nearly falls over.".into(),
             _ => "Rats! They look hungry, and slightly offended.".into(),
@@ -976,6 +1068,7 @@ impl Fight {
                 self.potions > 0 && h.hp < h.max_hp
             }
             Action::Skill(s) => self.actor().focus >= s.cost(),
+            Action::Rewrite => self.knows_rewrite && !self.rewritten && self.active == 0 && self.foes().any(|(_, f)| !f.staggered),
             _ => true,
         }
     }
@@ -1036,7 +1129,18 @@ impl Fight {
         let me_i = self.active;
         let me = self.fighters[me_i].name.clone();
         let atk = self.fighters[me_i].atk;
+        if action == Action::Rewrite {
+            // free: the same hero still has a turn to take
+            self.rewritten = true;
+            let f = &mut self.fighters[target];
+            f.staggered = true;
+            let text = format!("{me} rewrites it: {} forgets what it was about to do.", f.name);
+            self.say(Some(me_i), Some(target), None, text);
+            self.fx(Fx::Reel);
+            return;
+        }
         match action {
+            Action::Rewrite => {}
             Action::Attack => {
                 self.fighters[me_i].focus = (self.fighters[me_i].focus + 1).min(MAX_FOCUS);
                 self.strike(me_i, target, atk, Kind::Strike, 1);
@@ -1410,6 +1514,39 @@ mod tests {
         s.hp = s.max_hp();
         s.pip_hp = s.pip_max_hp();
         s
+    }
+
+    /// Rewrite is free, once a fight, only yours, and takes the move a foe was showing (a wind-up's blow with it).
+    #[test]
+    fn a_rewrite_takes_a_foes_move() {
+        let mut s = story_for(Class::Mage, "vess");
+        assert!(!Fight::new("vess", &s).can(Action::Rewrite), "not learnt yet");
+        s.flags.insert("rewrite".into());
+        let mut f = Fight::new("vess", &s);
+        let vess = f.party;
+        f.fighters[vess].step = 2; // ROD UP, and ROD DOWN after it
+        assert!(f.can(Action::Rewrite));
+        f.play(Action::Rewrite, vess);
+        assert!(f.active == 0 && !f.acted[0] && f.beats.len() == 1, "it cost a turn");
+        assert!(!f.can(Action::Rewrite), "twice in a fight");
+        let hp: i32 = f.heroes().map(|(_, h)| h.hp).sum();
+        f.play(Action::Guard, vess);
+        assert!(!f.can(Action::Rewrite));
+        f.play(Action::Guard, vess);
+        assert_eq!(f.heroes().map(|(_, h)| h.hp).sum::<i32>(), hp, "the move still came");
+        assert_eq!(f.fighters[vess].step, 4, "the wind-up's blow still comes");
+    }
+
+    /// The first log teaches you one of two things, and Pip the other.
+    #[test]
+    fn a_perk_each() {
+        let mut s = story_for(Class::Mage, "vess");
+        let (you, pip) = (hero(&s, false), hero(&s, true));
+        s.flags.insert(Perk::QuickStart.flag().into());
+        assert_eq!((hero(&s, false).focus, hero(&s, true).def), (you.focus + 2, pip.def + 1));
+        s.flags.clear();
+        s.flags.insert(Perk::ToughSkin.flag().into());
+        assert_eq!((hero(&s, false).def, hero(&s, true).focus), (you.def + 1, pip.focus + 2));
     }
 
     #[test]
@@ -1812,7 +1949,7 @@ mod tests {
     #[test]
     fn the_vats_are_winnable() {
         for class in Class::ALL {
-            for id in ["vats_drones", "vats_west", "vats_east", "thirty_seven"] {
+            for id in ["vats_drones", "vats_west", "vats_east", "thirty_seven", "sentries_west", "sentries_east", "vess"] {
                 let hurt = |mut s: Story| {
                     s.hp = s.max_hp() * 2 / 3;
                     s.pip_hp = s.pip_max_hp() * 2 / 3;
@@ -1825,9 +1962,12 @@ mod tests {
                     println!("{class:?} L{} {id} {how}: {out:?} in {turns} turns, {hp} hp left", s.level());
                     assert_eq!(out, Outcome::Won, "{class:?} L{} lost {id} playing {how}", s.level());
                 }
-                if id == "thirty_seven" {
+                if id == "thirty_seven" || id == "vess" {
                     let mut s = story_for(class, id);
                     s.xp -= ["drones_west", "drones_east", "strays", "vats_drones"].iter().map(|f| reward(f).1).sum::<i32>();
+                    if id == "vess" {
+                        s.xp -= reward("sentries_west").1 + reward("sentries_east").1;
+                    }
                     let s = hurt(s);
                     let (out, turns, hp, _) = sensible(&s, id);
                     println!("{class:?} L{} {id} with the optional fights skipped: {out:?} in {turns} turns, {hp} hp left", s.level());

@@ -139,6 +139,7 @@ maps!(
     "undercroft",
     "vats",
     "row_nine",
+    "archive",
     "home",
     "inn",
     "cellar",
