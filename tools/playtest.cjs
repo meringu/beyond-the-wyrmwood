@@ -16,6 +16,9 @@
 //                                                         first state reloads, the rest load in place through the
 //                                                         #test "load" order)
 //
+// A state may have "shots": [1, 3]: screenshots (both ways up) after the 1st and 3rd tap of its talk, for what shows
+// mid-talk (the corridor's flashes are a picture behind the words).
+//
 // FULL=1 plays the old way (about an hour): stages 1 to 5 from the title, tapping like a player. Only when shared
 // code (walking, the battle screen, Pip, the HUD, the camera) changed, and once at the very end.
 //   FULL=1 FROM=cellar node tools/playtest.cjs ...   starts from a save in the inn with the rats job taken
@@ -129,6 +132,13 @@ async function smoke({ page, state, until, key, talkThrough, cls }) {
       if (s.mode === "Talk") {
         await sleep(600);
         await both(`${name}-${what}`);
+        // "shots": [n, ..]: also a screenshot after the nth tap on (a cut-in behind the words, a staged beat)
+        for (let tap = 1; st.shots && tap <= Math.max(...st.shots); tap++) {
+          if ((await state()).mode !== "Talk") break;
+          await key("Space");
+          await sleep(250);
+          if (st.shots.includes(tap)) { await sleep(500); await both(`${name}-${what}-tap${tap}`); }
+        }
         s = await talkThrough();
       }
       if (s.mode === "Battle") {

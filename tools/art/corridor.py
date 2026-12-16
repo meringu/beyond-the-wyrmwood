@@ -95,6 +95,24 @@ def vignette(im, strength):
     return out
 
 
+DIGITS = {"0": ["111", "101", "101", "101", "111"], "1": ["010", "110", "010", "010", "111"], "2": ["111", "001", "111", "100", "111"],
+          "3": ["111", "001", "011", "001", "111"], "4": ["101", "101", "111", "001", "001"], "5": ["111", "100", "111", "001", "111"],
+          "6": ["111", "100", "111", "101", "111"], "7": ["111", "001", "010", "010", "010"], "8": ["111", "101", "111", "101", "111"]}
+
+
+def number(d, text, x, y, k, colour, mirrored=False):
+    """`text` in 3x5 digits, k px to a dot; mirrored: as read from the far side of the glass."""
+    glyphs = [DIGITS[c] for c in text]
+    if mirrored:
+        glyphs = [[r[::-1] for r in g] for g in reversed(glyphs)]
+    for i, g in enumerate(glyphs):
+        for gy, row in enumerate(g):
+            for gx, c in enumerate(row):
+                if c == "1":
+                    px0, py0 = x + (i * 4 + gx) * k, y + gy * k
+                    d.rectangle((px0, py0, px0 + k - 1, py0 + k - 1), fill=colour)
+
+
 def scaled(sprite, k):
     return sprite.resize((sprite.width * k, sprite.height * k), Image.NEAREST)
 
@@ -115,6 +133,7 @@ def flash(n):
             t = scaled(T("vats/tube_bundle.png"), 2)
             im.alpha_composite(t.transpose(Image.FLIP_LEFT_RIGHT) if flip else t, (x, 150))
         im.alpha_composite(scaled(vat("vat_hero"), 4), (176, 50))
+        number(d, "38", 246, 136, 3, px("bone"), mirrored=True)   # on the glass, read from outside
     elif n == 2:   # the templates: Bram and Hilde, and what was made from them between
         d.rectangle((0, 226, 480, 270), fill=px("ash"))
         d.line((0, 226, 480, 226), fill=px("stone"))
@@ -122,18 +141,21 @@ def flash(n):
             im.alpha_composite(scaled(vat(name), 3), (x, 82))
         for x in (146, 288):   # a line from each template to the middle tank
             d.line((x, 154, x + 40, 154), fill=px("vat"), width=2)
-    else:   # the thirty-seven before: rows of dark tanks, broken and empty, and one lit at the end
+    else:   # the thirty-seven before: rows of dark tanks, numbered, broken and empty, and one lit at the end
         d.rectangle((0, 0, 480, 270), fill=px("ash"))
         for row in range(2):
-            for col in range(5):
-                name = "vat_broken" if (row * 5 + col) % 3 == 0 else "vat"
+            for col in range(4):
+                name = "vat_broken" if (row * 4 + col) % 3 == 0 else "vat"
                 t = scaled(vat(name), 2)
                 dark = Image.new("RGBA", t.size, P["shadow"] + (150,))
                 dark.putalpha(t.getchannel("A").point(lambda a: 150 if a else 0))
                 t.alpha_composite(dark)
-                im.alpha_composite(t, (30 + col * 66, 22 + row * 104))
-        d.rectangle((372, 70, 468, 226), fill=px("mist"))   # the last: lit
-        im.alpha_composite(scaled(vat("vat_hero"), 3), (372, 80))
+                x, y = 34 + col * 74, 22 + row * 104
+                im.alpha_composite(t, (x, y))
+                number(d, str(row * 4 + col + 1), x + 26, y + 56, 2, px("ash"))
+        d.rectangle((344, 70, 440, 226), fill=px("mist"))   # the last: lit, with its number
+        im.alpha_composite(scaled(vat("vat_hero"), 3), (344, 80))
+        number(d, "38", 374, 126, 2, px("bone"))
     save(vignette(im, 0.82), f"corridor/flash_{n}.png")
 
 

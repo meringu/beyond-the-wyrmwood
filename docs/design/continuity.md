@@ -119,3 +119,23 @@ Hearthvale (Harl, Dunn, Wenna, Gorrin, the guards, Hollis, Rook, Oswin, Cobb) is
 **Who knows what.** Dad: the guards were never guards; they took their faces off; Mum was taken through the grey door
 in the hill; he has stood in a street like this before ("some of me has been here every time"). Pip: his own house is gone.
 
+
+## Facts from chapter 9 (the Long Corridor)
+
+**Back at the door.** After Dad (`ch8_done`) the goal sends you back up the south trail and east to the Iron Door. The
+trail is quiet (nobody runs; the mushroom rings and the B in the dead tree are as they were). One Curator was left behind
+to lock up (a rod, a grey cuirass, red eyes; not one of the three who marched out): he stands in front of the shut door
+until you beat him, and lies against the cliff where he falls (`straggler_down`, present from the win on). Beside the door
+stands a grey post with a smooth teal plate the size of a hand (the scanner); laying his hand on it opens the door, drawn
+open over the shut one (`door_open`). Level 9, two upgrades each; no level-8 pair yet.
+**The corridor.** One long white hall, no shadows, a sealed door at its east end and three paler squares in the floor.
+Each square is a flash of your making, shown as a full-screen cut-in: waking in a tank (38 on the glass); the templates
+(Template B, Template H: Dad's shoulders, Mum's hands) and sixteen years of memories loaded; the thirty-seven tanks before,
+and "Threshold Test failed. Subject crossed the forest. Reset pending". The squares must be visited in order. The
+sealed door opens on the dark when you reach it; far below, small, round and green: the dome. Pip names it.
+**Who knows what now.** You and Pip know you were grown, as iteration 38, from two templates, with a made-up past; that
+there were thirty-seven before you; that the Curators call this the Threshold Test. Not yet known: why they run it (the
+Observation Ring and the Undercroft tell that), who "Seven" is, what Captain Vess is. The old town, Dad and Mum's
+kitchen are memories someone loaded; Pip says so with his usual jokes and none of them land.
+**Running oddities (more).** Teal on a plate that "thinks"; a hall with no shadows; a door that "doesn't know your hand";
+the B in the dead tree and "template B" (a Bram in every iteration).

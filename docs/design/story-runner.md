@@ -108,6 +108,9 @@ your own), `Run::load(json, class)` from a save.
   `load` order), which is much quicker. A talk with many lines (Wenna's test) costs a minute or more: prefer a look. A talk is screenshot open and again after it ends (who was talked to must still be
   on screen); a fight is screenshot at its opening.
 
+- `shots` (optional, with a `talk:`/`look:`): `[1, 4]` also screenshots after the 1st and 4th tap through the talk, for
+  what shows mid-talk (the corridor's flashes are a picture behind the words, `Step::Flash`).
+
 `smoke_states_come_from_the_scripts` fails until every map has a state, every boss a state that fights it, and every
 boss's remains a state that talks to them. Each area adds: its new maps, each boss's fight and its aftermath, and
 any key scene (a staged event, an animation the story switches on).

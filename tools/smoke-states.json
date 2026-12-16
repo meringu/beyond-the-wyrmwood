@@ -50,8 +50,8 @@
   {"name": "straggler-down", "checkpoint": "straggler-down", "do": "talk:straggler_down"},
   {"name": "door-opened", "checkpoint": "door-opened", "do": "look:iron_door"},
   {"name": "corridor", "checkpoint": "corridor"},
-  {"name": "corridor-flash-1", "checkpoint": "corridor", "do": "look:plate_1"},
-  {"name": "corridor-flash-2", "checkpoint": "flash-one", "do": "look:plate_2"},
-  {"name": "corridor-flash-3", "checkpoint": "flash-two", "do": "look:plate_3"},
+  {"name": "corridor-flash-1", "checkpoint": "corridor", "do": "look:plate_1", "shots": [1, 4]},
+  {"name": "corridor-flash-2", "checkpoint": "flash-one", "do": "look:plate_2", "shots": [1, 4]},
+  {"name": "corridor-flash-3", "checkpoint": "flash-two", "do": "look:plate_3", "shots": [1, 4]},
   {"name": "corridor-end", "checkpoint": "flash-three", "do": "look:sealed_door"}
 ]
