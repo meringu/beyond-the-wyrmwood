@@ -33,7 +33,7 @@ ENTRANCES = {"barn": [(40, 0)], "gate": [(16, 0), (16, 16)], "bridge": [(6, 17),
              "mayors_hall": [(40, 0)], "vet_cottage": [(22, 0)], "smithy": [(32, 0)], "elders_lodge": [(32, 0)],
              "mine_entrance": [(32, 0)], "iron_door": [(30, 0)], "hull_hatch": [(20, 0)]}
 WALKABLE = {"bridge", "jetty", "gate", "support", "wall_face", "glow_pipe"}            # may sit on paths and water
-IN_WATER = {"bridge", "jetty", "wharf", "lily_pads", "rowboat", "eel", "wisp", "bat", "purge_drone", "smoke"}  # bats and wisps fly
+IN_WATER = {"bridge", "jetty", "wharf", "lily_pads", "rowboat", "eel", "wisp", "bat", "purge_drone", "smoke", "dome_view"}  # bats and wisps fly
 AFLOAT = {"lily_pads", "rowboat"}  # on the water all round
 # Where a sprite meets the ground, if not along its whole bottom row: (x0, x1, rows up from the bottom, "land" or
 # "water"). The mill's walls stand 5 px up on the bank and its wheel's bottom rows hang in the river.

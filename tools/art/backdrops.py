@@ -221,6 +221,29 @@ def wyrm():
     im.save(os.path.join(OUT, "battle_wyrm.png"))
 
 
+def ring():
+    """The Observation Ring: its dark floor panels, a wall of consoles and planters above a long window onto the dome;
+    the fight is on the walkway."""
+    s = Scene("ring_top", cols=W // 16, rows=H // 16, w=W, h=H)
+    s.areas = [("ring_floor", lambda x, y: y >= 11)]
+    im, _ = s.ground()
+    face = T("objects/ring_face.png")
+    for x in range(0, W, 16):
+        im.alpha_composite(face, (x, 108 - face.height))
+    for i, x in enumerate(range(20, W - 30, 70)):
+        spr = T("ring/console.png" if i % 2 else "ring/planter.png")
+        im.alpha_composite(spr, (x, 136 - spr.height))
+    window = T("ring/dome.png").crop((0, 0, 800, 44))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 136, W, 184), fill=P["shadow"])
+    im.alpha_composite(window, (0, 140))
+    d.rectangle((0, 184, W, 188), fill=P["slate"])
+    d.line((0, 189, W, 189), fill=P["glow"])
+    for x in range(0, W, 160):   # mullions
+        d.rectangle((x, 136, x + 3, 188), fill=P["shadow"])
+    im.save(os.path.join(OUT, "battle_ring.png"))
+
+
 # The rows of a backdrop a phone held sideways shows behind the fighters' heads. Scenery has to be there, not above
 # it (the first woods backdrop put its trees above, and its fights looked like an empty lawn).
 SHOWN = (90, 170)
@@ -233,7 +256,7 @@ def check(name):
     return None if plain < 0.8 else f"battle_{name}.png: the part a phone shows is {plain:.0%} bare ground"
 
 
-ALL = {"yard": yard, "cellar": cellar, "fields": fields, "woods": woods, "river": river, "hill": hill, "mine": mine, "wyrm": wyrm}
+ALL = {"yard": yard, "cellar": cellar, "fields": fields, "woods": woods, "river": river, "hill": hill, "mine": mine, "wyrm": wyrm, "ring": ring}
 
 if __name__ == "__main__":
     import sys

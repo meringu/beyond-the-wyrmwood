@@ -256,8 +256,20 @@ impl Story {
         if !has("pip_joined") {
             return self.objective.clone();
         }
-        let line = if has("ch9_done") {
-            "More of the story is on its way (beyond the sealed door)"
+        let line = if has("ch10_done") {
+            "More of the story is on its way (down the hatch)"
+        } else if has("ring_seen") {
+            if !has("window_seen") {
+                "Look through the window (the glass in the floor)"
+            } else if !has("alarm") {
+                "Read the consoles along the wall (the north wall)"
+            } else if !has("sentry") {
+                "Get past the drone at the hatch (the east end)"
+            } else {
+                "Look at the hatch (the east end)"
+            }
+        } else if has("ch9_done") {
+            "Go through the sealed door (the east end)"
         } else if has("corridor_seen") {
             if !has("flash_1") {
                 "Walk down the corridor (the first pale square)"
@@ -385,9 +397,9 @@ impl Story {
 
     /// A place the purge has taken out of the game: the town's rooms, the Fields, the woods, the river, the mine.
     /// Only the Wyrmwood, the Iron Door, the burnt town, the Mayor's hall (whole) and what lies beyond the door
-    /// (the corridor) are left.
+    /// (the corridor, and the ring beyond it) are left.
     pub fn lost(&self, map: &str) -> bool {
-        self.purged() && !matches!(map, "wyrmwood" | "irondoor" | "burning" | "hall" | "corridor")
+        self.purged() && !matches!(map, "wyrmwood" | "irondoor" | "burning" | "hall" | "corridor" | "ring")
     }
 
     /// A game saved in a place the purge has taken out (an old save, from the town, the Fields, the mine) wakes at
@@ -626,6 +638,11 @@ impl Story {
             // the Curator left at the door lies where he fell; the door stands open once his hand has been to the plate
             "straggler_down" => self.has("straggler"),
             "door_open" => self.has("door_open"),
+            // the corridor's end door stands open once the three squares have been walked; the ring's drone lies
+            // where it fell; its hatch stands open once the drone is down and a hand has been to it
+            "sealed_door_open" => self.has("ch9_done"),
+            "sentry_down" => self.has("sentry"),
+            "hatch_open" => self.has("hatch_open"),
             "gorrin" | "farmer" | "smith" | "bram" | "hilde" | "wenna" | "guard" | "guard_north" if self.purged() => false,
             "gorrin" | "farmer" | "smith" | "bram" => !self.feasting(),
             "sage_1" | "sage_2" | "sage_3" => !self.has(who),
@@ -651,11 +668,13 @@ impl Story {
             .filter(|f| crate::map::MAPS.contains_key(map) && !self.has(&f.name))
             // the Curator left to lock up the door is only there once the purge has been done
             .filter(|f| f.name != "straggler" || self.has("ch8_done"))
+            // the ring's big drone drops from the ceiling when the third console sounds the alarm
+            .filter(|f| f.name != "sentry" || self.has("alarm"))
             .map(|f| FoeSpawn {
                 id: f.name.as_str(),
                 sprite: f.sprite.as_str(),
                 feet: Vec2::new(f.x, f.y),
-                wanders: !matches!(f.name.as_str(), "scarecrow" | "boar_chief" | "snapper" | "golem" | "warden" | "straggler"),
+                wanders: !matches!(f.name.as_str(), "scarecrow" | "boar_chief" | "snapper" | "golem" | "warden" | "straggler" | "sentry"),
             })
             .collect();
         if map == "cellar" && self.has("rats_quest") {
@@ -731,6 +750,15 @@ impl Story {
                 line("It is one long white hall, and the light comes from everywhere, so nothing in it has a shadow. It runs away east, to a door at its far end."),
                 say("Pip", "It's clean. Nobody's ever been dirty in here. I feel like I should take my boots off."),
                 line("Three squares in the floor are paler than the rest, a long way apart."),
+                Step::Goal,
+            ],
+            // the long dark walkway beyond the sealed door
+            "ring" if !self.has("ring_seen") => vec![
+                Step::Set("ring_seen"),
+                line("The sealed door slides shut behind you, and the cold of the white hall is gone. This is a long dark walkway: a wall on one side, and on the other, glass."),
+                line("A teal light runs along the foot of the wall like a thread. Consoles glow in it, and little planters, every shrub exactly the height of the last."),
+                line("A drone hangs over the walkway, turning its lens slowly from the glass to the wall and back. It hasn't seen you yet."),
+                say("Pip", "Benches. Facing the window. Somebody sat here on purpose and watched. I don't like that anybody did."),
                 Step::Goal,
             ],
             // the burnt town, first seen at first light from the south road
@@ -843,6 +871,10 @@ impl Story {
                 say("Pip", "The Mayor gives permits. Probably. He gives a lot of things."),
             ],
             "north" => vec![say("Guard", "The Old Mine is closed. For your safety. Move along, small... villager.")],
+            "ring_door" if self.has("ch9_done") => return None,
+            "ring_door" => vec![
+                line("The sealed door is shut flush with the wall, and the pale squares come first."),
+            ],
             "grey_door" if self.has("door_open") => return None,
             "grey_door" => vec![
                 line("The grey door is shut. It has no handle and no hinges, and it doesn't know you, and it isn't going to start."),
@@ -1250,14 +1282,102 @@ impl Story {
                 line("It opens when you are a pace away, as though it had expected you since the first tank. It had."),
                 line("Beyond it the dark goes on, and a long way down in the dark, small and round and green, is something you know."),
                 say("Pip", "That's the dome. That's all of it, the town and the Fields and the forest, in a bowl. Somebody has been looking at it from up here."),
-                line("Whatever you were told you were, you aren't that any more. You were grown. You are going on anyway."),
+                line("Whatever you were told you were, you aren't that any more. You were grown. You are going on anyway, through the door."),
                 Step::Set("ch9_done"),
                 Step::Goal,
             ],
             _ => vec![
-                line("The door stands open on the dark. Far below, small and round and green, is home. There's more to come that way, and not yet."),
+                line("The door stands open on the dark, and the walkway beyond it. Far below, small and round and green, is home."),
             ],
         }
+    }
+
+    /// The Observation Ring: a window in the floor onto the dome, three consoles that say what the town was for (the
+    /// third sounds the alarm and a drone drops in front of the hatch), a coin telescope, and the hatch down.
+    fn ring(&self, thing: &str) -> Vec<Step> {
+        match thing {
+            "window" if !self.has("window_seen") => vec![
+                line("You walk to the edge of the glass and look down."),
+                Step::Flash("textures/ring/flash_dome.png"),
+                line("Far below, in a bowl of its own light, is everything. The woods, dark and tidy. The Fields in their squares. The blue thread of the Millrun. The Wyrmwood, and its stones. And in the middle, a black scar where a town was."),
+                line("It is smaller than you thought. You could cover it with both hands. Round its rim runs a faint grid, the one you saw at dusk and never asked about."),
+                Step::Flash(""),
+                say("Pip", "That's all of it. The whole world, in a bowl. I always said the sun set in the wrong place. Everyone said, Pip, it's just the north."),
+                say("Pip", "And that pale line at the edge is the grey wall at the bottom of the mine. It was never the mine's wall. It was the bowl's."),
+                line("You were told the world was big, and the forest was the end of it. It is the size of a bowl, and the forest was the part they were afraid of."),
+                Step::Set("window_seen"),
+                Step::Goal,
+            ],
+            "window" => vec![
+                line("The dome, small and green and turning on nobody's say-so, with a black scar in the middle. You've seen it. Looking again doesn't change it."),
+                say("Pip", "Don't look at the scar. Look at the Fields. They're still in their squares."),
+            ],
+            "console_1" | "console_2" | "console_3" if self.has(thing) => vec![
+                line("The console has nothing new to say. You have read it, and it knows."),
+            ],
+            "console_1" => vec![
+                line("A timetable, in flat type. DAWN: THE BARD SINGS (ONE SONG). NOON: THE MAYOR COUNTS (SIXTY-FOUR). DUSK: THE FARMER LOSES A COW (ONE). Every line has a tick, except one, in red: SUBJECT 38 LEFT THE SCHEDULE."),
+                line("Beside the number, in the margin, somebody has typed a name instead: {name}. It is the only name on the whole screen."),
+                say("Pip", "Somebody up here has been calling you something other than a number. I'd like to meet them. I'd also like to be careful."),
+                Step::Set("console_1"),
+                Step::Then(|s: &Story| s.console_alarm()),
+            ],
+            "console_2" => vec![
+                line("THRESHOLD TEST. PURPOSE: to learn what made the old humans leave their caves, and whether it can be kept from spreading. METHOD: raise a settlement from templates. Forbid the forest. Record who crosses."),
+                line("RESULT: thirty-seven crossed. Thirty-seven reset. Note: some of Template B crossed first, in every one."),
+                say("Pip", "They're not curious. Curious people don't burn the data every time. They're frightened of what they'd find."),
+                Step::Set("console_2"),
+                Step::Then(|s: &Story| s.console_alarm()),
+            ],
+            "console_3" => vec![
+                line("RESET QUEUE. SUBJECT H, template, adult, taken alive from the inn. Held below the ring, in the Vats, for reset. Access: the maintenance hatch, east end of the ring."),
+                say("Pip", "Your mum. Held, not gone. A name in a queue. Right. Right, then. We know where the queue is."),
+                Step::Set("console_3"),
+                Step::Then(|s: &Story| s.console_alarm()),
+            ],
+            "viewer" => vec![
+                line("A telescope on a stand, with a slot for a coin and a card taped over it: OUT OF ORDER. The stand is worn smooth, like a step. The eyepiece is warm."),
+                say("Pip", "Somebody's been using it. A lot. And they put the card up so nobody else would."),
+            ],
+            "planter" => vec![
+                line("A planter of small, perfect shrubs, each exactly the height of the last. Not one leaf is out of place, and not one is dead."),
+                say("Pip", "Nothing real is this tidy. Even the weeds in Hearthvale were untidy on purpose."),
+            ],
+            "hatch" if self.has("hatch_open") => vec![
+                line("The hatch stands open on a ladder, warm orange light and the smell of hay and hot metal. There is more to come that way, and not yet."),
+            ],
+            "hatch" if self.has("sentry") => vec![
+                line("You get your fingers under the lip of the hatch and heave. It comes up on a ladder going down, warm orange light, a smell of hay and hot metal, and from a long way off, a cow."),
+                say("Pip", "That was a cow. Don't tell me it wasn't. Somebody down there keeps cows."),
+                Step::Set("hatch_open"),
+                Step::Set("ch10_done"),
+                Step::Recast,
+                Step::Goal,
+            ],
+            "hatch" if self.has("alarm") => vec![
+                line("The hatch is shut, and a drone is hanging between you and it, its lens on you."),
+            ],
+            "hatch" => vec![
+                line("A square hatch in the floor at the east end, ringed in yellow paint, shut. MAINTENANCE, it says. NO SUBJECTS."),
+                say("Pip", "Subjects not permitted. That's us. I've never been more flattered."),
+            ],
+            _ => vec![],
+        }
+    }
+
+    /// Reading the third console sounds the alarm: the red light, and the big drone drops in front of the hatch.
+    fn console_alarm(&self) -> Vec<Step> {
+        if self.has("alarm") || !["console_1", "console_2", "console_3"].iter().all(|c| self.has(c)) {
+            return vec![];
+        }
+        vec![
+            line("The console chimes, twice, politely. UNREGISTERED SUBJECT AT TERMINAL. The teal light along the wall goes red."),
+            line("At the east end a panel in the ceiling slides back, and something big and round lets itself down over the hatch, turning its lens slowly towards you."),
+            say("Pip", "That's the polite kind of alarm. I hate the polite kind. The hatch is behind it, isn't it."),
+            Step::Set("alarm"),
+            Step::Recast,
+            Step::Goal,
+        ]
     }
 
     /// Things to look at in the burnt town (Hearthvale Burning): the same spots as the town, each as the purge left it.
@@ -1606,6 +1726,7 @@ impl Story {
         match (map, thing) {
             ("burning", _) => self.burning(thing),
             ("corridor", _) => self.corridor(thing),
+            ("ring", _) => self.ring(thing),
             ("irondoor", "iron_door") if self.has("door_open") => vec![
                 line("The door stands open on a dark way in, and teal light lies along the floor of it. It isn't in any hurry."),
             ],
@@ -1899,6 +2020,20 @@ impl Story {
                 say("Pip", "He's breathing. That's good? I don't know what that is. I thought I'd feel something about it."),
                 line("One blue hand lies open on the ground, palm up, beside the post by the door."),
                 say("Pip", "That door has no handle. It has a post with a plate on it. The plate wants a hand, and there's a hand."),
+                Step::Goal,
+            ],
+            "drones_west" => vec![
+                line("The drones' lenses go dark one after the other, and they sink to the floor, humming to themselves."),
+                say("Pip", "Not one word. Not even Halt. I'd call it rude, but I'd say it about whoever owns them."),
+            ],
+            "drones_east" => vec![
+                line("The last drone's lens clouds over and it settles on the glass, a pale ball with a dull red eye."),
+                say("Pip", "Always fewer than you'd think, and then one more. I'm keeping count so you don't have to."),
+            ],
+            "sentry" => vec![
+                line("The big drone's lens cracks across and goes the colour of ash. It sinks onto its side in front of the hatch, and the red light along the ceiling goes back to teal, as though it had never been angry."),
+                say("Pip", "Alarm's off. Back to being polite. Somebody's going to come and look, you know. Not now. Soon."),
+                Step::Recast,
                 Step::Goal,
             ],
             "warden" => vec![
@@ -2447,6 +2582,11 @@ mod tests {
         &["flash_2"],
         &["flash_3"],
         &["ch9_done"],
+        &["ring_seen", "drones_west"],
+        &["window_seen", "console_1", "console_2", "drones_east"],
+        &["console_3", "alarm"],
+        &["sentry"],
+        &["hatch_open", "ch10_done"],
     ];
 
     fn walk(steps: &[Step], story: &Story) {
@@ -2493,7 +2633,7 @@ mod tests {
                     walk(&story.look(&t.name, map), &story);
                 }
             }
-            for road in ["north", "east_road", "west", "woods", "river", "shaft", "south", "grey_door"] {
+            for road in ["north", "east_road", "west", "woods", "river", "shaft", "south", "grey_door", "ring_door"] {
                 walk(&story.road_closed(road).unwrap_or_default(), &story);
             }
             for fight in crate::battle::rules::FIGHTS {
@@ -2650,6 +2790,19 @@ mod tests {
                 story.look("plate_3", "corridor")
             } else if goal.starts_with("Go to the sealed door") {
                 story.look("sealed_door", "corridor")
+            } else if goal.starts_with("Go through the sealed door") {
+                assert!(story.road_closed("ring_door").is_none(), "the sealed door is shut");
+                story.arrive("ring", "ring_door")
+            } else if goal.starts_with("Look through the window") {
+                story.look("window", "ring")
+            } else if goal.starts_with("Read the consoles") {
+                let next = ["console_1", "console_2", "console_3"].into_iter().find(|f| !story.has(f)).unwrap();
+                story.look(next, "ring")
+            } else if goal.starts_with("Get past the drone") {
+                story.flags.insert("sentry".into());
+                story.won("sentry")
+            } else if goal.starts_with("Look at the hatch") {
+                story.look("hatch", "ring")
             } else if goal.contains("grey door") {
                 story.look("iron_door", "irondoor")
             } else if goal.contains("Hide in the bush") || goal.contains("Stay down") {

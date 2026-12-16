@@ -404,6 +404,27 @@ const STRAGGLER: &[Move] = &[
     Move::Charge("Sweeps the rod round"),
     Move::All("SWEEP", 12),
 ];
+/// A security drone on the Observation Ring's walkway: a lens that pings, a shutter it hides behind, and a bolt that
+/// stuns. It is all electronics: water shorts it out.
+const DRONE: &[Move] = &[
+    Move::Hit("Pings you with a bolt", 11),
+    Move::Guard("Shuts its shutter"),
+    Move::Charge("Its lens swings to you: STUN BOLT"),
+    Move::Big("STUN BOLT", 21),
+    Move::Hit("Pings you with a bolt", 11),
+];
+/// The big drone that drops from the ring's ceiling when a console sounds the alarm, in front of the hatch.
+const SENTRY: &[Move] = &[
+    Move::Hit("Fires a pulse", 14),
+    Move::Guard("Shuts its shutters"),
+    Move::Hit("Fires a pulse", 14),
+    Move::Charge("Its lens narrows: LOCK-ON"),
+    Move::Big("LOCK-ON BEAM", 27),
+    Move::Hit("Fires a pulse", 14),
+    Move::Charge("Its coils whine"),
+    Move::All("SWEEP FIRE", 13),
+];
+pub const DRONE_SPRITE: &str = "textures/ring/security_drone.png";
 pub const STRAGGLER_SPRITE: &str = "textures/irondoor/curator_foe.png";
 pub const WISP_SPRITE: &str = "textures/wyrmwood/wisp.png";
 pub const WOLF_SPRITE: &str = "textures/wyrmwood/rot_wolf.png";
@@ -501,6 +522,14 @@ fn thorn_beast() -> Fighter {
     t
 }
 
+/// A security drone: it patrols in pairs. Water shorts it out.
+fn drone(n: usize) -> Fighter {
+    let mut d = foe("Security drone", DRONE_SPRITE, 52, 8, Some(Kind::Water), DRONE);
+    d.def = 1;
+    d.step = n;
+    d
+}
+
 fn crow(n: usize) -> Fighter {
     let mut c = foe("Crow", CROW_SPRITE, 15, 5, Some(Kind::Shock), CROW);
     c.step = n;
@@ -569,6 +598,8 @@ pub fn reward(id: &str) -> (i32, i32) {
         "wolves_bog" => (16, 46),
         "warden" => (60, 90),
         "straggler" => (50, 110),
+        "drones_west" | "drones_east" => (18, 60),
+        "sentry" => (70, 130),
         _ => (3, 3),
     }
 }
@@ -631,7 +662,7 @@ pub fn finish(fight: &Fight, story: &mut Story) -> Finished {
 }
 
 /// Every fight there is, in the order a player meets them.
-pub const FIGHTS: [&str; 31] = [
+pub const FIGHTS: [&str; 34] = [
     "dummy",
     "rats_1",
     "rats_2",
@@ -663,6 +694,9 @@ pub const FIGHTS: [&str; 31] = [
     "wolves_bog",
     "warden",
     "straggler",
+    "drones_west",
+    "drones_east",
+    "sentry",
 ];
 
 impl Fight {
@@ -730,6 +764,12 @@ impl Fight {
                 boss.def = 3;
                 fighters.push(boss);
             }
+            "drones_west" | "drones_east" => fighters.extend([drone(0), drone(2)]),
+            "sentry" => {
+                let mut boss = foe("Sentry drone", DRONE_SPRITE, 290, 18, Some(Kind::Water), SENTRY);
+                boss.def = 3;
+                fighters.push(boss);
+            }
             "pip_duel" => {
                 let mut pip = foe("Pip", PIP_FOE_SPRITE, story.pip_max_hp(), 12, None, PIP_DUEL);
                 pip.def = 1;
@@ -775,6 +815,8 @@ impl Fight {
             "thorns_hollow" => "The thorn beast unrolls. Every spike on it points at you.".into(),
             "warden" => "The Thorn Warden rises out of the moss. The stones round it hum, very low.".into(),
             "straggler" => "The Curator raises his rod. \"You are not on the list of persons,\" he says, almost kindly.".into(),
+            "drones_west" | "drones_east" => "Security drones! Two lenses swing round together, politely, like a pair of bank clerks.".into(),
+            "sentry" => "The sentry drone is twice the size of the others. Its lens narrows to a slit, and the red light on the ceiling stays red.".into(),
             "pip_duel" => "The Harvest Tournament! Pip bows, very low, and nearly falls over.".into(),
             _ => "Rats! They look hungry, and slightly offended.".into(),
         }
@@ -1640,6 +1682,34 @@ mod tests {
         }
     }
 
+    /// The Observation Ring's fights are winnable by every class at the level the story has by then, coming in hurt
+    /// (two thirds health, two potions): each pair of drones sensibly or like the playtest, then the sentry after
+    /// both pairs, and the sentry on its own with the walkway's fights skipped.
+    #[test]
+    fn the_observation_ring_is_winnable() {
+        for class in Class::ALL {
+            for id in ["drones_west", "drones_east", "sentry"] {
+                let mut s = story_for(class, id);
+                s.hp = s.max_hp() * 2 / 3;
+                s.pip_hp = s.pip_max_hp() * 2 / 3;
+                s.potions = 2;
+                for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+                    let (out, turns, hp, _) = play(&s, id);
+                    println!("{class:?} L{} {id} {how}: {out:?} in {turns} turns, {hp} hp left", s.level());
+                    assert_eq!(out, Outcome::Won, "{class:?} L{} lost {id} playing {how}", s.level());
+                }
+            }
+            // the walkway's fights are optional: the sentry from the level the Curator at the door leaves you at
+            let mut s = story_for(class, "drones_west");
+            s.hp = s.max_hp() * 2 / 3;
+            s.pip_hp = s.pip_max_hp() * 2 / 3;
+            s.potions = 2;
+            let (out, turns, hp, _) = sensible(&s, "sentry");
+            println!("{class:?} L{} sentry with no walkway fights: {out:?} in {turns} turns, {hp} hp left", s.level());
+            assert_eq!(out, Outcome::Won, "{class:?} L{} lost the sentry without the walkway fights", s.level());
+        }
+    }
+
     /// Staggering the Warden while its roots sink stops the regrowth; left alone, it mends.
     #[test]
     fn staggering_the_warden_stops_its_regrowth() {
@@ -1832,7 +1902,7 @@ mod tests {
     #[test]
     fn bosses_punish_button_mashing() {
         for class in Class::ALL {
-            for id in ["rat_king", "scarecrow", "boar_chief", "snapper", "golem", "warden", "straggler"] {
+            for id in ["rat_king", "scarecrow", "boar_chief", "snapper", "golem", "warden", "straggler", "sentry"] {
                 let mut f = Fight::new(id, &story_for(class, id));
                 while f.outcome() == Outcome::Going {
                     let t = f.foes().next().unwrap().0;

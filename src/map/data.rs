@@ -125,6 +125,7 @@ maps!(
     "irondoor",
     "burning",
     "corridor",
+    "ring",
     "home",
     "inn",
     "cellar",

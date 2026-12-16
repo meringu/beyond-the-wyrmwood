@@ -355,6 +355,8 @@ fn scale(f: &rules::Fighter) -> f32 {
         _ if f.name == "Rat King" => SCALE * 1.5,
         // the Warden is the Wyrmwood's boss: a thorn beast, but huge
         _ if f.name == "Thorn Warden" => SCALE * 1.25,
+        // the sentry is the ring's boss: a security drone, but twice the others
+        _ if f.name == "Sentry drone" => SCALE * 1.5,
         // a crow is a bird, not a man in a hat: smaller than the scarecrow
         rules::CROW_SPRITE => SCALE * 0.75,
         // already drawn big: at twice its size it would fill a phone held sideways
@@ -438,6 +440,7 @@ fn draw(
         "mine" | "mine_deep" => "textures/ui/battle_mine.png",
         "wyrmwood" | "irondoor" => "textures/ui/battle_wyrm.png",
         "hearthvale" | "burning" => "textures/ui/battle_yard.png",
+        "ring" => "textures/ui/battle_ring.png",
         _ => "textures/ui/battle_cellar.png",
     };
     // its top rows (sky, a back wall, a tree line) just above the screen's top, so the scenery shows behind the

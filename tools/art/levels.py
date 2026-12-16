@@ -46,7 +46,7 @@ def foot(n, s, x, b):
     return x + x0, b - depth, x + x1 + 1, b
 
 
-FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole", "floor_plate", "wall_face"}
+FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole", "floor_plate", "wall_face", "dome_view", "hatch"}
 scenes.WALKABLE |= FLAT  # flat things lie on the floor: walked over, drawn into the ground
 FOOT_DEPTH = {"dome_wall": 4, "ladder": 4, "bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
               "weapon_rack": 6, "kegs": 12, "table": 14, "inn_table": 14}
@@ -724,7 +724,58 @@ def corridor():
     for i, cx in enumerate((232, 472, 712), 1):
         s.put("floor_plate", "corridor/floor_plate.png", cx - 16, 152)
     things = [(f"plate_{i}", cx, 148) for i, cx in enumerate((232, 472, 712), 1)] + [("sealed_door", W - 32, 138)]
-    return Level(s, [], spawn=(40, 144), exits=[(4, 144, "irondoor", "grey_door")], things=things)
+    # the sealed door opens on the dark once the three squares have been walked (the ring is beyond it): its open
+    # drawing is laid over the shut one, shown by the story; the way through is the exit at the foot of the door
+    people = [("sealed_door_open", "corridor/sealed_door_open.png", W - 32, 112)]
+    level = Level(s, people, spawn=(40, 144), exits=[(4, 144, "irondoor", "grey_door"), (W - 28, 150, "ring", "ring_door")], things=things)
+    level.staged = {"sealed_door_open"}
+    level.replaces = {"sealed_door_open": "sealed_door"}
+    level.arrivals = {"ring_door": (W - 52, 150)}
+    return level
+
+
+# ---------------------------------------------------------------------------------------------- the Observation Ring
+
+RING_COLS, RING_ROWS = 56, 18
+RING_WINDOW = (3, 53)   # the window's cells (x), and from row 12 down
+
+
+def ring():
+    """The Observation Ring: a long dark walkway, a wall of consoles and too-tidy planters on one side and on the
+    other a window set in the floor, with the whole dome below. Drones patrol it; at the east end a hatch in the
+    floor leads down. The ring's door is at the west end (the corridor's sealed door)."""
+    cols, rows = RING_COLS, RING_ROWS
+    W, H = cols * CELL, rows * CELL
+    s = Scene("ring_top", cols=cols, rows=rows, w=W, h=H)
+    s.min_gap = 16
+    s.routes, s.plazas = [], []
+    x0, x1 = RING_WINDOW
+    s.areas = [("ring_floor", lambda x, y: y >= 5), ("ring_top", lambda x, y: x0 <= x <= x1 and y >= 12)]
+    s.walls = [(0, 0, W, 112)]
+    for x in range(0, W, 16):
+        s.put("wall_face", "objects/ring_face.png", x, 112)
+    # the window: the dome under glass (flat: drawn into the floor, blocked by the window's cells)
+    s.put("dome_view", "ring/dome.png", x0 * CELL, H)
+    # the wall: consoles and planters along it
+    for x in (120, 380, 640):
+        s.put("console", "ring/console.png", x, 134)
+    for x in (56, 256, 520, 760):
+        s.put("planter", "ring/planter.png", x, 134)
+    for x in (190, 450):
+        s.put("bench", "ring/bench.png", x, 184)
+    s.put("viewer", "ring/viewer.png", 580, 186)
+    s.put("hatch", "ring/hatch.png", W - 64, 168)
+    things = [("console_1", 136, 152), ("console_2", 396, 152), ("console_3", 656, 152), ("window", 448, 188),
+              ("viewer", 596, 180), ("planter", 72, 152), ("hatch", W - 48, 164)]
+    # drones patrol the walkway (fights), and the sentry drops from the ceiling at the hatch when the alarm goes
+    drone = "ring/security_drone.png"
+    foes = [("drones_west", drone, 330, 172), ("drones_east", drone, 700, 172), ("sentry", drone, W - 110, 172)]
+    people = [("sentry_down", "ring/sentry_down.png", W - 110, 172), ("hatch_open", "ring/hatch_open.png", W - 48, 168)]
+    level = Level(s, people, spawn=(40, 150), exits=[(4, 150, "corridor", "ring_door")], things=things, foes=foes)
+    level.staged = {"sentry_down", "hatch_open"}
+    level.replaces = {"sentry_down": "sentry", "hatch_open": "hatch"}
+    level.together = {"sentry", "sentry_down"}
+    return level
 
 
 # ---------------------------------------------------------------------------------------------- rooms
@@ -968,5 +1019,5 @@ def mill():
 
 
 LEVELS = {"hearthvale": hearthvale, "burning": lambda: hearthvale(burnt=True), "fields": fields, "woods": woods, "river": river, "mine_road": mine_road,
-          "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "irondoor": irondoor, "corridor": corridor, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
+          "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "irondoor": irondoor, "corridor": corridor, "ring": ring, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
           "pips_house": pips_house, "smithy": smithy, "lodge": lodge, "mill": mill}
