@@ -124,15 +124,24 @@ fn clear(mut commands: Commands, mut battle: ResMut<Battle>, old: Query<Entity, 
 }
 
 
+/// Opens the fight asked for, unless one is on already. Walking into a foe asks every frame the hero touches it,
+/// and the mode only turns to Battle a frame after this sets it: a second ask, read once the screen was open,
+/// started the fight again and set Battle on top of Battle, which leaves and re-enters it, so `clear` wiped the
+/// fight and left an empty screen that took no taps (Henry 2026-12-16: the dummy was fine, the rat froze).
 fn start(
     mut requests: MessageReader<StartFight>,
     mut battle: ResMut<Battle>,
     story: Res<Story>,
+    state: Res<State<Mode>>,
     mut mode: ResMut<NextState<Mode>>,
 ) {
     let Some(StartFight(id)) = requests.read().last() else {
         return;
     };
+    // the mode turns a frame after it is set, so by the time a second ask is read, it reads Battle
+    if *state.get() == Mode::Battle {
+        return;
+    }
     let fight = Fight::new(id, &story);
     let target = fight.foes().next().map_or(1, |(i, _)| i);
     *battle = Battle {
@@ -1107,6 +1116,143 @@ mod tests {
     }
 
     use super::*;
+
+    /// The fight screen's own systems that open and close a fight (`start`, `clear`), in an app with the real game
+    /// modes, plus whatever starts fights in the test. Counts how often the fight screen is left.
+    fn fight_app() -> App {
+        use bevy::state::app::StatesPlugin;
+        let mut app = App::new();
+        let mut story = Story { class: Some(crate::story::Class::Fighter), name: "Rowan".into(), potions: 3, ..default() };
+        story.hp = story.max_hp();
+        app.add_plugins((MinimalPlugins, StatesPlugin))
+            .init_state::<Mode>()
+            .insert_resource(story)
+            .init_resource::<Battle>()
+            .init_resource::<Exits>()
+            .add_message::<StartFight>()
+            .add_systems(Update, start)
+            .add_systems(OnExit(Mode::Battle), (clear, |mut n: ResMut<Exits>| n.0 += 1));
+        app
+    }
+
+    #[derive(Resource, Default)]
+    struct Exits(u32);
+
+    /// Which foe the hero is touching on the map (none: `""`).
+    #[derive(Resource, Default)]
+    struct Touching(&'static str);
+
+    /// Like interact's `step_on`: while walking about, touching a foe asks for its fight, every frame.
+    fn touch(touching: Res<Touching>, mut fight: MessageWriter<StartFight>) {
+        if !touching.0.is_empty() {
+            fight.write(StartFight(touching.0.into()));
+        }
+    }
+
+    fn set(app: &mut App, mode: Mode) {
+        app.world_mut().resource_mut::<NextState<Mode>>().set(mode);
+        app.update();
+    }
+
+    fn mode(app: &App) -> Mode {
+        app.world().resource::<State<Mode>>().get().clone()
+    }
+
+    /// The fight on screen, if any.
+    fn on(app: &App) -> Option<String> {
+        app.world().resource::<Battle>().fight.as_ref().map(|f| f.id.clone())
+    }
+
+    /// The fight a player wins: what `Finish::end` does with a tap on the last screen (the fight leaves, the mode
+    /// goes to Explore, and its win lines start a talk the same frame or the next).
+    fn win(app: &mut App, win_lines: bool) {
+        app.world_mut().resource_mut::<Battle>().fight.take();
+        set(app, Mode::Explore);
+        if win_lines {
+            set(app, Mode::Talk);
+        }
+        assert_eq!(on(app), None);
+    }
+
+    /// Two fights in a row as a player has them: the dummy (started by the end of a talk) and its win lines, then
+    /// walking into a cellar rat, which asks for its fight every frame the hero touches it. The rat's fight must
+    /// open and stay open (Henry 2026-12-16: it froze on an empty fight screen: a second ask re-entered Battle and
+    /// `clear` wiped the fight). Both orders of the asking system against `start`, since nothing orders them.
+    #[test]
+    fn a_fight_after_a_fight_stays_open() {
+        for before in [false, true] {
+            let mut app = fight_app();
+            app.init_resource::<Touching>();
+            if before {
+                app.add_systems(Update, touch.before(start).run_if(in_state(Mode::Explore)));
+            } else {
+                app.add_systems(Update, touch.after(start).run_if(in_state(Mode::Explore)));
+            }
+            app.update();
+            set(&mut app, Mode::Explore);
+            // the dummy: Wenna's talk ends with its fight
+            set(&mut app, Mode::Talk);
+            app.world_mut().write_message(StartFight("dummy".into()));
+            for _ in 0..5 {
+                app.update();
+            }
+            assert_eq!((mode(&app), on(&app).as_deref()), (Mode::Battle, Some("dummy")), "the dummy (asker before start: {before})");
+            win(&mut app, true);
+            set(&mut app, Mode::Explore);
+            // down in the cellar, walking into the first rat
+            app.world_mut().resource_mut::<Touching>().0 = "rats_1";
+            for _ in 0..8 {
+                app.update();
+            }
+            app.world_mut().resource_mut::<Touching>().0 = "";
+            for _ in 0..5 {
+                app.update();
+            }
+            assert_eq!(
+                (mode(&app), on(&app).as_deref()),
+                (Mode::Battle, Some("rats_1")),
+                "the rat's fight cleared itself (asker before start: {before})"
+            );
+            assert_eq!(app.world().resource::<Exits>().0, 1, "the fight screen was left and re-entered (asker before start: {before})");
+        }
+    }
+
+    /// Every other way one fight follows another: a fight straight after a fight's win lines (the talk after it
+    /// ends in a fight), a fight asked for twice in one frame, a stale ask arriving on the last screen of a fight
+    /// (before the mode has left Battle), and the next fight after that. Each opens once and stays open.
+    #[test]
+    fn fights_back_to_back_each_open_once() {
+        let mut app = fight_app();
+        app.update();
+        set(&mut app, Mode::Explore);
+        let mut exits = 0;
+        let mut open = |app: &mut App, id: &str, asks: usize| {
+            for _ in 0..asks {
+                app.world_mut().write_message(StartFight(id.into()));
+            }
+            for _ in 0..5 {
+                app.update();
+            }
+            assert_eq!((mode(app), on(app).as_deref()), (Mode::Battle, Some(id)), "{id} didn't open or didn't stay");
+            assert_eq!(app.world().resource::<Exits>().0, exits, "{id}: the screen was re-entered");
+            exits += 1;
+        };
+        // a talk that ends in a fight (the dummy), its win lines ending in the next fight (a boss's second round)
+        set(&mut app, Mode::Talk);
+        open(&mut app, "dummy", 1);
+        win(&mut app, true);
+        open(&mut app, "rats_1", 1);
+        // a stale ask on the fight's last screen is ignored, not a restart of the fight
+        app.world_mut().resource_mut::<Battle>().phase = Phase::Over;
+        app.world_mut().write_message(StartFight("rats_2".into()));
+        app.update();
+        assert_eq!(on(&app).as_deref(), Some("rats_1"), "an ask during a fight restarted it");
+        win(&mut app, false);
+        // asked twice in one frame (a tap on the foe and walking into it), straight from walking about
+        open(&mut app, "rats_2", 2);
+        win(&mut app, false);
+        open(&mut app, "rat_king", 1);
+    }
 
     /// The backdrop covers the screen however the phone is held (upright, the map showed through above and below
     /// a backdrop as tall as a sideways screen), and its scenery rows sit at the top.

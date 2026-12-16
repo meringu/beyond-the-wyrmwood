@@ -28,6 +28,7 @@
 //   FULL=1 FROM=river node tools/playtest.cjs ...    starts in the inn at the start of chapter 4, the letter for the mill given
 //   FULL=1 FROM=mine node tools/playtest.cjs ...     starts in the inn at the end of chapter 4 (level 6, both upgrades): chapter 5
 //   FULL=1 UPRIGHT=1 node tools/playtest.cjs ...     plays with the phone held upright
+//   FULL=1 STOP=rats_1 node tools/playtest.cjs ...   stops after that cellar fight (tools/fight-twice.cjs)
 //
 // A tap that doesn't start what it should (a talk, a fight) is tried again, as a player would, and logged.
 //
@@ -170,7 +171,10 @@ async function smoke({ page, state, until, key, talkThrough, cls }) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: Number(process.env.DSF || (process.env.FULL ? 3 : 2)), hasTouch: true });
   await context.addInitScript(() => { delete ResizeObserverEntry.prototype.devicePixelContentBoxSize; });
   const page = await context.newPage();
-  page.on("pageerror", (e) => console.log("page error:", e.message));
+  // a page error or a panic fails the run (the game freezes on a panic: the wasm stops)
+  const crashes = [];
+  page.on("pageerror", (e) => { console.log("page error:", e.message); crashes.push(e.message); });
+  page.on("console", (m) => { if (m.type() === "error" && /panic/i.test(m.text())) { console.log("panic:", m.text()); crashes.push(m.text()); } });
   await page.goto(`http://localhost:${port}/#test`);
   await page.evaluate(() => localStorage.clear());
   const from = process.env.FROM || "";
@@ -432,9 +436,18 @@ async function smoke({ page, state, until, key, talkThrough, cls }) {
     // whichever hero is choosing (keys: 1 attack, 2 and 3 the skills, 4 guard, 5 potion)
     let soaked = false;
     let moves = 0;
+    // a frozen fight: the battle screen with no fight on it (Henry 2026-12-16: the rat's fight cleared itself and
+    // left a screen that took no taps), or the game stopped (a panic)
+    let empty = 0;
     for (let i = 0; i < 900; i++) {
+      if (crashes.length) throw new Error(`${label}: the game crashed: ${crashes.join("; ")}`);
       const s = await state();
       if (s.mode !== "Battle") return s;
+      empty = s.heroes > 0 ? 0 : empty || Date.now();
+      if (empty && Date.now() - empty > 10000) {
+        await snap(`${label}-frozen`);
+        throw new Error(`${label}: frozen: the fight screen has had no fight on it for 10 s: ${JSON.stringify(s)}`);
+      }
       if (!s.waiting) { await key("Space"); await sleep(200); continue; }
       let k = "Digit1";
       const [hp, max, potions] = s.hero;
@@ -532,6 +545,14 @@ async function smoke({ page, state, until, key, talkThrough, cls }) {
   for (const id of ["rats_1", "rats_2", "rat_king"]) {
     s = await fightFoe(id);
     if (s.map !== "cellar") throw new Error(`lost to ${id}`);
+    // STOP=<foe>: done after that fight (tools/fight-twice.cjs: the dummy, then the first rat)
+    if (process.env.STOP === id) {
+      if (crashes.length) throw new Error(`the game crashed: ${crashes.join("; ")}`);
+      console.log(`stopped after ${id}: both fights played through`);
+      await browser.close();
+      server.close();
+      return;
+    }
   }
   // 7. tell Mum, find Pip at the east end
   const ladder = (await map("cellar")).exits[0];
