@@ -239,7 +239,15 @@ pub fn block(map: &MapData, nav: &mut NavGrid, present: &dyn Fn(&str) -> bool) -
     solid
 }
 
+/// Objects that hang in the air: drawn above everything standing, whatever their base.
+const FLYING: [&str; 1] = ["purge_drone"];
+
 fn standing(commands: &mut Commands, asset_server: &AssetServer, sprite: &str, at: Vec2) -> Entity {
+    lifted(commands, asset_server, sprite, at, 0.0)
+}
+
+/// `standing`, drawn as if its base were `lift` lower on the screen (negative: nearer, so in front).
+fn lifted(commands: &mut Commands, asset_server: &AssetServer, sprite: &str, at: Vec2, lift: f32) -> Entity {
     commands
         .spawn((
             MapEntity,
@@ -250,7 +258,7 @@ fn standing(commands: &mut Commands, asset_server: &AssetServer, sprite: &str, a
             parent.spawn((
                 Sprite::from_image(asset_server.load(sprite.to_string())),
                 Anchor::BOTTOM_LEFT,
-                ZSync::default(),
+                ZSync(lift),
                 Body,
             ));
         })
@@ -281,7 +289,10 @@ pub fn spawn(
         ));
     }
     for o in &map.objects {
-        standing(commands, asset_server, &o.sprite, Vec2::new(o.x, o.y));
+        // flying things are drawn over everyone, wherever they walk (Henry 2026-12-16: the hero was drawn on top of
+        // the purge drone): their base is taken to be far below the map
+        let lift = if FLYING.contains(&o.name.as_str()) { -2000.0 } else { 0.0 };
+        lifted(commands, asset_server, &o.sprite, Vec2::new(o.x, o.y), lift);
     }
     for a in &map.animations {
         let frames: Vec<Handle<Image>> = a.frames.iter().map(|f| asset_server.load(f)).collect();
