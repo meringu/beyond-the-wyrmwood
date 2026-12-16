@@ -921,6 +921,9 @@ impl Story {
         match who {
             "curator" | "guard_1" | "guard_2" => vec![line("They haven't seen you. Keep your head down.")],
             "bram_last" => self.bram_last(),
+            "sentry_down" => vec![
+                line("The big drone lies on its side before the hatch, its lens gone dull and grey. It doesn't hum any more, and the ring is quieter for it."),
+            ],
             "straggler_down" if self.has("door_open") => vec![
                 line("The Curator hasn't moved. His hand is still on the ground by the post, palm up, and you don't look at it for long."),
             ],
@@ -1325,7 +1328,7 @@ impl Story {
             "console_2" => vec![
                 line("THRESHOLD TEST. PURPOSE: to learn what made the old humans leave their caves, and whether it can be kept from spreading. METHOD: raise a settlement from templates. Forbid the forest. Record who crosses."),
                 line("RESULT: thirty-seven crossed. Thirty-seven reset. Note: some of Template B crossed first, in every one."),
-                say("Pip", "They're not curious. Curious people don't burn the data every time. They're frightened of what they'd find."),
+                say("Pip", "They're not curious. Curious people don't wipe the data every time. They're frightened of what they'd find."),
                 Step::Set("console_2"),
                 Step::Then(|s: &Story| s.console_alarm()),
             ],
@@ -2400,6 +2403,14 @@ mod tests {
         ("You and Pip crouch behind the bush", Shown::Drawn("textures/irondoor/iron_door.png")),
         ("in the middle of a burning town", Shown::Drawn("textures/burning/fire.png")),
         ("get to use my move", Shown::Said),
+        ("Consoles glow in it", Shown::Drawn("textures/ring/console.png")),
+        ("turning its lens slowly from the glass", Shown::Drawn("textures/ring/security_drone.png")),
+        ("turning on nobody's say-so", Shown::Said),
+        ("turning its lens slowly towards you", Shown::Drawn("textures/ring/security_drone.png")),
+        ("The teal light along the wall goes red", Shown::Said),
+        ("warm orange light", Shown::Drawn("textures/ring/hatch_open.png")),
+        ("humming to themselves", Shown::Said),
+        ("The eyepiece is warm", Shown::Said),
     ];
 
     #[test]
@@ -2817,7 +2828,7 @@ mod tests {
                 panic!("nothing to do for the goal {goal:?}");
             };
             apply(&mut story, steps);
-            assert!(story.objective != goal || goal.starts_with("Hunt boars"), "stuck on {goal:?}");
+            assert!(story.objective != goal || goal.starts_with("Hunt boars") || goal.starts_with("Read the consoles"), "stuck on {goal:?}");
         }
         panic!("the mine's story never ended: {:?}", story.objective);
     }

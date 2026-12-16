@@ -1090,6 +1090,22 @@ fn effects(commands: &mut Commands, holder: Entity, fight: &Fight, bt: &rules::B
 
 #[cfg(test)]
 mod tests {
+    /// Every way a fight starts in play (a tap on a foe, the end of a talk, the debug order) writes `StartFight` and
+    /// nothing else; only this plugin sets `Mode::Battle` (a second set re-enters Battle and clears the fight, so
+    /// fights could not start from play). Guards the other sources.
+    #[test]
+    fn only_the_battle_plugin_sets_the_battle_mode() {
+        for (name, src) in [
+            ("interact.rs", include_str!("interact.rs")),
+            ("talk.rs", include_str!("talk.rs")),
+            ("debug.rs", include_str!("debug.rs")),
+            ("story.rs", include_str!("story.rs")),
+        ] {
+            let code = src.split("mod tests").next().unwrap();
+            assert!(!code.contains("set(Mode::Battle)"), "{name} sets Mode::Battle itself: send StartFight instead");
+        }
+    }
+
     use super::*;
 
     /// The backdrop covers the screen however the phone is held (upright, the map showed through above and below

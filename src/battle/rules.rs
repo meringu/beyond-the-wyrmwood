@@ -419,7 +419,7 @@ const SENTRY: &[Move] = &[
     Move::Guard("Shuts its shutters"),
     Move::Hit("Fires a pulse", 14),
     Move::Charge("Its lens narrows: LOCK-ON"),
-    Move::Big("LOCK-ON BEAM", 27),
+    Move::Big("LOCK-ON BEAM", 25),
     Move::Hit("Fires a pulse", 14),
     Move::Charge("Its coils whine"),
     Move::All("SWEEP FIRE", 13),
@@ -766,7 +766,7 @@ impl Fight {
             }
             "drones_west" | "drones_east" => fighters.extend([drone(0), drone(2)]),
             "sentry" => {
-                let mut boss = foe("Sentry drone", DRONE_SPRITE, 290, 18, Some(Kind::Water), SENTRY);
+                let mut boss = foe("Sentry drone", DRONE_SPRITE, 250, 18, Some(Kind::Water), SENTRY);
                 boss.def = 3;
                 fighters.push(boss);
             }

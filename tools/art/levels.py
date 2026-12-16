@@ -723,7 +723,7 @@ def corridor():
     s.put("sealed_door", "corridor/sealed_door.png", W - 48, 112)
     for i, cx in enumerate((232, 472, 712), 1):
         s.put("floor_plate", "corridor/floor_plate.png", cx - 16, 152)
-    things = [(f"plate_{i}", cx, 148) for i, cx in enumerate((232, 472, 712), 1)] + [("sealed_door", W - 32, 138)]
+    things = [(f"plate_{i}", cx, 148) for i, cx in enumerate((232, 472, 712), 1)] + [("sealed_door", W - 52, 132)]
     # the sealed door opens on the dark once the three squares have been walked (the ring is beyond it): its open
     # drawing is laid over the shut one, shown by the story; the way through is the exit at the foot of the door
     people = [("sealed_door_open", "corridor/sealed_door_open.png", W - 32, 112)]

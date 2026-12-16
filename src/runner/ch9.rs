@@ -17,7 +17,6 @@ pub const AREA: Area = Area {
         ("Walk on (the second", Target::Look("corridor", "plate_2")),
         ("Walk on (the last", Target::Look("corridor", "plate_3")),
         ("Go to the sealed door", Target::Look("corridor", "sealed_door")),
-        ("More of the story is on its way", Target::Done),
     ],
     // the Curator stays where he fell, by the post, until the end
     bosses: &[Boss { fight: "straggler", map: "irondoor", remains: Some("straggler_down"), leaves: "" }],
@@ -78,9 +77,9 @@ fn play(r: &mut Run) {
     r.look("plate_3").said("Threshold Test").has(&["flash_3"]).lacks(&["ch9_done"]);
     r.goal("Go to the sealed door (the east end)").checkpoint("flash-three");
     r.look("sealed_door").said("end of a sentence").said("the dome").has(&["ch9_done"]);
-    r.goal("More of the story is on its way (beyond the sealed door)").checkpoint("corridor-end");
+    r.goal("Go through the sealed door (the east end)").checkpoint("corridor-end");
     r.reload().on("corridor").has(&["ch9_done"]);
-    r.look("sealed_door").said("not yet");
+    r.look("sealed_door").said("walkway beyond it");
     // the road back is open both ways: the door, the trail, the burnt town (home is the burnt street now)
     r.go("grey_door").on("irondoor").go("grey_door").on("corridor");
     r.go("grey_door").on("irondoor");
