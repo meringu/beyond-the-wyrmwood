@@ -33,7 +33,7 @@ Continue lets you choose again, or walk back for what you missed.
 - **Continue after an ending goes back to the Director**, not to a finished game.
 - **The hidden ending is an argument, not an item**: the first humans were never lost, they left, and the Director has had that answer thirty-eight times.
 - **Vess comes back once**, in the hidden ending, as the first Curator to walk on.
-- **The credits** (Henry 2026-12-16): story by Alex, music by Logan, game by Henry, first names only; then PixelLab for the pictures and Bevy.
+- **The credits** (Henry 2026-12-16): a game by Henry, based on a story by Alex, music by Logan, first names only; then PixelLab for the pictures and Bevy.
 - No PixelLab used: the Director, pillars, boots, schedule and endings are drawn by `tools/art/surface.py`.
 
 Built in `levels.py` `spire()`, `story.rs` (`director`, `decide`, `open_dome`, `go_home`, `make_the_case`), `src/runner/ch15.rs` (and the test `the_other_endings`).

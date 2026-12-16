@@ -70,7 +70,7 @@ pub fn words(story: &Story, ending: &str) -> Vec<(String, Color)> {
     out.push(gap());
     out.push(("BEYOND THE WYRMWOOD".into(), ui::GOLD));
     out.push(gap());
-    for l in ["Story by Alex", "Music by Logan", "Game by Henry", "Pictures made with PixelLab", "Built with Bevy"] {
+    for l in ["A game by Henry", "Based on a story by Alex", "Music by Logan", "Pictures made with PixelLab", "Built with Bevy"] {
         out.push((l.into(), ui::BONE));
     }
     out.push(gap());
