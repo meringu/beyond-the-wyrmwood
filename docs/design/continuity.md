@@ -86,7 +86,7 @@ asked to hear about "anything that blinks". The vet knows the cows' four eyes ar
 pointing back at town; wisps that drift in exactly the same loop; a B cut deep in a dead tree, older than you, at Dad's
 shoulder height (Dad says he has never been); moss on every side of the standing stones; stones that hum like Dunn's
 barn; wolves in matching pairs with no paw prints; a teal light that keeps time; Gorrin knowing where you have been.)* The number 38 (bridge plank, flour sacks, Cobb's pick, the golem's
-plate). Sixty-four people in Hearthvale, always. Painted-on things (the rowboat's knot, the mine cart's ore). Four
+plate). Sixty-four people in Hearthvale, always. Painted-on things (the mine cart's ore); a rowboat that never rocks. Four
 eyes on Dunn's cows, four ears on Whiskers. Things that happen the same way every year (Pip's duel, Cobb's "everything's
 new, every year", Rook's notch-stick). Humming (Bess, the barn, the grey door). The sun sets in the north (Wenna's
 test). The mine's grey door is warm, with no handle; through its crack, more grey curves away up into the dark. The Millrun
@@ -240,3 +240,11 @@ on top, two at the sides. Smith Harl's third arm is up, waving, in every directi
 an arrow pointing right on its top stone. Cobb stands; Dad and the beaten Curator lie. The Director stands on a low
 step (`dais`) and sits down on it. Captain Vess has burned the town thirty-eight times (this one too); thirty-seven towns came
 before this one. Nobody in Hearthvale was ever a child: no log shows one. Until Dad has spoken nobody says Mum is alive.
+
+**From the second review.** The burnt town is north of the Wyrmwood, the way you walk home. The Mayor's hall is the same picture
+in both towns: not a mark on it. A wall of thorns (`thorn_wall`) stands across the Wyrmwood's trail until the Warden falls, then it
+is gone. The Iron Door's clearing has the Wyrmwood's floor. The Boar Chief has a den and a square bed of straw. Elder
+Nine is an old woman and has no beard. Mum and Seven wait by the Archive's lift until the third log, then stand near Captain
+Vess. Captain Vess gives the town's guards their orders (the north road's guard says so). The big frost thing lies curled up
+asleep before the Spire. The Director, beaten, is old and no taller than you. A purge closes the roads with smoke and
+fire; the Fields and the hill past it are whole (the ring's window shows them).

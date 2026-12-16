@@ -52,7 +52,7 @@ fn play(r: &mut Run) {
     // every road out of the burnt town but the south trail is shut, and the walls of fire say so
     r.bump("east_road").said("wall of smoke");
     r.bump("west").said("no road to the Millrun");
-    r.bump("north").said("hillside is on fire");
+    r.bump("north").said("fire on both sides");
     // the town, as the purge left it: the same spots, each told as it is
     r.look("ruin_home").said("Your dad's round the side");
     r.look("ruin_pips_house").said("That was my house");

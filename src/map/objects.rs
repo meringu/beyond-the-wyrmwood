@@ -275,6 +275,7 @@ fn is_picture_of(object: &str, thing: &str) -> bool {
         "ruin_home" => "cottage_blue",
         "ruin_pips_house" => "cottage_red",
         "window" => "dome_view",
+        "sacks" => return matches!(object, "sacks" | "sacks_flat"),
         "cow_1" | "cow_2" | "cow_3" => "cow",
         "fire" => "oil_drum_fire",
         "hay" => "hay_crate",

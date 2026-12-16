@@ -232,7 +232,7 @@ fn make_the_case() -> Vec<Step> {
         say("The Director", "I've had the answer thirty-eight times. I burned it every time."),
         line("It sits for a while. Then it gets up, and opens every door there is: the dome, the tanks, the Archive."),
         Step::Flash("textures/spire/flash_free.png"),
-        line("Captain Vess is at the pile of stones already. He has been standing there since he left you, making up his mind. He goes first."),
+        line("Captain Vess is at the pile of stones. He must have come up after you. He looks at the arrow for a long time, and then he walks."),
         line("The Discards go after him, and the people from row nine, and the Curators, a few at a time, the way the arrow points."),
         say("Hilde", "Come on, Bram. Let's see what's there."),
         say("Pip", "Race you to the top of that hill. Best of three."),
@@ -826,7 +826,9 @@ impl Story {
             "seven_vats" => self.has("ch11_done") && !self.has("row_seen"),
             "seven_row" => self.shutter_up() && !self.has("archive_seen"),
             // they come up in the lift with you, wait by it, and gather at Dad's shelf once Vess is gone from in front of it
-            "seven_arch" | "hilde_arch" => !self.has("vess"),
+            "seven_arch" | "hilde_arch" => self.logs() < 3,
+            "seven_vess" | "hilde_vess" => self.logs() >= 3 && !self.has("vess"),
+            "thorn_wall" => !self.has("warden"),
             "seven_shelf" | "hilde_shelf" => self.has("vess") && !self.has("surface_seen"),
             // up the hatch with you, at the Spire's door once the way is clear, then in the hall behind you
             "seven_frost" | "hilde_frost" => !self.has("frost_big"),
@@ -942,7 +944,7 @@ impl Story {
             "irondoor" if !self.has("door_seen") => vec![
                 Step::Set("door_seen"),
                 line("The trail comes out of the trees into a clearing, and the dark is nearly whole. The only light is teal."),
-                line("It comes from a grey door set into a cliff: as tall as a house, with no handle and no hinges. Its lights go out, come back, and go out again, slowly."),
+                line("It comes from a grey door set into a cliff, in a frame of old rock, with no handle and no hinges. Its lights go out, come back, and go out again, slowly."),
                 say("Pip", "That's the light from the tangle. It was a door. A door, in a hill, at the end of a forest that says DON'T."),
                 Step::Goal,
             ],
@@ -1048,8 +1050,8 @@ impl Story {
             ],
             "wyrmwood" if self.purged() && !self.has("smoke_seen") => vec![
                 Step::Set("smoke_seen"),
-                line("The trail home takes all night. As the trees thin ahead, the sky to the south is the wrong colour: orange underneath, grey on top."),
-                say("Pip", "That isn't the sun. The sun goes down in the north. That's south. That's us."),
+                line("The trail home takes all night. Over the trees, towards town, the sky is the wrong colour: orange underneath, grey on top."),
+                say("Pip", "That isn't the sunset. That was hours ago. That's fire. That's us."),
                 Step::Goal,
             ],
             // back up the trail after the burnt town: nobody runs
@@ -1108,7 +1110,7 @@ impl Story {
     /// The north road's guard reads Gorrin's permit (at the road, or talked to), and the road opens.
     fn permit_check(&self) -> Vec<Step> {
         vec![
-            say("Guard", "Halt. The Old Mine is closed. For your... oh. A permit."),
+            say("Guard", "Halt. The Old Mine is closed. Captain Vess's orders. For your... oh. A permit."),
             line("The guard reads the permit twice, once upside down."),
             say("Guard", "Signed by the Mayor. Fine. Mind the slimes. And the dark. And the clanking."),
             Step::Set("permit_shown"),
@@ -1121,7 +1123,7 @@ impl Story {
         Some(match door {
             // the purge has shut every road out of the burnt town but the south trail
             "east_road" if self.purged() => vec![
-                line("The east road is a wall of smoke with fire at its foot. The Fields are on fire as far as you can see."),
+                line("The east road is a wall of smoke with fire at its foot. You can't see the Fields at all."),
                 if self.has("bram_gone") {
                     say("Pip", "Not that way. Your mum's the other way, through the grey door.")
                 } else {
@@ -1137,7 +1139,7 @@ impl Story {
                 },
             ],
             "north" if self.purged() => vec![
-                line("The north road climbs into black smoke. The whole hillside is on fire, mine and all."),
+                line("The north road climbs into black smoke. There is fire on both sides of it."),
                 if self.has("bram_gone") {
                     say("Pip", "Don't. Don't make me count who's up there. We get your mum first.")
                 } else {
@@ -1179,7 +1181,7 @@ impl Story {
             ],
             "tangle" if self.has("ch6_done") => return None,
             "tangle" => vec![
-                line("Past the stones the trail runs on east between two knots of thorns, and the thorns have grown across it, knotted tight. They hum, like the stones."),
+                line("Past the stones a wall of thorns has grown across the trail, knotted tight, taller than you. They hum, like the stones."),
                 say("Pip", "Not through that. Whatever is holding it shut is standing in the stones."),
             ],
             "south" if self.has("ch5_done") => return None,
@@ -1223,14 +1225,18 @@ impl Story {
             "kid" => self.kid(),
             "seven" => self.seven(),
             "seven_vats" | "seven_row" => self.seven_below(),
-            "seven_arch" => vec![
+            "seven_arch" | "seven_vess" => vec![
                 say("Seven", if self.has("soup_arch") { "The flask's still warm. Have some more." } else { "There's still soup in the flask. Here." }),
                 Step::Set("soup_arch"),
                 line("You and Pip share it. Health and potions restored."),
                 Step::Rest,
-                say("Seven", "The readers are the glowing cubes on stands. There are two more logs in crates by the south wall, if you want them."),
+                say("Seven", if who == "seven_vess" {
+                    "That's him. He's blue as well, under the face. I don't think he knows I can tell."
+                } else {
+                    "The readers are the glowing cubes on stands. There are two more logs in crates by the south wall, if you want them."
+                }),
             ],
-            "hilde_arch" => vec![if self.logs() < 3 {
+            "hilde_arch" | "hilde_vess" => vec![if self.logs() < 3 {
                 say("Hilde", "Go and look, love. I'll come when you find him. I'm not ready for the others. They aren't mine.")
             } else {
                 say("Hilde", "He tried every time, didn't he? In every town. He never once told me.")
@@ -1701,7 +1707,7 @@ impl Story {
                 line("You have read this one."),
             ],
             "console_1" => vec![
-                line("A timetable for Hearthvale. DAWN: THE BARD SINGS. NOON: THE MAYOR COUNTS (SIXTY-FOUR). DUSK: THE FARMER LOSES A COW. Every line is ticked but one: SUBJECT 38 LEFT THE SCHEDULE."),
+                line("A timetable for Hearthvale. DAWN: THE BRIDGE IS OUT. NOON: THE MAYOR COUNTS (SIXTY-FOUR). DUSK: TEN BOARS, AS USUAL. Every line is ticked but one: SUBJECT 38 LEFT THE SCHEDULE."),
                 line("Subject 38 is you. Beside the number somebody has typed a name: {name}. It is the only name on the screen."),
                 say("Pip", "Somebody up here knows your name. And they wrote it down, instead of the number. Why would they do that?"),
                 Step::Set("console_1"),
@@ -1802,9 +1808,9 @@ impl Story {
         vec![line(if self.has("valve_west") {
             "The shutter has come up a hand's width and stuck. The valve in this wing, the east one, still holds it."
         } else if self.has("valve_east") {
-            "The shutter has come up a hand's width and stuck. The valve in the west wing, by the ladder, still holds it."
+            "The shutter has come up a hand's width and stuck. The valve at the far end of the west wing still holds it."
         } else {
-            "The shutter is down. Both valves still hold it: one on this wing's wall, one in the west wing by the ladder."
+            "The shutter is down. Both valves still hold it: one on this wing's wall, one at the far end of the west wing."
         })]
     }
 
@@ -1912,7 +1918,7 @@ impl Story {
             "vat_hilde" => vec![
                 line("Mum. Asleep in teal water, in her apron, with her hair come loose. The card says SUBJECT H, RESET IN PROGRESS."),
                 say("Seven", "There, I've stopped the reset. Now I'm letting the water out. It all goes down that drain in the floor, and then... oh. Oh no."),
-                line("Hands come up through the grate. Too many hands. What climbs out is made of people, all stuck together, and it has Dad's hair, and Dunn's, and yours."),
+                line("Hands come up through the grate. Too many hands. What climbs out is made of people, all stuck together, and it has Dad's hair, and Pip's, and yours."),
                 say("Seven", "Those are the ones who were poured away. All thirty-seven towns. I didn't know they were still alive down there."),
                 Step::Set("drain_started"),
                 Step::Recast,
@@ -2124,7 +2130,7 @@ impl Story {
             "dad_shelf" => vec![
                 line("The log with the gold light. HEARTHVALE 38. TEMPLATE B. You touch it."),
                 Step::Flash("textures/archive/flash_dad.png"),
-                line("It is the night before you went into the Wyrmwood. Dad stands by the table at home. Everyone is asleep. He looks up."),
+                line("It is the night before you went into the Wyrmwood. Dad stands by the table at home. Everyone else has gone to bed. He looks up."),
                 line("\"I don't know who you are,\" he says, \"but I think you can hear me. My child is going through that forest tomorrow. I asked them to.\""),
                 line("\"Don't tell them they did something wrong. Going to see what's there is the best thing about us.\""),
                 line("\"And Hilde, if you ever see this: it was me who broke the blue jug. I love you. Good night.\""),
@@ -2178,6 +2184,8 @@ impl Story {
             line("But you left the schedule. So you can change what's written. You have learned to Rewrite."),
             line("Rewrite: once in every fight, aim at a foe and it forgets its next move. It doesn't use up your turn."),
             Step::Set("rewrite"),
+            line("Mum and Seven go on ahead, and stop a few steps from Captain Vess."),
+            Step::Recast,
             Step::Goal,
         ]
     }
@@ -2661,7 +2669,7 @@ impl Story {
     /// remains aside): not someone to talk to. Henry 2026-12-16: tapping the open Iron Door got "They nod politely".
     pub fn overlay(who: &str) -> bool {
         matches!(who, "door_open" | "sealed_door_open" | "hatch_open" | "vats_hatch_open" | "valve_west_shut" | "valve_east_shut"
-            | "shutter_up" | "tank_drained" | "lift_open" | "lift_up_open" | "spire_door_open" | "dad_shelf_bare")
+            | "shutter_up" | "tank_drained" | "lift_open" | "lift_up_open" | "spire_door_open" | "dad_shelf_bare" | "thorn_wall")
     }
 
     /// Whether a tap on a thing's picture looks at it. A thing that is also a way through (a hatch, a shutter, the Iron
@@ -2741,9 +2749,9 @@ impl Story {
             }
             (_, "well") => vec![line("You look down the well. The water looks back up. It's very normal water.")],
             ("woods", "teepee") => vec![line("Rook's tent. A bow, a pot and a calendar with every season circled.")],
-            ("woods", "fire_pit") => vec![line("Rook's fire. Something is smoking over it. It smells like a rump.")],
+            ("woods", "fire_pit") => vec![line("Rook's fire. It smells as if somebody cooked a rump on it.")],
             ("woods", "drying_rack") => vec![
-                line("A notch-stick hangs on the rack: a row of ten notches for every year, as far back as the stick goes."),
+                line("Hides on a rack. Behind them hangs a notch-stick: a row of ten notches for every year, as far back as the stick goes."),
             ],
             ("woods", "den") if self.has("boar_chief") => {
                 vec![line("The tag says B-07. RESTOCK: SEASONAL. The straw underneath is laid out in a perfect square.")]
@@ -2759,7 +2767,7 @@ impl Story {
                 vec![line("The planks are numbered, 1 to 40. Number 38 is newer than the rest.")]
             }
             ("river", "bridge") => vec![line("Old Snapper is sitting on the bridge. He takes up all of it.")],
-            ("river", "rowboat") => vec![line("A rowboat, tied up, the oars crossed neatly inside. Look closer: the knot is painted on.")],
+            ("river", "rowboat") => vec![line("A rowboat with nobody in it and no rope. It sits on the water and doesn't rock, not even when Pip throws a stone in.")],
             ("river", "reeds") => vec![line("Reeds, every one exactly as tall as the next, and not one of them bent.")],
             ("mill", "millstone") if self.has("snapper") => vec![
                 line("The stones grind away. There's no grain in the hopper, but flour comes out anyway."),
@@ -2817,12 +2825,12 @@ impl Story {
                 line("Something with a great many spikes stands in the middle of them, and doesn't move."),
             ],
             ("wyrmwood", "tangle") if self.has("ch6_done") => vec![
-                line("The thorns across the trail have gone grey and brittle, and they crack apart when you push. The way on east is open."),
+                line("The wall of thorns has gone grey and fallen to dust. The way on east is open."),
                 line("The trail runs on into the dark. Between the trunks, the teal light is much nearer now."),
                 say("Pip", "Right. That's the way on. I'd like it noted that it was never my idea."),
             ],
             ("wyrmwood", "tangle") => vec![
-                line("The trail ends where the wood closes up: two huge trees grown shoulder to shoulder, and thorns between them as thick as your leg."),
+                line("The trail ends at a wall of thorns, taller than you, with spikes as long as your hand."),
                 line("A cat couldn't get through. Far off, between the trunks, a single teal light goes out, comes back, and goes out again."),
                 say("Pip", "That's not a wisp. Wisps are purple. And they don't keep time."),
             ],
@@ -2917,7 +2925,7 @@ impl Story {
             ("hall", "bookshelf") => vec![line("'Ordinary Human Customs, Vol. 1'. Volume 2 is missing.")],
             ("hall", "desk") => vec![line("'Ordinary Human Customs, Vol. 2', open at the page 'Smiling, and When'.")],
             ("smithy", "forge") => vec![line("The coals glow. The smith tends them with whichever hand is free.")],
-            ("smithy", "weapon_rack") => vec![line("Swords, a spear, and three gloves. Only one is a left.")],
+            ("smithy", "weapon_rack") => vec![line("Two swords and a spear. Every handle is worn smooth in three places.")],
             ("smithy", "anvil") => vec![line("A good anvil. Dented in three places at once.")],
             ("lodge", "cauldron") => vec![line("Soup. It smells of herbs and destiny.")],
             ("lodge", "herb_rack") => vec![line("Herbs for dinner. Elder Wenna has labelled them 'herbs'.")],
@@ -3044,7 +3052,7 @@ impl Story {
                 line("The Thorn Warden sags, rattles, and crumples into a heap of dry thorns. The moss takes it down."),
                 line("The stones stop humming. The wood is very quiet."),
                 say("Pip", "Right. Good. We did that. Please never ask me to do it again."),
-                say("Pip", "Look. The thorns across the trail have gone grey. That's the way on, isn't it."),
+                say("Pip", "Look. The thorns across the trail have fallen down. That's the way on, isn't it."),
                 say("Pip", "It's getting dark. We could go home, rest, and think about it first. We won't, will we."),
                 Step::Set("ch6_done"),
                 Step::Goal,
@@ -3097,7 +3105,7 @@ impl Story {
             // a breather before the boss, so the King is a fair fight however the first two went
             "rats_2" => vec![
                 line("Something big shuffles behind the rat hole. Something wearing a hat."),
-                line("Mum's tonics are on the shelf here. You drink one and fill your pockets. Full health, 3 potions."),
+                line("Mum's tonics are in a crate here. You drink one and fill your pockets. Full health, 3 potions."),
                 Step::Rest,
             ],
             "rat_king" => vec![
@@ -3488,12 +3496,12 @@ mod tests {
 
     /// The people a speaker's name stands for on the maps.
     const SPEAKERS: &[(&str, &[&str])] = &[
-        ("Bram", &["bram", "bram_feast", "bram_last"]), ("Hilde", &["hilde", "hilde_row", "hilde_arch", "hilde_shelf", "hilde_frost", "hilde_spire", "hilde_hall", "hilde_end"]), ("Elder Wenna", &["wenna"]),
+        ("Bram", &["bram", "bram_feast", "bram_last"]), ("Hilde", &["hilde", "hilde_row", "hilde_arch", "hilde_vess", "hilde_shelf", "hilde_frost", "hilde_spire", "hilde_hall", "hilde_end"]), ("Elder Wenna", &["wenna"]),
         ("Mayor Gorrin", &["gorrin", "gorrin_feast"]), ("Smith Harl", &["smith", "smith_feast"]),
         ("Farmer Dunn", &["farmer", "farmer_feast"]), ("Guard", &["guard", "guard_north"]), ("Vet Hollis", &["vet"]),
         ("Rook", &["rook"]), ("Oswin", &["oswin"]), ("Cobb", &["cobb"]), ("Pip", &["pip", "pip_gate"]),
         ("Curator", &["curator"]), ("Curator Guard", &["guard_1", "guard_2"]), ("Elder Nine", &["elder"]), ("Tally", &["trader"]),
-        ("Wick", &["kid"]), ("Seven", &["seven", "seven_door", "seven_vats", "seven_row", "seven_arch", "seven_shelf", "seven_frost", "seven_spire", "seven_hall", "seven_end"]),
+        ("Wick", &["kid"]), ("Seven", &["seven", "seven_door", "seven_vats", "seven_row", "seven_arch", "seven_vess", "seven_shelf", "seven_frost", "seven_spire", "seven_hall", "seven_end"]),
         ("The Director", &["director_waits", "director_sat"]),
         ("Captain Vess", &["vess_waits"]),
     ];
@@ -3711,7 +3719,7 @@ mod tests {
                 story.class = Some(Class::Mage);
             }
             story.flags.extend(flags.iter().map(|f| f.to_string()));
-            for who in ["bram_last", "bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "guard_north", "vet", "whiskers", "sage_1", "rook", "oswin", "cobb", "pick", "drone", "elder", "trader", "kid", "seven", "seven_door", "calf", "calf_home", "seven_vats", "seven_row", "hilde_row", "seven_arch", "hilde_arch", "vess_waits", "seven_shelf", "hilde_shelf", "seven_frost", "hilde_frost", "seven_spire", "hilde_spire",
+            for who in ["bram_last", "bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "guard_north", "vet", "whiskers", "sage_1", "rook", "oswin", "cobb", "pick", "drone", "elder", "trader", "kid", "seven", "seven_door", "calf", "calf_home", "seven_vats", "seven_row", "hilde_row", "seven_arch", "hilde_arch", "seven_vess", "hilde_vess", "vess_waits", "seven_shelf", "hilde_shelf", "seven_frost", "hilde_frost", "seven_spire", "hilde_spire",
                 "seven_hall", "hilde_hall", "seven_end", "hilde_end", "director_waits", "director_sat"] {
                 walk(&story.talk(who), &story);
             }

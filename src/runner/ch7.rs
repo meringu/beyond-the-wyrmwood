@@ -42,7 +42,7 @@ fn hidden_behind_the_bush(story: &crate::story::Story) -> bool {
 fn play(r: &mut Run) {
     // home again, out by the south road to the stones: the thorns that held the trail shut have gone grey
     r.go("cottage_blue").go("south").on("wyrmwood").goal("Follow the trail on, east past the stones");
-    r.look("tangle").said("gone grey and brittle").pip(true);
+    r.look("tangle").said("gone grey").pip(true);
     // the clearing: a reload there stays there; nobody stands by the door yet; the bush is only a bush
     r.go("tangle").on("irondoor").said("The only light is teal").has(&["door_seen"]).pip(true).checkpoint("irondoor");
     r.goal("Look at the grey door in the cliff").reload().on("irondoor");

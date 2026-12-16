@@ -106,6 +106,23 @@ order against what is on screen. Left of the white line is before, right is afte
 - Seven said the same soup line every time. There is a second line for each place now.
 - Pip quoted something the Mayor never said.
 
+## What a second pair of eyes found
+
+A reviewer who had seen none of this went over every picture, map and line again. Twelve serious findings and sixteen small
+ones, all real. The ones a player would have met:
+
+- The burning town's glow was in the south; home is north.
+- The Mayor's hall was as charred as the rest, in a scene about it being untouched.
+- Elder Nine, an old woman, had a long white beard.
+- "Something big is asleep": it was small, and awake. The beaten Director was "small", and the biggest person in the room.
+- The wood's way out was "closed by thorns" with nothing across it. The Boar Chief's den wasn't there.
+- Mum answered Captain Vess from the far end of the Archive.
+- Captain Vess had "been standing" by the stones where nobody stood.
+
+![The Boar Chief's den, before and after](../images/art-review/18.png)
+
+![The Iron Door, before and after](../images/art-review/19.png)
+
 ## The list to check (new art, and all of it before a release)
 
 Run `python3 tools/art/review.py /tmp/rv` and look at every sheet; then look at every `docs/images/<level>-map.png`.

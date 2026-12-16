@@ -46,7 +46,7 @@ def foot(n, s, x, b):
     return x + x0, b - depth, x + x1 + 1, b
 
 
-FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole", "floor_plate", "wall_face", "dome_view", "hatch", "vats_hatch", "glow_pipe", "row_mark", "drain", "dais"}
+FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole", "floor_plate", "wall_face", "dome_view", "hatch", "vats_hatch", "glow_pipe", "row_mark", "drain", "dais", "straw_bed", "mushroom_ring", "mushroom_ring_east"}
 scenes.WALKABLE |= FLAT | {"spire_base"}  # flat things lie on the floor: walked over, drawn into the ground
 FOOT_DEPTH = {"dome_out": 84, "spire_base": 100, "dome_wall": 4, "ladder": 4, "bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
               "weapon_rack": 6, "kegs": 12, "table": 14, "inn_table": 14}
@@ -199,14 +199,15 @@ def hearthvale(burnt=False):
                 ([(49, 15), (49, st)], 1),              # the smithy
                 ([(12, st + 1), (12, 24)], 1),          # down to the jetty
                 ([(21, st + 1), (21, 23)], 1),          # the training yard
-                ([(30, st + 1), (30, 22)], 2),          # the paddock gate
+                ([(30, st + 1), (30, 22)], 3),          # the paddock gate
                 ([(46, st + 1), (46, 24), (49, 24), (49, 32), (46, 32), (46, 31)], 1),  # the elder's camp, round to her lodge's door
                 ([(17, st + 1), (17, TOWN_ROWS)], 2)]   # south, between the pond and the training yard: the Wyrmwood
     s.plazas = [(28, 14, 39, st + 1), (19, 23, 25, 27)]  # the square; the training yard
     pond = lambda x, y: ((x - 8) / 7.5) ** 2 + ((y - 30) / 4.6) ** 2 <= 1
     plaza = lambda x, y: any(a[0] <= x <= a[2] and a[1] <= y <= a[3] for a in s.plazas)
     s.areas = [("ash_path" if burnt else "dirt", plaza), ("dark_water" if burnt else "water", pond)]
-    hv = (lambda n: f"burning/{'ruin_cottage' if n.startswith('cottage') else n}.png") if burnt else \
+    hv = (lambda n: "hearthvale/mayors_hall.png" if n == "mayors_hall" else  # whole: a clue
+          f"burning/{'ruin_cottage' if n.startswith('cottage') else n}.png") if burnt else \
         (lambda n: f"hearthvale/{n}.png")
     # north of the street: home, the inn, the hall on the square, Pip's house, the smithy
     for n, x, b in [("cottage_blue", 96, 240), ("inn", 248, 240), ("mayors_hall", 418, 208),
@@ -297,6 +298,7 @@ def _woods(s, people, pond, clear=(3, 8, 57, 33), seed=7, kinds=("oak_tree", "oa
     road |= s.fence | s.gates
     taken = [(x, b - (o.height if pad else min(o.height, 12)), x + o.width, b) for _, o, x, b in s.objects]
     taken += [(x - 12, y - 12, x + 12, y + 4) for _, _, x, y in people]
+    low = [(x, b - o.height, x + o.width, b) for n, o, x, b in s.objects if o.height <= 24 or n.startswith("mushroom_ring")]
     for _ in range(tries):
         n = rng.choice(kinds)
         spr = T(sprites[n])
@@ -312,7 +314,12 @@ def _woods(s, people, pond, clear=(3, 8, 57, 33), seed=7, kinds=("oak_tree", "oa
         box = (x - 4 - pad, b - (spr.height if pad else min(spr.height, 12)) - 4 - pad, x + spr.width + 4 + pad, b + 4 + pad)
         if any(box[0] < t[2] and t[0] < box[2] and box[1] < t[3] and t[1] < box[3] for t in taken):
             continue
+        # nothing small is half hidden by a tree in front of it, as if it sat in the branches
+        if any(x < t[2] and t[0] < x + spr.width and b - spr.height < t[3] and t[1] < b for t in low):
+            continue
         s.put(n, sprites[n], x, b)
+        if spr.height <= 24:
+            low.append((x, b - spr.height, x + spr.width, b))
         taken.append((x, b - (spr.height if pad else min(spr.height, 12)), x + spr.width, b))
 
 
@@ -339,11 +346,11 @@ def fields():
     s.routes = [([(0, r), (FIELDS_COLS, r)], 2),   # the road: west to Hearthvale, east to Boarback Woods
                 ([(16, 15), (16, r)], 2),           # the barn's doors
                 ([(44, 15), (44, r)], 1),           # the vet's cottage
-                ([(42, r + 1), (42, 22)], 2)]       # the pasture gate
+                ([(42, r + 1), (42, 22)], 3)]       # the pasture gate
     s.areas = [("crops", crops_at)]
     s.plazas = []
     s.put("barn", "fields/barn.png", 224, 240)
-    s.put("vet_cottage", "fields/vet_cottage.png", 682, 240)
+    s.put("vet_cottage", "fields/vet_cottage.png", 674, 240)
     for x, b in [(176, 236), (400, 236), (360, 168)]:
         s.put("hay_bale", "fields/hay_bale.png", x, b)
     s.put("signpost", "hearthvale/signpost.png", 56, 264)
@@ -362,7 +369,7 @@ def fields():
               ("sage_1", "fields/sage.png", 120, 150),
               ("sage_2", "fields/sage.png", 440, 120),
               ("sage_3", "fields/sage.png", 832, 452)]
-    things = [("signpost", 64, 272), ("barn", 264, 236), ("cow", 616, 428), ("vet_cottage", 704, 236),
+    things = [("signpost", 64, 272), ("barn", 264, 236), ("cow", 616, 428), ("vet_cottage", 704, 244),
               ("hay_bale", 376, 172)]
     exits = [(4, r * CELL + 8, "hearthvale", "east_road"), (FIELDS_COLS * CELL - 4, r * CELL + 8, "woods", "woods")]
     crow, rat = "fields/crow.png", "fields/field_rat.png"
@@ -405,14 +412,16 @@ def woods():
     wd = lambda n: f"woods/{n}.png"
     for n, x, b in [("log", 176, 440), ("mushrooms", 96, 456), ("stump", 200, 372), ("fern", 64, 380),
                     ("stump", 520, 120), ("fern", 456, 196), ("log", 640, 470), ("mushrooms", 712, 500),
-                    ("fern", 600, 392), ("log", 700, 48), ("stump", 856, 96), ("log", 870, 140), ("fern", 664, 72),
+                    ("fern", 600, 392), ("log", 560, 40), ("stump", 856, 96), ("log", 870, 140), ("fern", 664, 72),
                     ("mushrooms", 900, 260), ("fern", 812, 176),
                     ("log", 672, 132), ("log", 880, 40), ("stump", 900, 108)]:
         s.put(n, wd(n), x, b)
+    s.put("den", wd("den"), 694, 84)
+    s.put("straw_bed", wd("straw_bed"), 778, 80)
     # the Boar Chief, once beaten, stays lying in its den (the story says it lies down there): a person, so it can
     # be looked at, shown only after the fight
     people = [("rook", "woods/characters/rook_south.png", 362, 152), ("boar_chief_down", "woods/boar_chief.png", 808, 72)]
-    things = [("teepee", 306, 176), ("drying_rack", 402, 172), ("fire_pit", 360, 200), ("den", 712, 72),
+    things = [("teepee", 306, 176), ("drying_rack", 402, 172), ("fire_pit", 360, 200), ("den", 724, 92),
               ("log", 196, 444)]
     exits = [(4, r * CELL + 8, "fields", "woods"), (WOODS_COLS * CELL - 4, 20 * CELL + 8, "river", "river")]
     boar = "woods/boar.png"
@@ -459,7 +468,7 @@ def river():
     bx = (w0 - 2) * CELL
     s.put("bridge", "river/bridge.png", bx, r * CELL + 25)
     s.decks = [(bx, r * CELL, bx + 96, (r + 1) * CELL)]  # one cell deep, so nobody slips past Old Snapper
-    s.put("jetty", "river/jetty.png", 46 * CELL - 16, 23 * CELL + 38)  # its land end at the path, 12 px out
+    s.put("jetty", "river/jetty.png", 46 * CELL - 16, 23 * CELL + 30)  # its land end at the path, 4 px out
     s.put("rowboat", "river/rowboat.png", 768, 440)
     for x, b in ((488, 120), (490, 64), (488, 440), (296, 520), (704, 472), (496, 552), (376, 496)):
         s.put("lily_pads", "river/lily_pads.png", x, b)
@@ -629,8 +638,8 @@ def wyrmwood():
     # the tree with the letter cut in it, at the trail's second bend
     s.put("carved_tree", wy("twisted_tree"), 408, 176)
     # two rings of glowing mushrooms: places to rest (west on the trail, and east before the stone circle)
-    for x, b in ((300, 450), (336, 440), (330, 470), (292, 474), (624, 360), (660, 350), (654, 380), (616, 384)):
-        s.put("glow_mushrooms", wy("glow_mushrooms"), x, b)
+    s.put("mushroom_ring", wy("mushroom_ring"), 258, 476)
+    s.put("mushroom_ring_east", wy("mushroom_ring"), 606, 388)
     for n, x, b in (("eyes_bush", 232, 150), ("eyes_bush", 464, 340), ("eyes_bush", 620, 560), ("roots", 108, 300),
                     ("thorns", 420, 432), ("thorns", 140, 420), ("glow_mushrooms", 200, 110),
                     ("glow_mushrooms", 560, 470), ("glow_mushrooms", 490, 262), ("roots", 590, 214)):
@@ -640,10 +649,10 @@ def wyrmwood():
         s.put("standing_stone", wy("standing_stone"), x, b)
     # past the stones the trail runs on east between two knots of thorns the Warden grew (the way on, shut by them
     # until it falls; the Iron Door's area is through it)
-    s.put("thorns", wy("thorns"), 920, 292)
-    s.put("thorns", wy("thorns"), 920, 372)
-    people = []
-    things = [("signpost", 176, 100), ("carved_tree", 396, 190), ("mushroom_ring", 315, 460), ("mushroom_ring_east", 640, 376),
+    s.put("thorns", wy("thorns"), 900, 290)
+    s.put("thorns", wy("thorns"), 900, 374)
+    people = [("thorn_wall", wy("thorn_wall"), 936, 352)]   # across the trail until the Warden falls
+    things = [("signpost", 176, 100), ("carved_tree", 396, 190), ("mushroom_ring", 292, 456), ("mushroom_ring_east", 640, 368),
               ("stone_circle", 790, 346), ("tangle", 900, 330)]
     exits = [(9 * CELL, 4, "hearthvale", "south"), (WYRM_COLS * CELL - 4, 20 * CELL, "irondoor", "tangle")]
     wisp, wolf, thorn = wy("wisp"), wy("rot_wolf"), wy("thorn_beast")
@@ -652,7 +661,9 @@ def wyrmwood():
     wet = lambda x, y: any(wyrm_bog_at(x + i, y + j) or wyrm_rot_at(x + i, y + j) or wyrm_circle_at(x + i, y + j)
                            for i in (-1, 0, 1, 2) for j in (-1, 0, 1, 2))
     _woods(s, foes, wet, clear=(24, 12, 36, 26), seed=61, kinds=("wyrm_tree", "twisted_tree", "twisted_tree", "eyes_bush"))
-    return Level(s, people, spawn=(9 * CELL, 44), exits=exits, things=things, foes=foes)
+    level = Level(s, people, spawn=(9 * CELL, 44), exits=exits, things=things, foes=foes)
+    level.staged = {"thorn_wall"}   # across the trail on purpose
+    return level
 
 
 # ---------------------------------------------------------------------------------------------- the Iron Door
@@ -670,7 +681,7 @@ def irondoor():
     door set in a cliff, its lights blinking teal. A bush at the clearing's east side is big enough to hide behind. At
     night only the door's lights and the glowing mushrooms along the trail light anything (the dark sheet, as in the
     mine); Curators come out of the door, and stand where the trail meets it, in a scene."""
-    s = Scene("grass", cols=DOOR_COLS, rows=DOOR_ROWS, w=DOOR_COLS * CELL, h=DOOR_ROWS * CELL)
+    s = Scene("wyrm_floor", path="trail", cols=DOOR_COLS, rows=DOOR_ROWS, w=DOOR_COLS * CELL, h=DOOR_ROWS * CELL)
     s.min_gap = 16
     s.solid = {"hill"}
     s.routes = [([(0, 21), (20, 21), (20, 9)], 2)]
@@ -808,7 +819,7 @@ def undercroft():
         s.put("pipe_valve", "undercroft/pipe_valve.png", x, UNDER_WALL)
     s.put("ladder", "mine/ladder.png", 40, 166)
     # the camp: three teepees, the stall, the fire, hay, scrap, and the cows
-    for n, x, b in [("scrap_teepee", 18, 246), ("scrap_teepee_blue", 18, 318), ("scrap_teepee", 96, 283),
+    for n, x, b in [("scrap_teepee", 18, 256), ("scrap_teepee_blue", 18, 334), ("scrap_teepee", 96, 283),
                     ("shop_stall", 160, 236), ("oil_drum_fire", 304, 276), ("scrap_pile", 130, 352),
                     ("scrap_pile", 300, 356), ("hay_crate", 520, 260), ("hay_crate", 576, 340)]:
         s.put(n, f"undercroft/{n}.png", x, b)
@@ -820,7 +831,7 @@ def undercroft():
     s.put("vats_hatch", "undercroft/vats_hatch.png", 440, 64)
     s.lights = [(320, 262)]   # the oil drum's fire
     s.dark = True
-    things = [("cow_1", 446, 334), ("cow_2", 496, 310), ("cow_3", 544, 340), ("teepee", 40, 244), ("fire", 320, 290),
+    things = [("cow_1", 446, 334), ("cow_2", 496, 310), ("cow_3", 544, 340), ("teepee", 48, 262), ("fire", 320, 290),
               ("vats_hatch", 456, 80), ("hay", 536, 250)]
     uc = lambda n, d="south": f"undercroft/characters/{n}_{d}.png"
     people = [("elder", uc("discard_elder", "east"), 364, 284), ("trader", uc("discard_trader"), 226, 236),
@@ -981,12 +992,13 @@ def archive():
     people = [("seven_arch", "undercroft/characters/seven_south.png", 60, 124), ("hilde_arch", "hearthvale/characters/hilde_south.png", 84, 116),
               ("vess_waits", "archive/characters/vess_south.png", 654, 126),
               ("seven_shelf", "undercroft/characters/seven_east.png", 588, 214), ("hilde_shelf", "hearthvale/characters/hilde_east.png", 600, 196),
+              ("seven_vess", "undercroft/characters/seven_east.png", 588, 138), ("hilde_vess", "hearthvale/characters/hilde_east.png", 614, 136),
               ("lift_up_open", "vats/lift_open.png", W - 32, 82), ("dad_shelf_bare", "archive/dad_shelf_bare.png", 628, 182)]
     foes = [("sentries_west", "archive/archive_sentry.png", 330, 216), ("sentries_east", "archive/archive_sentry_big.png", 470, 326),
             ("vess", "archive/characters/vess_south.png", 654, 126)]
     level = Level(s, people, spawn=(32, 116), exits=[(32, 90, "row_nine", "archive_lift"), (W - 32, 90, "surface", "surface_lift")], things=things, foes=foes)
     level.arrivals = {"archive_lift": (32, 116), "surface_lift": (W - 32, 116)}
-    level.staged = {"seven_shelf", "hilde_shelf", "lift_up_open", "dad_shelf_bare"}
+    level.staged = {"seven_shelf", "hilde_shelf", "seven_vess", "hilde_vess", "lift_up_open", "dad_shelf_bare"}
     level.together = {"log_shelf", "dad_shelf", "hilde_shelf", "seven_shelf"}   # shelves stand in rows; they gather at Dad's
     level.replaces = {"lift_up_open": "lift_up", "dad_shelf_bare": "dad_shelf", "vess_waits": "vess"}
     return level
@@ -1019,7 +1031,7 @@ def surface():
     people = [("hilde_frost", "hearthvale/characters/hilde_north.png", 148, 464), ("seven_frost", "undercroft/characters/seven_north.png", 182, 462),
               ("hilde_spire", "hearthvale/characters/hilde_north.png", 760, 152), ("seven_spire", "undercroft/characters/seven_north.png", 842, 152),
               ("spire_door_open", su("spire_door_open"), 800, 116)]
-    foes = [("frost_pair", su("frost_thing"), 286, 420), ("frost_pack", su("frost_thing"), 570, 290), ("frost_big", su("frost_thing_big"), 800, 200)]
+    foes = [("frost_pair", su("frost_thing"), 286, 420), ("frost_pack", su("frost_thing"), 570, 290), ("frost_big", su("frost_asleep"), 800, 206)]
     ice = lambda x, y: any(s.terrain(x + i, y + j) != "frost" for i in (-1, 0, 1, 2) for j in (-1, 0, 1, 2)) or (14 <= x <= 36 and y >= 30) or (4 <= x <= 12 and 8 <= y <= 13)
     _woods(s, people + foes, ice, clear=(28, 18, 30, 20), seed=14, tries=900, pad=14,
            kinds=("alien_rock", "alien_rock_tall", "crystal_plant", "crystal_plant_small", "crystal_plant_small", "frost_fern", "frost_fern"))
@@ -1299,7 +1311,7 @@ class MillRoom(Room):
 
 def mill():
     r = MillRoom(14, 10, "flagstone", "stone")
-    furniture(r, [("window", 56, 40), ("river/millstone.png", 88, 80), ("sacks", 36, 74),
+    furniture(r, [("window", 56, 40), ("river/millstone.png", 88, 80), ("sacks_flat", 38, 76),
                   ("bed", 184, 100), ("table", 48, 132), ("hearthvale/barrel.png", 196, 136)])
     people = [("oswin", "river/characters/oswin_south.png", 136, 92)]
     return Level(r, people, spawn=(112, 136), exits=[room_exit(r, "river", "mill")],

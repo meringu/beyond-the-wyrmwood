@@ -39,7 +39,7 @@ fn play(r: &mut Run) {
     r.fight("warden").said("crumples into a heap of dry thorns").has(&["ch6_done"]).foe("warden", false);
     r.expect("level 9", |s| s.level() >= 9).goal("Follow the trail on, east past the stones").checkpoint("warden-beaten");
     r.look("stone_circle").said("Moss grows on every side");
-    r.reload().on("wyrmwood").foe("warden", false).look("tangle").said("gone grey and brittle");
+    r.reload().on("wyrmwood").foe("warden", false).look("tangle").said("gone grey");
     // home again, both ways: the Mayor notices, and Dad is glad of it
     r.go("south").on("hearthvale").pip(true);
     r.go("mayors_hall").talk("gorrin").said("Moss on your boots");

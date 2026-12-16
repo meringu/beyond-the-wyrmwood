@@ -493,8 +493,6 @@ def director():
         im.putpixel((x, 17), px("glow"))
     im.putpixel((28, 18), px("vat")); im.putpixel((32, 18), px("vat"))
     save(im, "spire/director")
-    sat = pick("director_sat_3")
-    save(cut(sat), "spire/director_sat")
 
 
 def spire():
@@ -535,6 +533,110 @@ def dais():
     save(im, "spire/dais")
 
 
+# ---------------------------------------------------------------------------------------------- the second review
+
+def repaint(im, box, colours):
+    """Swap palette colours inside a box of a picture only."""
+    part = im.crop((box[0], box[1], box[2] + 1, box[3] + 1))
+    im.paste(swap(part, colours), (box[0], box[1]))
+
+
+def shrink(im, rows):
+    keep = [y for y in range(im.height) if y not in rows]
+    out = Image.new("RGBA", (im.width, len(keep)))
+    for y, row in enumerate(keep):
+        out.paste(im.crop((0, row, im.width, row + 1)), (0, y))
+    return out
+
+
+def second_look():
+    for way in ("south", "east", "west", "south-east", "south-west"):   # Elder Nine is an old woman: no beard
+        im = load(f"undercroft/characters/discard_elder_{way}")
+        repaint(im, (0, 10, 31, 12), {"bone": "skin", "mist": "skin", "ash": "skin"})
+        if way != "east" and way != "west":
+            repaint(im, (12, 11, 20, 13), {"straw": "skin", "timber": "skin"})
+        repaint(im, (0, 13, 31, 17), {"bone": "stone", "mist": "stone", "ash": "slate"})
+        save(im, f"undercroft/characters/discard_elder_{way}")
+    big = pick("frost_asleep_2")                       # asleep before the Spire's door; its eye is shut
+    save(cut(big), "surface/frost_asleep")
+    old = cut(pick("director_old_2"))                  # old, and small
+    old = swap(old, {"flame": "ink", "amber": "ink", "gold": "ink", "brick": "ink", "grass": "ink", "leaf": "ink", "spring": "ink"})
+    save(person(shrink(old, (17, 20, 22, 24, 26))), "spire/director_sat")
+    save(cut(pick("thorn_wall_1")), "wyrmwood/thorn_wall")
+    den = pick("den_3")
+    d = ImageDraw.Draw(den)
+    d.rectangle((18, 24, 47, 52), fill=px("ink"))
+    for x in range(16, 49):
+        for y in range(47 + (x * 7) % 3, 53):
+            den.putpixel((x, y), px("straw" if (x + y) % 3 else "timber"))
+    save(cut(den), "woods/den")
+    bed = Image.new("RGBA", (60, 34))                  # a perfect square, seen at the maps' slant
+    d = ImageDraw.Draw(bed)
+    d.rectangle((0, 0, 59, 33), fill=px("straw"), outline=px("timber"))
+    for y in range(3, 32, 4):
+        for x in range(2 + (y * 5) % 7, 56, 8):
+            d.line((x, y, x + 4, y), fill=px("sand")); d.point((x + 5, y + 1), fill=px("timber"))
+    save(bed, "woods/straw_bed")
+    save(cut(pick("sacks_flat_1")), "interiors/sacks_flat")
+    mass = load("vats/mass_of_iterations")             # Dad's grey hair, Pip's red, and the hero's
+    repaint(mass, (17, 3, 24, 10), {"wyrm": "stone", "orchid": "ash", "bruise": "slate"})
+    repaint(mass, (33, 4, 44, 11), {"grass": "straw", "leaf": "timber", "spring": "sand", "moss": "oak", "vat": "straw", "glow": "sand"})
+    save(mass, "vats/mass_of_iterations")
+    board = load("burning/quest_board")                # one card left, hanging by a corner
+    ImageDraw.Draw(board).rectangle((7, 11, 24, 20), fill=px("shadow"))
+    ImageDraw.Draw(board).rectangle((13, 12, 18, 19), fill=px("bone"))
+    for p in ((13, 12), (14, 12), (15, 12), (13, 13), (13, 14), (18, 19), (17, 19), (18, 18)):  # it hangs askew
+        board.putpixel(p, px("shadow"))
+    board.putpixel((17, 12), px("flame")); board.putpixel((15, 15), px("slate")); board.putpixel((16, 17), px("slate"))
+    save(board, "burning/quest_board")
+    down = load("irondoor/straggler_down")             # eyes shut, the rod out of his hand and dark
+    repaint(down, (6, 14, 13, 18), {"bone": "ice", "brick": "ice", "flame": "ice", "ink": "ice", "wine": "ice"})
+    ImageDraw.Draw(down).line((9, 16, 12, 16), fill=px("ink"))
+    repaint(down, (4, 26, 30, 31), {"glow": "slate", "vat": "shadow", "mist": "stone", "ice": "slate", "sky": "shadow", "bone": "ash"})
+    ImageDraw.Draw(down).rectangle((17, 24, 20, 26), fill=px("ice"))
+    clear(down, 16, 27, 18, 27)
+    save(down, "irondoor/straggler_down")
+    for name, x0, x1 in (("iron_door", 25, 34), ("iron_door_open", 8, 10)):
+        door = load("irondoor/" + name)
+        repaint(door, (x0, 16, x1, 38), {"vat": "stone", "glow": "stone", "slate": "stone", "ink": "stone", "shadow": "stone", "dusk": "stone",
+                                              "night": "stone", "ice": "stone", "sky": "stone", "mist": "stone"})
+        if name == "iron_door":
+            d = ImageDraw.Draw(door)
+            d.line((34, 18, 34, 38), fill=px("slate")); d.line((25, 18, 25, 38), fill=px("ash"))
+        save(door, "irondoor/" + name)
+    for name in ("sealed_door", "sealed_door_open"):
+        door = load("corridor/" + name)
+        d = ImageDraw.Draw(door)
+        d.line((1, 9, 30, 9), fill=px("ink")); d.line((1, 10, 30, 10), fill=px("mist"))
+        close_holes(door, 12)
+        if name == "sealed_door":
+            d.line((15, 12, 15, 47), fill=px("vat")); d.line((16, 12, 16, 47), fill=px("glow"))
+        save(door, "corridor/" + name)
+    bare = load("archive/dad_shelf_bare")
+    ImageDraw.Draw(bare).rectangle((15, 24, 20, 28), fill=px("ink"))
+    save(bare, "archive/dad_shelf_bare")
+    night = load("archive/flash_dad")                  # the night before: dark outside
+    for x0 in (112, 336):
+        repaint(night, (x0 - 10, 30, x0 + 40, 76), {"ice": "night", "sky": "ink", "mist": "night"})
+    night.save(os.path.join(OUT, "archive/flash_dad.png"))
+    ring = Image.new("RGBA", (72, 60))                 # eight, each exactly as far from the next
+    cap = cut(load("wyrmwood/glow_mushrooms"))
+    import math
+    spots = sorted((36 + 27 * math.cos(i * math.pi / 4), 24 + 20 * math.sin(i * math.pi / 4)) for i in range(8))
+    for x, y in sorted(spots, key=lambda p: p[1]):
+        ring.alpha_composite(cap, (round(x - cap.width / 2), round(y + 14 - cap.height)) if y + 14 >= cap.height else (round(x - cap.width / 2), 0))
+    save(cut(ring), "wyrmwood/mushroom_ring")
+
+
+def wyrm_hill():
+    """The cliff's edge against the Wyrmwood's floor: the grass one in the wood's colours."""
+    for a, b in (("tiles/grass_hill", "tiles/wyrm_hill"),):
+        im = swap(load(a), {"leaf": "pine", "moss": "slate", "pine": "shadow", "grass": "slate"})
+        im.save(os.path.join(OUT, b + ".png"))
+        import shutil
+        shutil.copy(os.path.join(OUT, a + ".json"), os.path.join(OUT, b + ".json"))
+
+
 OPEN = ("tiles", "ui", "gate", "bridge", "rails", "wharf", "wheat", "herb_rack", "smoke", "reeds", "frost_fern", "row_")
 
 
@@ -551,7 +653,7 @@ def pin_holes():
 
 
 def burnt():
-    for f in ("mayors_hall", "inn", "smithy", "teepee_red", "teepee_blue", "market_stall", "quest_board", "lamp_post",
+    for f in ("inn", "smithy", "teepee_red", "teepee_blue", "market_stall", "quest_board", "lamp_post",
               "crate", "signpost", "drying_rack", "bush", "training_dummy"):
         im = swap(load("hearthvale/" + f), BURN)
         if f.startswith("teepee") or f in ("market_stall", "drying_rack"):
@@ -565,7 +667,7 @@ def main():
     cow(); calf(); whiskers(); smith(); rust_golem()
     mayors_hall(); inn(); smithy(); market_stall(); crate(); bush(); cottages(); teepees(); scrap_teepees(); lamp_post(); training_dummy(); vet_cottage()
     feet("signpost", 28, [(7, 9)]); feet("quest_board", 24, [(5, 8), (24, 27)])
-    flames(); small(); work_lamp(); cairn(); director(); spire(); dais(); burnt(); pin_holes()
+    flames(); small(); work_lamp(); cairn(); director(); spire(); dais(); burnt(); second_look(); wyrm_hill(); pin_holes()
     print("retouched")
 
 

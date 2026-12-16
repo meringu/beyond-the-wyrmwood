@@ -20,7 +20,7 @@ COLS, ROWS = VW // 16, -(-VH // 16)  # tiles on screen; vertices run 0..COLS, 0.
 PAIRS = {  # tileset: (terrain at "upper" corners, terrain at "lower" corners)
     "grass_path": ("grass", "dirt"), "water_grass": ("grass", "water"), "grass_crops": ("grass", "crops"),
     "forest_path": ("forest", "dirt"), "sand_water": ("water", "sand"), "mine_wall": ("mine_floor", "rock"),
-    "grass_hill": ("grass", "hill"), "burnt_path": ("ash_grass", "ash_path"), "burnt_water": ("ash_grass", "dark_water"),
+    "grass_hill": ("grass", "hill"), "wyrm_hill": ("wyrm_floor", "hill"), "burnt_path": ("ash_grass", "ash_path"), "burnt_water": ("ash_grass", "dark_water"),
     "wyrm_trail": ("wyrm_floor", "trail"), "wyrm_bog": ("bog", "wyrm_floor"), "wyrm_rot": ("wyrm_floor", "rot"),
     "lab_wall": ("lab_floor", "lab_top"), "ring_wall": ("ring_floor", "ring_top"),
     "under_wall": ("under_floor", "under_top"), "vat_wall": ("vat_floor", "vat_top"),

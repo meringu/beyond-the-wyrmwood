@@ -770,6 +770,150 @@
    {
     "seed": 3
    }
+  ],
+  "frost_asleep_1": [
+   64,
+   64,
+   "a big blue ice crystal beast curled up asleep on its side, eyes shut, spiky ice back, pale teal belly",
+   {
+    "seed": 1
+   }
+  ],
+  "frost_asleep_2": [
+   64,
+   64,
+   "a big blue ice crystal beast curled up asleep on its side, eyes shut, spiky ice back, pale teal belly",
+   {
+    "seed": 2
+   }
+  ],
+  "frost_asleep_3": [
+   64,
+   64,
+   "a big blue ice crystal beast curled up asleep on its side, eyes shut, spiky ice back, pale teal belly",
+   {
+    "seed": 3
+   }
+  ],
+  "director_old_1": [
+   32,
+   32,
+   "a very old small blue-skinned bald alien grandfather sitting down, oversized black coat pooled around him, tired",
+   {
+    "seed": 1
+   }
+  ],
+  "director_old_2": [
+   32,
+   32,
+   "a very old small blue-skinned bald alien grandfather sitting down, oversized black coat pooled around him, tired",
+   {
+    "seed": 2
+   }
+  ],
+  "director_old_3": [
+   32,
+   32,
+   "a very old small blue-skinned bald alien grandfather sitting down, oversized black coat pooled around him, tired",
+   {
+    "seed": 3
+   }
+  ],
+  "thorn_wall_1": [
+   48,
+   64,
+   "a tall dense tangle of thick dark green thorn vines with big spikes, a wall of brambles",
+   {
+    "seed": 1
+   }
+  ],
+  "thorn_wall_2": [
+   48,
+   64,
+   "a tall dense tangle of thick dark green thorn vines with big spikes, a wall of brambles",
+   {
+    "seed": 2
+   }
+  ],
+  "thorn_wall_3": [
+   48,
+   64,
+   "a tall dense tangle of thick dark green thorn vines with big spikes, a wall of brambles",
+   {
+    "seed": 3
+   }
+  ],
+  "den_1": [
+   64,
+   64,
+   "a hollow cave mouth under a mossy boulder, dark inside, a wild boar's den, front view",
+   {
+    "seed": 1
+   }
+  ],
+  "den_2": [
+   64,
+   64,
+   "a hollow cave mouth under a mossy boulder, dark inside, a wild boar's den, front view",
+   {
+    "seed": 2
+   }
+  ],
+  "den_3": [
+   64,
+   64,
+   "a hollow cave mouth under a mossy boulder, dark inside, a wild boar's den, front view",
+   {
+    "seed": 3
+   }
+  ],
+  "boat_1": [
+   48,
+   48,
+   "an empty small wooden rowboat seen from above at an angle, two oars laid crossed inside it",
+   {
+    "seed": 1
+   }
+  ],
+  "boat_2": [
+   48,
+   48,
+   "an empty small wooden rowboat seen from above at an angle, two oars laid crossed inside it",
+   {
+    "seed": 2
+   }
+  ],
+  "boat_3": [
+   48,
+   48,
+   "an empty small wooden rowboat seen from above at an angle, two oars laid crossed inside it",
+   {
+    "seed": 3
+   }
+  ],
+  "sacks_flat_1": [
+   32,
+   32,
+   "a low neat stack of flat folded empty beige cloth sacks",
+   {
+    "seed": 1
+   }
+  ],
+  "sacks_flat_2": [
+   32,
+   32,
+   "a low neat stack of flat folded empty beige cloth sacks",
+   {
+    "seed": 2
+   }
+  ],
+  "sacks_flat_3": [
+   32,
+   32,
+   "a low neat stack of flat folded empty beige cloth sacks",
+   {
+    "seed": 3
+   }
   ]
  }
 }

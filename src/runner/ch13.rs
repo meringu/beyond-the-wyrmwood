@@ -15,7 +15,7 @@ pub const AREA: Area = Area {
         ("Go up in the lift", Target::Door("archive", "surface_lift")),
     ],
     bosses: &[Boss { fight: "vess", map: "archive", remains: None, leaves: "walks away between the shelves" }],
-    speakers: &[("Seven", &["seven_arch", "seven_shelf"]), ("Hilde", &["hilde_arch", "hilde_shelf"]), ("Captain Vess", &["vess_waits"])],
+    speakers: &[("Seven", &["seven_arch", "seven_vess", "seven_shelf"]), ("Hilde", &["hilde_arch", "hilde_vess", "hilde_shelf"]), ("Captain Vess", &["vess_waits"])],
     mentions: &[("Archive", Is::Map("archive")), ("Captain Vess", Is::Foe("vess")), ("Rewrite", Is::Flag("rewrite")), ("Thirty-eight", Is::Word)],
 };
 
@@ -41,7 +41,7 @@ fn play(r: &mut Run) {
     r.look("log_5").said("Best of three").has(&["log_5"]);
     r.look("log_3").said("send the child").said("learned to Rewrite").has(&["log_3", "rewrite"]);
     r.goal("Talk to Captain Vess (the lift at the east end)");
-    r.talk("seven_arch").said("Health and potions restored").talk("hilde_arch").said("never once told me").checkpoint("logs");
+    r.talk("seven_vess").said("Health and potions restored").talk("hilde_vess").said("never once told me").checkpoint("logs");
     r.reload().on("archive").has(&["rewrite"]);
     // Vess
     r.talk("vess_waits").said("I burned the town").has(&["vess_met", "vess"]);
