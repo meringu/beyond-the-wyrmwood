@@ -11,8 +11,8 @@ pub const AREA: Area = Area {
         ("Talk to Captain Vess", Target::Talk("archive", &["vess_waits"])),
         ("Get past Captain Vess", Target::Fight("archive", &["vess"])),
         ("Play Dad's log", Target::Look("archive", "dad_shelf")),
-        ("Take the lift to the surface", Target::Look("archive", "lift_up")),
-        ("More of the story is on its way", Target::Done),
+        ("Open the lift to the surface", Target::Look("archive", "lift_up")),
+        ("Go up in the lift", Target::Door("archive", "surface_lift")),
     ],
     bosses: &[Boss { fight: "vess", map: "archive", remains: None, leaves: "walks away between the shelves" }],
     speakers: &[("Seven", &["seven_arch", "seven_shelf"]), ("Hilde", &["hilde_arch", "hilde_shelf"]), ("Captain Vess", &["vess_waits"])],
@@ -51,11 +51,11 @@ fn play(r: &mut Run) {
     r.talk("hilde_shelf").said("hands are shaking").talk("seven_shelf").said("gold light");
     r.look("lift_up").said("still on its shelf").lacks(&["ch13_done"]);
     // Dad
-    r.look("dad_shelf").said("best thing about us").said("blue jug").has(&["dad_log"]);
+    r.look("dad_shelf").said("best thing about us").said("blue jug").has(&["dad_log"]).present("archive", "dad_shelf_bare", true);
     r.look("dad_shelf").said("empty shelf").talk("hilde_shelf").said("apron pocket").talk("seven_shelf").said("Health and potions restored");
-    r.goal("Take the lift to the surface (the east end)").checkpoint("dad-log");
+    r.goal("Open the lift to the surface (the east end)").checkpoint("dad-log");
     r.look("lift_up").said("cold air").has(&["ch13_done"]).present("archive", "lift_up_open", true);
-    r.goal("More of the story is on its way (up the lift to the surface)").checkpoint("archive-end");
+    r.goal("Go up in the lift (the east end)").checkpoint("archive-end");
     r.reload().on("archive").present("archive", "lift_up_open", true);
     r.travel("undercroft").on("undercroft").travel("archive").on("archive");
 }

@@ -1,4 +1,5 @@
 pub mod battle;
+pub mod credits;
 pub mod debug;
 pub mod follow;
 pub mod font;
@@ -26,6 +27,8 @@ pub enum Mode {
     Explore,
     Talk,
     Battle,
+    /// An ending's last words and the credits.
+    Credits,
 }
 
 use bevy::{asset::AssetMetaCheck, prelude::*};
@@ -68,7 +71,7 @@ fn main() {
             battle::BattlePlugin,
             debug::DebugPlugin,
             follow::FollowPlugin,
-            title::TitlePlugin,
+            credits::CreditsPlugin, title::TitlePlugin,
             preload::PreloadPlugin,
         ))
         .init_state::<Mode>()

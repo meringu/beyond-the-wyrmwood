@@ -316,6 +316,8 @@ pub struct Fight {
     /// You know how to Rewrite a foe's move, and whether you have in this fight.
     pub knows_rewrite: bool,
     pub rewritten: bool,
+    /// Which page of the schedule the Director is on (0, 1, 2).
+    pub page: usize,
 }
 
 fn foe(name: &str, sprite: &'static str, hp: i32, stagger: i32, weak: Option<Kind>, pattern: &'static [Move]) -> Fighter {
@@ -495,6 +497,49 @@ const MASS: &[Move] = &[
     Move::Charge("Every arm goes up"),
     Move::Big("ALL HANDS", 25),
 ];
+const FROST_THING: &[Move] = &[Move::Hit("Nips", 10), Move::Guard("Freezes solid"), Move::Charge("Breathes in"), Move::All("COLD SNAP", 9)];
+const FROST_YOUNG: &[Move] = &[Move::Hit("Nips", 8), Move::Idle("Shivers"), Move::Hit("Nips", 9)];
+const FROST_BIG: &[Move] = &[
+    Move::Hit("Stamps", 16),
+    Move::Charge("Breathes in for a long time"),
+    Move::All("BLIZZARD", 16),
+    Move::Guard("Freezes solid"),
+    Move::Charge("Pulls the frost up round itself: REFREEZE"),
+    Move::Repair("REFREEZE", 26),
+    Move::Hit("Stamps", 16),
+    Move::Charge("Rears up"),
+    Move::Big("ICE CRUSH", 28),
+];
+const SPIRE_GUARD: &[Move] = &[Move::Hit("Strikes with his rod", 13), Move::Guard("Sets his feet"), Move::Charge("His rod hums: PURGE BOLT"), Move::Big("PURGE BOLT", 21)];
+/// The Director, a page at a time: it reads from the schedule, then writes a new one as it goes, and at the last there
+/// is nothing written. It turns the page at two thirds and one third of its health (`Fight::turn_page`).
+const DIRECTOR: [&[Move]; 3] = [
+    &[
+        Move::Hit("Points at you", 15),
+        Move::Guard("Folds its hands"),
+        Move::Charge("Reads out the next line: CORRECTION"),
+        Move::Big("CORRECTION", 27),
+    ],
+    &[
+        Move::Hit("Crosses you out", 16),
+        Move::Charge("Goes back a line: UNDO"),
+        Move::Repair("UNDO", 24),
+        Move::Hit("Crosses you out", 16),
+        Move::Charge("Starts a new page"),
+        Move::All("REWRITE THE ROOM", 15),
+    ],
+    &[
+        Move::Hit("Strikes out", 17),
+        Move::Charge("Raises its voice"),
+        Move::All("STAY WHERE YOU ARE", 16),
+        Move::Hit("Strikes out", 17),
+        Move::Charge("Reaches for you with both hands"),
+        Move::Big("STAY", 29),
+    ],
+];
+pub const FROST_SPRITE: &str = "textures/surface/frost_thing.png";
+pub const FROST_BIG_SPRITE: &str = "textures/surface/frost_thing_big.png";
+pub const DIRECTOR_SPRITE: &str = "textures/spire/director.png";
 const EYE_SENTRY: &[Move] = &[Move::Hit("Beams", 12), Move::Charge("Its eye goes wide"), Move::Big("FULL BEAM", 19), Move::Hit("Beams", 12)];
 const BIG_SENTRY: &[Move] = &[Move::Hit("Shoves", 14), Move::Guard("Folds its arms"), Move::Hit("Shoves", 14), Move::Charge("Lifts both fists"), Move::Big("SHHH!", 23)];
 /// Captain Vess: drill. He guards, he strikes, and every order he calls out is the move that follows it.
@@ -621,6 +666,22 @@ fn clone(n: usize) -> Fighter {
     c
 }
 
+/// Something that lives on the Surface, in the frost. A good knock cracks it.
+fn frost_thing(n: usize, hp: i32) -> Fighter {
+    let mut d = foe("Frost thing", FROST_SPRITE, hp, 9, Some(Kind::Strike), FROST_THING);
+    d.def = 1;
+    d.step = n;
+    d
+}
+
+/// One of the Director's own guards.
+fn spire_guard(n: usize) -> Fighter {
+    let mut d = foe("Spire guard", "textures/irondoor/characters/curator_guard_south.png", 84, 10, Some(Kind::Shock), SPIRE_GUARD);
+    d.def = 2;
+    d.step = n;
+    d
+}
+
 /// An archive sentry: an eye on legs. Water shorts it out.
 fn eye_sentry(n: usize) -> Fighter {
     let mut d = foe("Archive sentry", EYE_SENTRY_SPRITE, 62, 8, Some(Kind::Water), EYE_SENTRY);
@@ -737,6 +798,12 @@ pub fn reward(id: &str) -> (i32, i32) {
         "sentries_west" => (24, 90),
         "sentries_east" => (26, 100),
         "vess" => (90, 180),
+        "frost_pair" => (0, 110),
+        "frost_pack" => (0, 120),
+        "frost_big" => (0, 200),
+        "spire_guards_west" => (0, 130),
+        "spire_guards_east" => (0, 140),
+        "director" => (0, 300),
         _ => (3, 3),
     }
 }
@@ -799,7 +866,7 @@ pub fn finish(fight: &Fight, story: &mut Story) -> Finished {
 }
 
 /// Every fight there is, in the order a player meets them.
-pub const FIGHTS: [&str; 42] = [
+pub const FIGHTS: [&str; 48] = [
     "dummy",
     "rats_1",
     "rats_2",
@@ -842,6 +909,12 @@ pub const FIGHTS: [&str; 42] = [
     "sentries_west",
     "sentries_east",
     "vess",
+    "frost_pair",
+    "frost_pack",
+    "frost_big",
+    "spire_guards_west",
+    "spire_guards_east",
+    "director",
 ];
 
 impl Fight {
@@ -918,6 +991,25 @@ impl Fight {
                 boss.def = 3;
                 fighters.push(boss);
             }
+            "frost_pair" => fighters.extend([frost_thing(0, 68), frost_thing(2, 68)]),
+            "frost_pack" => fighters.extend((0..3).map(|n| {
+                let mut d = frost_thing(n, 44);
+                d.name = "Young frost thing".into();
+                d.pattern = FROST_YOUNG;
+                d
+            })),
+            "frost_big" => {
+                let mut boss = foe("Big frost thing", FROST_BIG_SPRITE, 320, 18, Some(Kind::Strike), FROST_BIG);
+                boss.def = 3;
+                fighters.push(boss);
+            }
+            "spire_guards_west" => fighters.extend([spire_guard(0), spire_guard(2)]),
+            "spire_guards_east" => fighters.extend([spire_guard(1), eye_sentry(0)]),
+            "director" => {
+                let mut boss = foe("The Director", DIRECTOR_SPRITE, 400, 19, Some(Kind::Shock), DIRECTOR[0]);
+                boss.def = 3;
+                fighters.push(boss);
+            }
             "sentries_west" => fighters.extend([eye_sentry(0), eye_sentry(1)]),
             "sentries_east" => fighters.extend([big_sentry(0), eye_sentry(1)]),
             "vess" => {
@@ -949,6 +1041,7 @@ impl Fight {
             acted: vec![false; party],
             knows_rewrite: story.has("rewrite"),
             rewritten: false,
+            page: 0,
         };
         f.aim_foes();
         f.say(None, None, None, f.opening());
@@ -983,6 +1076,12 @@ impl Fight {
             "vats_west" => "Failed clones! One has Smith Harl's shoulders. It only got two of the arms.".into(),
             "vats_east" => "Clone blobs, and the one who was looking after them. They slide between you and the wall.".into(),
             "thirty_seven" => "The Thirty-Seven pulls itself up out of the drain, hand over hand over hand. Every face on it is looking at you.".into(),
+            "frost_pair" => "Two frost things. They're either friendly or hungry. They're hungry.".into(),
+            "frost_pack" => "Three young frost things stand up out of the frost. You had thought they were the frost.".into(),
+            "frost_big" => "The big frost thing has been asleep in front of the Spire's door. It isn't now.".into(),
+            "spire_guards_west" => "Two of the Director's guards. They bow, and then they raise their rods.".into(),
+            "spire_guards_east" => "A guard and a sentry. The guard asks you, politely, to wipe your feet.".into(),
+            "director" => "The Director opens the schedule and finds your page.".into(),
             "sentries_west" => "Archive sentries! They put down the cubes they were dusting.".into(),
             "sentries_east" => "Two archive sentries. The big one cracks its knuckles. It has had them fitted specially.".into(),
             "vess" => "Captain Vess takes off his face, folds it and puts it in his pocket. Underneath he is blue, and very calm.".into(),
@@ -1232,6 +1331,7 @@ impl Fight {
         if self.outcome() != Outcome::Going {
             return;
         }
+        self.turn_page();
         if let Some(next) = (0..self.party).find(|&i| !self.acted[i] && self.fighters[i].alive()) {
             self.active = next;
             return;
@@ -1246,6 +1346,25 @@ impl Fight {
                 self.say(None, None, None, tip);
             }
         }
+    }
+
+    /// The Director turns to its next page at two thirds and one third of its health: a new set of moves from the top.
+    fn turn_page(&mut self) {
+        let Some(i) = self.foes().find(|(_, f)| f.sprite == DIRECTOR_SPRITE).map(|(i, _)| i) else { return };
+        let f = &mut self.fighters[i];
+        let page = if f.hp * 3 <= f.max_hp { 2 } else if f.hp * 3 <= f.max_hp * 2 { 1 } else { 0 };
+        if page <= self.page {
+            return;
+        }
+        self.page = page;
+        f.pattern = DIRECTOR[page];
+        f.step = 0;
+        f.guard = false;
+        self.say(Some(i), Some(i), None, match page {
+            1 => "\"That isn't what I wrote,\" says the Director. It turns the page and starts to write as it goes.".into(),
+            _ => "The Director turns the page. The next one is blank. It lets the schedule drop.".to_string(),
+        });
+        self.fx(Fx::Charge);
     }
 
     /// Each foe picks the hero its next move is aimed at: in turn, so both heroes have something to answer.
@@ -1535,6 +1654,26 @@ mod tests {
         f.play(Action::Guard, vess);
         assert_eq!(f.heroes().map(|(_, h)| h.hp).sum::<i32>(), hp, "the move still came");
         assert_eq!(f.fighters[vess].step, 4, "the wind-up's blow still comes");
+    }
+
+    /// The Director fights in three pages, each with its own moves, and says so when it turns one.
+    #[test]
+    fn the_director_turns_its_pages() {
+        let mut f = Fight::new("director", &story_for(Class::Fighter, "director"));
+        let d = f.party;
+        let max = f.fighters[d].max_hp;
+        for (hp, page) in [(max, 0), (max * 2 / 3, 1), (max / 3, 2)] {
+            f.fighters[d].hp = hp;
+            f.fighters[d].step = 2;
+            f.beats.clear();
+            f.turn_page();
+            assert_eq!(f.page, page);
+            assert_eq!(f.fighters[d].pattern, DIRECTOR[page]);
+            assert_eq!((f.fighters[d].step, f.beats.len()), if page == 0 { (2, 0) } else { (0, 1) });
+        }
+        f.fighters[d].hp = max; // mended back up: it doesn't turn back
+        f.turn_page();
+        assert_eq!(f.page, 2);
     }
 
     /// The first log teaches you one of two things, and Pip the other.
@@ -1949,7 +2088,7 @@ mod tests {
     #[test]
     fn the_vats_are_winnable() {
         for class in Class::ALL {
-            for id in ["vats_drones", "vats_west", "vats_east", "thirty_seven", "sentries_west", "sentries_east", "vess"] {
+            for id in ["vats_drones", "vats_west", "vats_east", "thirty_seven", "sentries_west", "sentries_east", "vess", "frost_pair", "frost_pack", "frost_big", "spire_guards_west", "spire_guards_east", "director"] {
                 let hurt = |mut s: Story| {
                     s.hp = s.max_hp() * 2 / 3;
                     s.pip_hp = s.pip_max_hp() * 2 / 3;
@@ -1962,12 +2101,12 @@ mod tests {
                     println!("{class:?} L{} {id} {how}: {out:?} in {turns} turns, {hp} hp left", s.level());
                     assert_eq!(out, Outcome::Won, "{class:?} L{} lost {id} playing {how}", s.level());
                 }
-                if id == "thirty_seven" || id == "vess" {
+                if matches!(id, "thirty_seven" | "vess" | "frost_big" | "director") {
                     let mut s = story_for(class, id);
                     s.xp -= ["drones_west", "drones_east", "strays", "vats_drones"].iter().map(|f| reward(f).1).sum::<i32>();
-                    if id == "vess" {
-                        s.xp -= reward("sentries_west").1 + reward("sentries_east").1;
-                    }
+                    let later = ["sentries_west", "sentries_east", "frost_pair", "frost_pack", "spire_guards_west", "spire_guards_east"];
+                    let at = FIGHTS.iter().position(|f| *f == id).unwrap();
+                    s.xp -= later.iter().filter(|f| FIGHTS[..at].contains(f)).map(|f| reward(f).1).sum::<i32>();
                     let s = hurt(s);
                     let (out, turns, hp, _) = sensible(&s, id);
                     println!("{class:?} L{} {id} with the optional fights skipped: {out:?} in {turns} turns, {hp} hp left", s.level());

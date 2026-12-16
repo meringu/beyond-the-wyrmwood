@@ -304,7 +304,35 @@ def archive():
     im.save(os.path.join(OUT, "battle_archive.png"))
 
 
-ALL = {"yard": yard, "cellar": cellar, "fields": fields, "woods": woods, "river": river, "hill": hill, "mine": mine, "wyrm": wyrm, "ring": ring, "under": under, "vats": vats, "archive": archive}
+def surface():
+    """The Surface: the violet sky over the hills, frost to stand on."""
+    import surface as art
+    im = Image.new("RGBA", (W, H), P["ink"] + (255,))
+    d = ImageDraw.Draw(im)
+    art.sky(im, d, 96)
+    art.land(im, d, 96)
+    art.far_spire(d, 250, 104, 6, 6)
+    for n, x in [(n, x + k) for k in range(0, W, 340) for n, x in (("alien_rock_tall", 20), ("crystal_plant", 62), ("frost_fern", 130), ("alien_rock", 250))]:
+        spr = T(f"surface/{n}.png")
+        if x + spr.width < W:
+            im.alpha_composite(spr, (x, 146 - spr.height))
+    im.save(os.path.join(OUT, "battle_surface.png"))
+
+
+def spire():
+    """The Spire: white panels, pillars with a light in them, a white floor."""
+    s = Scene("lab_top", cols=W // 16, rows=H // 16, w=W, h=H)
+    s.areas = [("lab_floor", lambda x, y: y >= 6)]
+    im, _ = s.ground()
+    face = T("objects/lab_face.png")
+    for x in range(0, W, 16):
+        im.alpha_composite(face, (x, 108 - face.height))
+    for x in range(20, W - 24, 76):
+        im.alpha_composite(T("spire/pillar.png"), (x, 140 - 72))
+    im.save(os.path.join(OUT, "battle_spire.png"))
+
+
+ALL = {"surface": surface, "spire": spire, "yard": yard, "cellar": cellar, "fields": fields, "woods": woods, "river": river, "hill": hill, "mine": mine, "wyrm": wyrm, "ring": ring, "under": under, "vats": vats, "archive": archive}
 
 if __name__ == "__main__":
     import sys

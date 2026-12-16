@@ -35,9 +35,11 @@ mod ch10;
 mod ch11;
 mod ch12;
 mod ch13;
+mod ch14;
+mod ch15;
 
 /// Every area's script and tables, in the order they are played. A new area adds its module above and a line here.
-pub const AREAS: &[&Area] = &[&ch1::AREA, &ch2::AREA, &ch3::AREA, &ch4::AREA, &ch5::AREA, &ch6::AREA, &ch7::AREA, &ch8::AREA, &ch9::AREA, &ch10::AREA, &ch11::AREA, &ch12::AREA, &ch13::AREA];
+pub const AREAS: &[&Area] = &[&ch1::AREA, &ch2::AREA, &ch3::AREA, &ch4::AREA, &ch5::AREA, &ch6::AREA, &ch7::AREA, &ch8::AREA, &ch9::AREA, &ch10::AREA, &ch11::AREA, &ch12::AREA, &ch13::AREA, &ch14::AREA, &ch15::AREA];
 
 /// One area's part of the story: its script and what it adds to the runner's tables.
 pub struct Area {
@@ -627,6 +629,9 @@ impl Run {
                         }
                         self.battle(id);
                     }
+                    if done.ending.is_some() {
+                        queue.clear();
+                    }
                     for s in done.then.into_iter().rev() {
                         queue.push_front(s);
                     }
@@ -903,7 +908,7 @@ mod tests {
     fn the_story_plays_through() {
         for class in Class::ALL {
             let run = Run::whole_story(class);
-            assert!(run.story.has("ch13_done"), "{class:?}: the story didn't get to the end");
+            assert!(run.story.has("director"), "{class:?}: the story didn't get to the end");
         }
     }
 
@@ -917,6 +922,22 @@ mod tests {
             // and from its save
             let loaded = Run::load(&Run::save_of(&c.story), Class::Mage);
             assert_eq!(loaded.story.map, c.story.map, "{}", c.name);
+        }
+    }
+
+    /// The endings the one script can't reach from where it stands: saying yes to the Director at once (and the second
+    /// thoughts), and that the hidden one is only offered to whoever found everything.
+    #[test]
+    fn the_other_endings() {
+        let mut r = Run::at("spire-hall", Class::Mage);
+        r.pick(&["Take us home.", "Yes."]).talk("director_waits").said("It's the day you get your name").has(&["seen_home"]).lacks(&["director"]);
+        r.goal("Talk to the Director (the north end of the hall)").reload().present("spire", "director_waits", true);
+        r.pick(&["Take us home.", "No."]).talk("director_waits").has(&["director"]);
+        r.pick(&["Take us home."]).talk("director_sat").said("Big day");
+        for missing in ["log_4", "cairn", "boots"] {
+            let mut story = Run::at("ending-free", Class::Mage).story;
+            story.flags.remove(missing);
+            assert!(!story.case_made());
         }
     }
 
@@ -982,6 +1003,7 @@ mod tests {
                     let ok = match kind {
                         "talk" => m.people.iter().any(|p| p.name == what) && c.story.present(&c.story.map, what),
                         "look" => m.things.iter().any(|t| t.name == what),
+                        "end" => c.story.has("director") && crate::story::ENDINGS.iter().any(|e| e.0 == what),
                         "fight" => c.story.foes(&c.story.map).iter().any(|f| f.id == what),
                         _ => false,
                     };

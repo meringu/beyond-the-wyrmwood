@@ -207,6 +207,17 @@ send the child next time. 38 is Dad, and he did.
 Blue under a folded human face. Beaten, he leaves his badge on the floor and walks away between the shelves; alive.
 **Who knows what now.** You have the badge and can Rewrite. Mum carries Dad's log in her apron pocket. Dad broke the blue jug.
 
+## Facts from chapters 14 and 15 (the Surface, the Spire)
+
+**The Surface.** Grey frost, ice, crystals and purple rocks under a violet sky with two moons. The hatch (over the Archive's lift) is in the
+south-west, the dome of Hearthvale beside it, the Spire in the north-east. It is cold; nothing is said about the air.
+**The first humans.** They left. The evidence: stones with two red handprints and an arrow pointing past the Spire at the hills, and boots left by
+an open door with a note, SPARES. HELP YOURSELF. Nobody says how far they got.
+**The Director.** Called "it". A very old, small Curator in a black coat and hood. Sent to find out what was wrong with humans; grows a
+village and tells it to stay; has burned thirty-eight. Writes a schedule for each day. Only the Director can open the dome.
+**Seven** has worked under the hatch for eleven years and had never been out.
+**After the end.** The three endings don't change the saved world: the game stays in the hall with the Director on the step.
+
 ## How later scenes are written, and what they settled (Henry 2026-12-16)
 
 Henry: the later areas' talk was a little messy; simpler reads better. Every scene from the Iron Door on: says where you are and what you

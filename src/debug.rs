@@ -162,6 +162,10 @@ fn act(
             // Battle a frame later, which clears the fight: the screenshot showed the map)
             fight.write(crate::battle::StartFight(id.to_string()));
         }
+        Some(("end", id)) => {
+            let id = crate::story::ENDINGS.iter().map(|e| e.0).find(|e| *e == id).expect("an ending");
+            talk.0.push(crate::story::Step::End(id));
+        }
         _ => warn!("unknown test order {order:?}"),
     }
 }

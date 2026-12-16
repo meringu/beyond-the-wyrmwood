@@ -47,8 +47,8 @@ def foot(n, s, x, b):
 
 
 FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole", "floor_plate", "wall_face", "dome_view", "hatch", "vats_hatch", "glow_pipe", "row_mark", "drain"}
-scenes.WALKABLE |= FLAT  # flat things lie on the floor: walked over, drawn into the ground
-FOOT_DEPTH = {"dome_wall": 4, "ladder": 4, "bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
+scenes.WALKABLE |= FLAT | {"spire_base"}  # flat things lie on the floor: walked over, drawn into the ground
+FOOT_DEPTH = {"dome_out": 84, "spire_base": 100, "dome_wall": 4, "ladder": 4, "bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
               "weapon_rack": 6, "kegs": 12, "table": 14, "inn_table": 14}
 
 
@@ -281,22 +281,23 @@ def _burning(s, hv, pond, st):
     return Level(s, people, spawn=(18 * CELL, TOWN_ROWS * CELL - 24), exits=exits, things=things)
 
 
-def _woods(s, people, pond, clear=(3, 8, 57, 33), seed=7, kinds=("oak_tree", "oak_tree", "pine_tree", "bush"), burnt=False):
+def _woods(s, people, pond, clear=(3, 8, 57, 33), seed=7, kinds=("oak_tree", "oak_tree", "pine_tree", "bush"), burnt=False, tries=4000, pad=0):
     """Trees thicken towards the map's edge; the town and its roads stay clear. `clear` is the rectangle of tiles
     kept free of trees, besides the roads' own margins; `pond(x, y)` is true on tiles to keep clear too."""
     rng = random.Random(seed)
     sprites = {"oak_tree": "oak_tree.png", "pine_tree": "woods/pine_tree.png", "bush": "hearthvale/bush.png",
                "wyrm_tree": "wyrmwood/wyrm_tree.png", "twisted_tree": "wyrmwood/twisted_tree.png",
                "eyes_bush": "wyrmwood/eyes_bush.png"}
+    sprites |= {n: f"surface/{n}.png" for n in ("alien_rock", "alien_rock_tall", "crystal_plant", "crystal_plant_small", "frost_fern")}
     if burnt:  # Hearthvale Burning: the same trees, charred
         sprites = {"oak_tree": "burning/oak_tree.png", "pine_tree": "burning/pine_tree.png", "bush": "burning/bush.png"}
     clear = [clear]
     road = {v for r, w in s.routes for v in route_vertices(r, w)}
     road |= {(x, y) for a in s.plazas for x in range(a[0], a[2] + 1) for y in range(a[1], a[3] + 1)}
     road |= s.fence | s.gates
-    taken = [(x, b - min(o.height, 12), x + o.width, b) for _, o, x, b in s.objects]
+    taken = [(x, b - (o.height if pad else min(o.height, 12)), x + o.width, b) for _, o, x, b in s.objects]
     taken += [(x - 12, y - 12, x + 12, y + 4) for _, _, x, y in people]
-    for _ in range(4000):
+    for _ in range(tries):
         n = rng.choice(kinds)
         spr = T(sprites[n])
         x, b = rng.randrange(-8, s.w - spr.width + 8), rng.randrange(spr.height // 2, s.h + 12)
@@ -308,11 +309,11 @@ def _woods(s, people, pond, clear=(3, 8, 57, 33), seed=7, kinds=("oak_tree", "oa
                  for i in (-1, 0, 1) for j in (0, 1)}
         if cells & road or any(pond(*c) for c in cells):
             continue
-        box = (x - 4, b - min(spr.height, 12) - 4, x + spr.width + 4, b + 4)
+        box = (x - 4 - pad, b - (spr.height if pad else min(spr.height, 12)) - 4 - pad, x + spr.width + 4 + pad, b + 4 + pad)
         if any(box[0] < t[2] and t[0] < box[2] and box[1] < t[3] and t[1] < box[3] for t in taken):
             continue
         s.put(n, sprites[n], x, b)
-        taken.append((x, b - min(spr.height, 12), x + spr.width, b))
+        taken.append((x, b - (spr.height if pad else min(spr.height, 12)), x + spr.width, b))
 
 
 # ---------------------------------------------------------------------------------------------- the Fields
@@ -976,18 +977,92 @@ def archive():
     s.lights += [(x + 16, b - 12) for n, _, x, b in s.objects if n in ("log_1", "log_2", "log_3", "log_4", "log_5", "archive_terminal", "dad_shelf")]
     s.lights += [(x + 8, b - 20) for n, _, x, b in s.objects if n == "light_pillar"] + [(32, 70), (W - 32, 70), (W - 32, 120)]
     things = [("log_1", 256, 192), ("log_2", 216, 302), ("log_3", 456, 222), ("log_4", 48, 356), ("log_5", 640, 356),
-              ("archive_terminal", 152, 356), ("dad_shelf", 628, 192), ("lift_up", W - 32, 104)]
+              ("archive_terminal", 152, 356), ("dad_shelf", 628, 192), ("lift_up", W - 32, 118)]
     people = [("seven_arch", "undercroft/characters/seven_south.png", 60, 124), ("hilde_arch", "hearthvale/characters/hilde_south.png", 84, 116),
               ("vess_waits", "archive/characters/vess_south.png", 654, 126),
               ("seven_shelf", "undercroft/characters/seven_east.png", 588, 214), ("hilde_shelf", "hearthvale/characters/hilde_east.png", 600, 196),
-              ("lift_up_open", "vats/lift_open.png", W - 32, 82)]
+              ("lift_up_open", "vats/lift_open.png", W - 32, 82), ("dad_shelf_bare", "archive/dad_shelf_bare.png", 628, 182)]
     foes = [("sentries_west", "archive/archive_sentry.png", 330, 216), ("sentries_east", "archive/archive_sentry_big.png", 470, 326),
             ("vess", "archive/characters/vess_south.png", 654, 126)]
-    level = Level(s, people, spawn=(32, 116), exits=[(32, 90, "row_nine", "archive_lift")], things=things, foes=foes)
-    level.arrivals = {"archive_lift": (32, 116)}
-    level.staged = {"seven_shelf", "hilde_shelf", "lift_up_open"}
+    level = Level(s, people, spawn=(32, 116), exits=[(32, 90, "row_nine", "archive_lift"), (W - 32, 90, "surface", "surface_lift")], things=things, foes=foes)
+    level.arrivals = {"archive_lift": (32, 116), "surface_lift": (W - 32, 116)}
+    level.staged = {"seven_shelf", "hilde_shelf", "lift_up_open", "dad_shelf_bare"}
     level.together = {"log_shelf", "dad_shelf", "hilde_shelf", "seven_shelf"}   # shelves stand in rows; they gather at Dad's
-    level.replaces = {"lift_up_open": "lift_up", "vess_waits": "vess"}
+    level.replaces = {"lift_up_open": "lift_up", "dad_shelf_bare": "dad_shelf", "vess_waits": "vess"}
+    return level
+
+
+# ---------------------------------------------------------------------------------------------- the Surface
+
+def surface():
+    """The Surface: frost under a violet sky. The hatch from the Archive is in the south-west, the dome of Hearthvale
+    stands out of the frost beside it, and a trail runs north-east to the foot of the Spire. Off the trail, in the
+    north-west, a pile of stones with handprints on it."""
+    cols, rows = 58, 38
+    W, H = cols * CELL, rows * CELL
+    s = Scene("frost", path="frost_trail", cols=cols, rows=rows, w=W, h=H)
+    s.min_gap = 16
+    s.routes = [([(5, 31), (14, 31), (14, 21), (32, 21), (32, 13), (45, 13)], 2)]
+    s.plazas = [(45, 9, 54, 14), (4, 30, 7, 33)]   # before the Spire; the hatch's foot
+    s.areas = [("frost_trail", lambda x, y: 45 <= x <= 54 and 9 <= y <= 13),
+               ("ice", lambda x, y: ((x - 44) / 6) ** 2 + ((y - 25) / 3.4) ** 2 <= 1 or ((x - 25) / 4.6) ** 2 + ((y - 11) / 3) ** 2 <= 1)]
+    su = lambda n: f"surface/{n}.png"
+    s.put("hull_hatch", su("hull_hatch"), 64, 488)
+    s.put("dome_out", su("dome_out"), 272, 592)
+    s.put("cairn", su("cairn"), 112, 176)
+    s.put("spire_base", su("spire_base"), 744, 112)
+    s.put("spire_door", su("spire_door"), 784, 114)
+    for n, x, b in (("crystal_plant", 60, 170), ("frost_fern", 170, 190), ("alien_rock_tall", 690, 120), ("alien_rock_tall", 880, 130),
+                    ("crystal_plant", 700, 250), ("crystal_plant", 350, 300), ("alien_rock", 112, 410)):
+        s.put(n, su(n), x, b)
+    things = [("dome_out", 400, 486), ("cairn", 128, 188), ("spire_door", 800, 140), ("hull_hatch", 116, 486)]
+    people = [("hilde_frost", "hearthvale/characters/hilde_north.png", 148, 464), ("seven_frost", "undercroft/characters/seven_north.png", 182, 462),
+              ("hilde_spire", "hearthvale/characters/hilde_north.png", 760, 152), ("seven_spire", "undercroft/characters/seven_north.png", 842, 152),
+              ("spire_door_open", su("spire_door_open"), 800, 116)]
+    foes = [("frost_pair", su("frost_thing"), 286, 420), ("frost_pack", su("frost_thing"), 570, 290), ("frost_big", su("frost_thing_big"), 800, 200)]
+    ice = lambda x, y: any(s.terrain(x + i, y + j) != "frost" for i in (-1, 0, 1, 2) for j in (-1, 0, 1, 2)) or (14 <= x <= 36 and y >= 30) or (4 <= x <= 12 and 8 <= y <= 13)
+    _woods(s, people + foes, ice, clear=(28, 18, 30, 20), seed=14, tries=900, pad=14,
+           kinds=("alien_rock", "alien_rock_tall", "crystal_plant", "crystal_plant_small", "crystal_plant_small", "frost_fern", "frost_fern"))
+    level = Level(s, people, spawn=(88, 506), exits=[(88, 494, "archive", "surface_lift"), (800, 122, "spire", "spire_gate")], things=things, foes=foes)
+    level.arrivals = {"surface_lift": (100, 512), "spire_gate": (800, 146)}
+    level.staged = {"hilde_spire", "seven_spire", "spire_door_open"}
+    level.replaces = {"spire_door_open": "spire_door"}
+    level.together = {"spire_base", "spire_door", "spire_door_open"}
+    return level
+
+
+# ---------------------------------------------------------------------------------------------- the Spire
+
+def spire():
+    """The Spire: one long white hall, pillars with a light in them down both sides, the door at the south end and the
+    Director at the north. On the way: today's schedule on a screen, and a glass case with a pair of old boots in it."""
+    cols, rows = 30, 44
+    W, H = cols * CELL, rows * CELL
+    s = Scene("lab_top", cols=cols, rows=rows, w=W, h=H)
+    s.min_gap = 14
+    s.routes, s.plazas = [], []
+    s.areas = [("lab_floor", lambda x, y: 5 <= y and 2 <= x <= cols - 2)]
+    s.walls = [(0, 0, W, 112), (0, 0, 2 * CELL, H), (W - 2 * CELL, 0, W, H)]
+    for x in range(32, W - 32, 16):
+        s.put("wall_face", "objects/lab_face.png", x, 112)
+    for b in (220, 320, 420, 520, 620):
+        for x in (96, W - 120):
+            s.put("pillar", "spire/pillar.png", x, b)
+    for i, b in enumerate((200, 344, 488)):
+        s.put("floor_plate", "corridor/floor_plate.png", W // 2 - 16, b)
+    s.put("schedule", "spire/schedule.png", 160, 560)
+    s.put("boots_case", "spire/boots_case.png", 288, 430)
+    things = [("schedule", 176, 572), ("boots_case", 304, 442)]
+    people = [("director_waits", "spire/director.png", W // 2, 150), ("director_sat", "spire/director_sat.png", W // 2, 150),
+              ("hilde_hall", "hearthvale/characters/hilde_north.png", W // 2 - 40, 636), ("seven_hall", "undercroft/characters/seven_north.png", W // 2 + 40, 636),
+              ("hilde_end", "hearthvale/characters/hilde_north.png", W // 2 - 48, 214), ("seven_end", "undercroft/characters/seven_north.png", W // 2 + 48, 214)]
+    guard = "irondoor/characters/curator_guard_south.png"
+    foes = [("spire_guards_west", guard, 190, 480), ("spire_guards_east", guard, 300, 330), ("director", "spire/director.png", W // 2, 150)]
+    level = Level(s, people, spawn=(W // 2, H - 40), exits=[(W // 2, H - 6, "surface", "spire_gate")], things=things, foes=foes)
+    level.arrivals = {"spire_gate": (W // 2, H - 28)}
+    level.replaces = {"director_waits": "director", "director_sat": "director"}
+    level.staged = {"director_sat"}
+    level.together = {"director_waits", "director_sat", "director"}
     return level
 
 
@@ -1232,5 +1307,5 @@ def mill():
 
 
 LEVELS = {"hearthvale": hearthvale, "burning": lambda: hearthvale(burnt=True), "fields": fields, "woods": woods, "river": river, "mine_road": mine_road,
-          "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "irondoor": irondoor, "corridor": corridor, "ring": ring, "undercroft": undercroft, "vats": vats, "row_nine": row_nine, "archive": archive, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
+          "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "irondoor": irondoor, "corridor": corridor, "ring": ring, "undercroft": undercroft, "vats": vats, "row_nine": row_nine, "archive": archive, "surface": surface, "spire": spire, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
           "pips_house": pips_house, "smithy": smithy, "lodge": lodge, "mill": mill}

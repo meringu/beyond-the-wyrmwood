@@ -140,6 +140,8 @@ maps!(
     "vats",
     "row_nine",
     "archive",
+    "surface",
+    "spire",
     "home",
     "inn",
     "cellar",

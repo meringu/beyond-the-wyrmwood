@@ -448,7 +448,7 @@ mod tests {
                 tried.insert(door);
             }
         }
-        for door in ["grey_door", "ring_door", "under_hatch", "vats_ladder", "row_nine", "archive_lift"] {
+        for door in ["grey_door", "ring_door", "under_hatch", "vats_ladder", "row_nine", "archive_lift", "surface_lift", "spire_gate"] {
             assert!(tried.contains(door), "never tried {door}");
         }
     }

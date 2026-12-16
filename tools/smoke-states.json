@@ -91,5 +91,17 @@
   {"name": "archive-vess", "checkpoint": "logs", "do": "talk:vess_waits", "shots": [2]},
   {"name": "archive-vess-fight", "checkpoint": "before-vess", "do": "fight:vess"},
   {"name": "archive-dad", "checkpoint": "vess-gone", "do": "look:dad_shelf", "shots": [2, 6]},
-  {"name": "archive-end", "checkpoint": "archive-end"}
+  {"name": "archive-end", "checkpoint": "archive-end"},
+  {"name": "surface", "checkpoint": "surface"},
+  {"name": "surface-cairn", "checkpoint": "surface", "do": "look:cairn"},
+  {"name": "surface-frost", "checkpoint": "surface", "do": "fight:frost_pack"},
+  {"name": "surface-big", "checkpoint": "frost", "do": "fight:frost_big"},
+  {"name": "surface-end", "checkpoint": "surface-end"},
+  {"name": "spire", "checkpoint": "spire"},
+  {"name": "spire-guards", "checkpoint": "spire", "do": "fight:spire_guards_east"},
+  {"name": "spire-director", "checkpoint": "spire-hall", "do": "talk:director_waits", "shots": [2]},
+  {"name": "spire-director-fight", "checkpoint": "before-director", "do": "fight:director"},
+  {"name": "spire-sat", "checkpoint": "director-beaten", "do": "talk:director_sat", "shots": [1]},
+  {"name": "spire-end-open", "checkpoint": "ending-open", "do": "end:open"},
+  {"name": "spire-end-free", "checkpoint": "ending-free", "do": "end:free"}
 ]

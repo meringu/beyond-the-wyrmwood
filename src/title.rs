@@ -76,8 +76,16 @@ impl Plugin for TitlePlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Title { has_save: crate::save::has_save(), dirty: true, loaded: (0, 1), ..default() })
             .add_systems(Update, (track, draw, input, twinkle).chain().run_if(in_state(Mode::Title)))
+            .add_systems(OnEnter(Mode::Title), back)
             .add_systems(OnExit(Mode::Title), clear);
     }
+}
+
+/// Back here after the credits: there is a saved game now.
+fn back(mut title: ResMut<Title>) {
+    title.has_save = crate::save::has_save();
+    title.confirming = false;
+    title.dirty = true;
 }
 
 #[allow(clippy::too_many_arguments)]

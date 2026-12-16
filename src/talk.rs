@@ -29,6 +29,8 @@ pub struct Talk {
     queue: VecDeque<Step>,
     shown: Option<Shown>,
     fight: Option<&'static str>,
+    /// The ending the talk leads to, once it is over.
+    ending: Option<&'static str>,
     /// The cut-in behind the box now ("" for none).
     flash: &'static str,
 }
@@ -107,6 +109,7 @@ struct Ctx<'w, 's> {
     place: MessageWriter<'w, PlaceHero>,
     fight: MessageWriter<'w, StartFight>,
     save: MessageWriter<'w, SaveNow>,
+    ending: ResMut<'w, crate::credits::Ending>,
 }
 
 /// Apply steps until one needs the player (a line or a choice), then show it. With nothing left, the talk ends.
@@ -137,6 +140,10 @@ fn advance(talk: &mut Talk, story: &mut Story, mode: &mut NextState<Mode>, ctx: 
                     talk.queue.clear();
                     talk.fight = Some(id);
                 }
+                if let Some(id) = done.ending {
+                    talk.queue.clear();
+                    talk.ending = Some(id);
+                }
                 if done.recast {
                     ctx.recast.write(Recast);
                 }
@@ -161,6 +168,9 @@ fn advance(talk: &mut Talk, story: &mut Story, mode: &mut NextState<Mode>, ctx: 
     ctx.save.write(SaveNow);
     if let Some(id) = talk.fight.take() {
         ctx.fight.write(StartFight(id.to_string()));
+    } else if let Some(id) = talk.ending.take() {
+        ctx.ending.0 = id;
+        mode.set(Mode::Credits);
     } else {
         mode.set(Mode::Explore);
     }

@@ -142,7 +142,16 @@ async function smoke({ page, state, until, key, talkThrough, cls }) {
         }
         s = await talkThrough();
       }
-      if (s.mode === "Battle") {
+      if (s.mode === "Credits") {
+        // an ending: its words over its picture, a tap to their end, a tap back to the title (the next state reloads)
+        await both(`${name}-${what}-credits`);
+        await key("Space");
+        await sleep(600);
+        await both(`${name}-${what}-credits-end`);
+        await key("Space");
+        await until("the title after the credits", (s) => s.mode === "Title", 20);
+        await both(`${name}-${what}-title`);
+      } else if (s.mode === "Battle") {
         // the fight's opening, then leave it: the next state reloads. The battle screen must really be open (a
         // fight with its heroes and foes drawn), both ways up: a fight that cleared itself shows the map instead.
         await until("the battle screen", (s) => s.mode === "Battle" && s.heroes > 0, 20);

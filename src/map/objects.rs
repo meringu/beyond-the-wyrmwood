@@ -251,12 +251,14 @@ fn door_picture(door: &str) -> &'static [&'static str] {
         "vats_ladder" => &["vats_hatch", "ladder"],
         "row_nine" => &["shutter"],
         "archive_lift" => &["lift", "lift_down"],
+        "surface_lift" => &["lift_up", "hull_hatch"],
+        "spire_gate" => &["spire_door"],
         _ => &[],
     }
 }
 
 /// The roads whose way in has another picture (`door_picture`).
-const PICTURED: [&str; 6] = ["grey_door", "ring_door", "under_hatch", "vats_ladder", "row_nine", "archive_lift"];
+const PICTURED: [&str; 8] = ["grey_door", "ring_door", "under_hatch", "vats_ladder", "row_nine", "archive_lift", "surface_lift", "spire_gate"];
 
 /// The road a thing to look at is the way into, if it is one.
 pub(crate) fn door_of(thing: &str) -> Option<&'static str> {

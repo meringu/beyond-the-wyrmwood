@@ -23,6 +23,11 @@ def dad_shelf():
     d.rectangle((13, 23, 18, 28), fill=px("gold"), outline=px("amber"))
     d.point((14, 24), fill=px("bone"))
     im.save(os.path.join(OUT, "dad_shelf.png"))
+    # the same shelf once Mum has taken the log, laid over it (two clear rows under it: it stands 2 px in front)
+    bare = T("archive/log_shelf_empty.png").convert("RGBA")
+    over = Image.new("RGBA", (bare.width, bare.height + 2))
+    over.paste(bare, (0, 0))
+    over.save(os.path.join(OUT, "dad_shelf_bare.png"))
 
 
 def flash_dad():
