@@ -157,7 +157,6 @@ fn advance(talk: &mut Talk, story: &mut Story, mode: &mut NextState<Mode>, ctx: 
     ctx.save.write(SaveNow);
     if let Some(id) = talk.fight.take() {
         ctx.fight.write(StartFight(id.to_string()));
-        mode.set(Mode::Battle);
     } else {
         mode.set(Mode::Explore);
     }

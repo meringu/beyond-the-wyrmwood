@@ -173,7 +173,6 @@ pub struct Acts<'w> {
     story: Res<'w, Story>,
     goto: MessageWriter<'w, GoTo>,
     fight: MessageWriter<'w, StartFight>,
-    mode: ResMut<'w, NextState<Mode>>,
     nav: Res<'w, NavGrid>,
     current: Res<'w, CurrentMap>,
 }
@@ -200,8 +199,8 @@ impl Acts<'_> {
     }
 
     fn fight(&mut self, id: &str) {
+        // the battle plugin opens the screen itself; setting the mode too re-enters Battle and clears the fight
         self.fight.write(StartFight(id.to_string()));
-        self.mode.set(Mode::Battle);
     }
 }
 
@@ -247,6 +246,25 @@ fn step_on(
 
 #[cfg(test)]
 mod tests {
+    /// Entering Battle while already in it leaves and re-enters it, which runs the screen's `clear` and wipes the
+    /// fight: so only the battle plugin may set the mode (a fight is started with `StartFight` alone).
+    #[test]
+    fn setting_battle_twice_runs_its_exit() {
+        use bevy::state::app::StatesPlugin;
+        #[derive(Resource, Default)]
+        struct Exits(u32);
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, StatesPlugin))
+            .init_state::<Mode>()
+            .init_resource::<Exits>()
+            .add_systems(OnExit(Mode::Battle), |mut n: ResMut<Exits>| n.0 += 1);
+        app.world_mut().resource_mut::<NextState<Mode>>().set(Mode::Battle);
+        app.update();
+        app.world_mut().resource_mut::<NextState<Mode>>().set(Mode::Battle);
+        app.update();
+        assert_eq!(app.world().resource::<Exits>().0, 1, "a second set(Battle) re-enters it");
+    }
+
     use super::*;
 
     #[test]
