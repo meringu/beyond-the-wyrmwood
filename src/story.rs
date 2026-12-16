@@ -251,8 +251,14 @@ impl Story {
         if !has("pip_joined") {
             return self.objective.clone();
         }
-        let line = if has("ch7_done") {
+        let line = if has("ch8_done") {
             "More of the story is on its way"
+        } else if has("ch7_done") {
+            if !has("purge_seen") {
+                "Hurry home through the Wyrmwood (the south trail)"
+            } else {
+                "Find Dad (the west end of the street)"
+            }
         } else if has("ch6_done") {
             if !has("door_seen") {
                 "Follow the trail on, east past the stones"
@@ -342,6 +348,36 @@ impl Story {
             "Take the sage to Mum (the inn)"
         };
         line.to_string()
+    }
+
+    /// The purge has come: from the Curators' scene at the Iron Door on, Hearthvale is the burnt town.
+    pub fn purged(&self) -> bool {
+        self.has("ch7_done")
+    }
+
+    /// The map a door leads to now: Hearthvale's roads and doors lead to the burnt town once the purge has come.
+    pub fn destination(&self, to: &str) -> String {
+        if to == "hearthvale" && self.purged() { "burning".into() } else { to.into() }
+    }
+
+    /// A place the purge has taken out of the game: the town's rooms, the Fields, the woods, the river, the mine.
+    /// Only the Wyrmwood, the Iron Door, the burnt town and the Mayor's hall (whole) are left.
+    pub fn lost(&self, map: &str) -> bool {
+        self.purged() && !matches!(map, "wyrmwood" | "irondoor" | "burning" | "hall")
+    }
+
+    /// A game saved in a place the purge has taken out (an old save, from the town, the Fields, the mine) wakes at
+    /// the south end of the burnt town.
+    pub fn settle(&mut self) {
+        if self.lost(&self.map) {
+            self.map = "burning".into();
+            self.position = (Vec2::from_array(crate::map::get("burning").spawn) - crate::player::FEET).to_array();
+        }
+    }
+
+    /// Where a hero who blacks out wakes: at home, or after the purge in the burnt street.
+    pub fn home_map(&self) -> &'static str {
+        if self.purged() { "burning" } else { "home" }
     }
 
     /// Boar rumps from the woods: one a boar, the Chief's counts as two.
@@ -560,6 +596,9 @@ impl Story {
             "boar_chief_down" => self.has("boar_chief"),
             // the Harvest Feast, from the mended spit to the duel: they're at the inn, not at their own places
             "feast_table" | "spit_roast" | "gorrin_feast" | "farmer_feast" | "smith_feast" | "bram_feast" => self.feasting(),
+            // after the purge the town's people are gone, and Dad lies by what was home
+            "bram_last" => self.purged(),
+            "gorrin" | "farmer" | "smith" | "bram" | "hilde" | "wenna" | "guard" | "guard_north" if self.purged() => false,
             "gorrin" | "farmer" | "smith" | "bram" => !self.feasting(),
             "sage_1" | "sage_2" | "sage_3" => !self.has(who),
             _ => true,
@@ -646,6 +685,26 @@ impl Story {
                 say("Pip", "That's the light from the tangle. It was a door. A door, in a hill, at the end of a forest that says DON'T."),
                 Step::Goal,
             ],
+            // the burnt town, first seen at first light from the south road
+            "burning" if !self.has("purge_seen") => vec![
+                Step::Set("purge_seen"),
+                line("The trail ends at first light, and Hearthvale is on fire. The street, the square, every roof you know, black and orange under a roof of smoke."),
+                say("Pip", "No. They said first light. We ran all night. We ran all night, and it's first light."),
+                line("Nobody is in the street. A drone hangs over the square, one red eye on the town, and doesn't see you."),
+                say("Pip", "Your house. Your dad. Quick. Please."),
+                Step::Goal,
+            ],
+            "hall" if self.purged() && !self.has("hall_seen") => vec![
+                Step::Set("hall_seen"),
+                line("Inside, the hall is cool and quiet and whole. There is not a smell of smoke. The Mayor's chair is empty."),
+                say("Pip", "Where is he? Everyone else is... where is he?"),
+            ],
+            "wyrmwood" if self.purged() && !self.has("smoke_seen") => vec![
+                Step::Set("smoke_seen"),
+                line("The trail home takes all night. As the trees thin ahead, the sky to the south is the wrong colour: orange underneath, grey on top."),
+                say("Pip", "That isn't the sun. The sun goes down in the north. That's south. That's us."),
+                Step::Goal,
+            ],
             "wyrmwood" if !self.has("wyrm_seen") => vec![
                 Step::Set("wyrm_seen"),
                 line("The Wyrmwood. The road gives out at the first trunk, and a trail picks up where it stopped."),
@@ -705,6 +764,19 @@ impl Story {
     /// What stops you at the end of a road, if it's closed: the lines saying why. `None`: the road is open.
     pub fn road_closed(&self, door: &str) -> Option<Vec<Step>> {
         Some(match door {
+            // the purge has shut every road out of the burnt town but the south trail
+            "east_road" if self.purged() => vec![
+                line("The east road is a wall of smoke with fire at its foot. The Fields are on fire as far as you can see."),
+                say("Pip", "Not that way. Whatever's alive, it's south of here, through the door."),
+            ],
+            "west" if self.purged() => vec![
+                line("The west road runs into smoke, and the smoke runs into fire. There is no road to the Millrun any more."),
+                say("Pip", "Not that way either. The only way left is the way they went."),
+            ],
+            "north" if self.purged() => vec![
+                line("The north road climbs into black smoke. The whole hillside is on fire, mine and all."),
+                say("Pip", "Don't. Don't make me count who's up there. Your mum first."),
+            ],
             "east_road" if self.has("pip_joined") => return None,
             "east_road" => vec![say("Guard", "Nobody goes to the Fields alone. Elder's orders.")],
             // (a save from before the guard read permits went up the road without showing it)
@@ -755,6 +827,7 @@ impl Story {
     pub fn talk(&self, who: &str) -> Vec<Step> {
         match who {
             "curator" | "guard_1" | "guard_2" => vec![line("They haven't seen you. Keep your head down.")],
+            "bram_last" => self.bram_last(),
             "bram" => self.bram(),
             "wenna" => self.wenna(),
             "pip" => self.pip(),
@@ -1010,6 +1083,96 @@ impl Story {
                 s
             }),
         ]
+    }
+
+    /// Dad, by what is left of home, in the burnt town: his last words, and then he is gone. He stays where he
+    /// lies; the second time you only stay with him.
+    fn bram_last(&self) -> Vec<Step> {
+        if self.has("ch8_done") {
+            return vec![
+                line("Dad lies still against the black logs of his own wall. You stay a while. Pip doesn't hurry you."),
+                say("Pip", "We'll come back and do it properly. All of us. Her too."),
+            ];
+        }
+        vec![
+            line("Dad is propped against the wall of what was home, his coat burnt through. He is almost smiling, the way he does when the soup is bad and Mum is watching."),
+            say("Bram", "There you are. I told myself you'd be back. Nobody comes back, they say. I never believed that one."),
+            say("Pip", "Bram. Hold on. There must be someone, there must be water, I'll..."),
+            say("Bram", "Pip. Good lad. Stay with them. All the way, whatever it costs."),
+            say("Bram", "They came at first light. The guards, all of them, the ones on the roads. They took their faces off like hats. Captain Vess did it first."),
+            say("Bram", "Your mother. They carried her out of the inn, alive. 'For reset,' Vess said. They want her whole. I couldn't hold the door. I never can."),
+            choose(vec![
+                (
+                    "Where did they take her?",
+                    vec![say("Bram", "The grey door in the hill. Past the trees that say don't. I've dreamed it every night, and never known why.")],
+                ),
+                (
+                    "Stay with me, Dad.",
+                    vec![
+                        say("Bram", "I'm not going anywhere. That's the joke, isn't it? My feet only ever take me home."),
+                        say("Bram", "She's through the grey door, in the hill. You know the one."),
+                    ],
+                ),
+            ]),
+            say("Bram", "I've stood in a street like this before. Not this one. I don't know how I know. Some of me has been here every time."),
+            say("Bram", "Don't come back to this. There's nothing here to come back to. Go through the door, and find her."),
+            say("Bram", "Proud of you. Both of you. Don't tell your mother I said so. She'd only say 'about time'."),
+            line("His hand opens. His head rests back against the logs. He doesn't say anything else, and you wait, a long time, for him to."),
+            say("Pip", "He knew. The whole time, some of him knew, and he sat at that table every day anyway. For you."),
+            Step::Set("bram_gone"),
+            Step::Set("ch8_done"),
+            Step::Goal,
+        ]
+    }
+
+    /// Things to look at in the burnt town (Hearthvale Burning): the same spots as the town, each as the purge left it.
+    fn burning(&self, thing: &str) -> Vec<Step> {
+        let told = self.has("ch8_done");
+        match thing {
+            "ruin_home" if !told => vec![
+                line("Home: four black walls and no roof, the doorframe still standing in them."),
+                say("Pip", "Your dad's round the side. Look."),
+            ],
+            "ruin_home" => vec![line("Home. Four black walls, and nothing in them you could carry out.")],
+            "ruin_pips_house" => vec![
+                line("Pip's house, black logs and no roof, like yours."),
+                say("Pip", "That was my house. I'm not going to say anything funny. That's how you know it's bad."),
+            ],
+            "inn" if !told => vec![
+                line("The inn is on fire from the roof down, flames in every window."),
+                say("Pip", "Hilde?! Hilde! ...Don't go in. The roof's about to come in. Your dad first. He's by the house."),
+            ],
+            "inn" => vec![
+                line("The inn, on fire from the roof down. Nobody is in it."),
+                say("Pip", "Alive. He said alive. Hold on to that, and so will I."),
+            ],
+            "smithy" => vec![
+                line("The smithy's roof is on fire, and the forge inside is hotter than it has ever been. No sign of Smith Harl. No sign of anyone."),
+            ],
+            "hall_front" => vec![
+                line("The Mayor's hall, roof on, windows whole, not a mark of smoke on it, in the middle of a burning town."),
+                say("Pip", "Why does it get to be fine?"),
+            ],
+            "elders_lodge" => vec![
+                line("Elder Wenna's lodge and the teepees round it: rags and ash, and the fire pit still smoking. Nobody sits at it."),
+            ],
+            "quest_board" => vec![
+                line("QUEST BOARD. Charred black. One card is left, pinned at its corner: THE CENSUS. THE MAYOR WOULD LIKE TO COUNT YOU. AGAIN."),
+                say("Pip", "He did count us. Right to the end."),
+            ],
+            "well" => vec![line("The well. The rope has burnt through, and far down the water lies black with ash.")],
+            "training_dummy" => vec![
+                line("The dummy stands in the yard, scorched down one side, still ready."),
+                say("Pip", "Best of one, no help. I never did get to use my move."),
+            ],
+            "signpost" => vec![line("The signpost, black but standing: WEST: Millrun. EAST: the Fields. NORTH: Old Mine. Every arm points into smoke.")],
+            "market_stall" => vec![line("The market stall, its awning gone to rags. A few red stripes are all that's left of the stripes.")],
+            "warning_sign" => vec![
+                line("THE WYRMWOOD. DON'T. Charred, but you can still read it. It's the only thing on the south road that didn't catch."),
+                say("Pip", "Well. They did say."),
+            ],
+            _ => vec![],
+        }
     }
 
     fn bram(&self) -> Vec<Step> {
@@ -1306,6 +1469,12 @@ impl Story {
     /// Looking at something.
     pub fn look(&self, thing: &str, map: &str) -> Vec<Step> {
         match (map, thing) {
+            ("burning", _) => self.burning(thing),
+            ("hall", "desk") if self.purged() => vec![
+                line("'Ordinary Human Customs, Vol. 2', open at 'Smiling, and When'. In the margin, in small neat writing: SUBJECT CROSSED THE WYRMWOOD. ITERATION 38 COMPROMISED."),
+                line("Under it: PURGE: 64. And a tick, as if it were a shopping list."),
+                say("Pip", "'Subject.' He asked after your mum's stew and he wrote 'subject'."),
+            ],
             (_, "training_dummy") if !self.named() => {
                 vec![line("A training dummy. Elder Wenna said to see her first. It's that kind of village.")]
             }
@@ -1686,6 +1855,7 @@ mod tests {
     /// thing, where it is, relative to what). A new line that says where something is gets a row here.
     const WHERE: &[(&str, &str, &str, Rel, &str)] = &[
         // Hearthvale
+        ("Find Dad (the west end of the street)", "burning", "bram_last", Rel::West, "well"),
         ("lodge is south-east, past the teepees", "hearthvale", "elders_lodge", Rel::South, "cottage_blue"),
         ("lodge is south-east, past the teepees", "hearthvale", "elders_lodge", Rel::East, "cottage_blue"),
         ("lodge is south-east, past the teepees", "hearthvale", "elders_lodge", Rel::South, "teepee_blue"),
@@ -1769,10 +1939,12 @@ mod tests {
     #[test]
     fn every_road_goes_both_ways_and_stays_open() {
         use crate::map::{MAP_NAMES, get};
+        // the burnt town is the town's other face: its doors are the town's doors
+        let town = |m: &str| if m == "burning" { "hearthvale".to_string() } else { m.to_string() };
         for m in MAP_NAMES {
             for e in &get(m).exits {
                 assert!(
-                    get(&e.to).exits.iter().any(|b| b.door == e.door && b.to == *m),
+                    get(&e.to).exits.iter().any(|b| b.door == e.door && town(&b.to) == town(m)),
                     "{m}: the door {} to {} has no way back", e.door, e.to
                 );
             }
@@ -1781,12 +1953,14 @@ mod tests {
         let mut before = reach(&story, "hearthvale");
         for flags in ALONG {
             story.flags.extend(flags.iter().map(|f| f.to_string()));
-            let now = reach(&story, "hearthvale");
-            assert!(before.is_subset(&now), "after {flags:?}, {:?} can't be reached any more", before.difference(&now));
+            let now = reach(&story, &story.destination("hearthvale"));
+            // (the purge takes places out of the game on purpose: `lost`)
+            let gone: Vec<_> = before.difference(&now).filter(|m| !story.lost(m)).collect();
+            assert!(gone.is_empty(), "after {flags:?}, {gone:?} can't be reached any more");
             for m in &now {
-                assert!(reach(&story, m).contains("hearthvale"), "after {flags:?}, no way home from {m}");
+                assert!(reach(&story, m).contains(&story.destination("hearthvale")), "after {flags:?}, no way home from {m}");
             }
-            if story.has("river_seen") {
+            if story.has("river_seen") && !story.purged() {
                 assert!(story.road_closed("west").is_none(), "the Millrun seen, the west road is still shut");
             }
             before = now;
@@ -1832,7 +2006,7 @@ mod tests {
         for flags in ALONG {
             story.flags.extend(flags.iter().map(|f| f.to_string()));
             story.xp = crate::battle::rules::FIGHTS.iter().filter(|f| story.has(f)).map(|f| crate::battle::rules::reward(f).1).sum();
-            story.map = "river".into();
+            story.map = if story.lost("river") { "burning" } else { "river" }.into();
             // the game keeps the goal line up to date as it goes (and a load works it out again)
             story.objective = story.goal();
             let saved = SaveData { story: story.clone(), ..default() }.to_json();
@@ -1858,8 +2032,9 @@ mod tests {
         let mut todo = vec![from.to_string()];
         while let Some(m) = todo.pop() {
             for e in &crate::map::get(&m).exits {
-                if story.road_closed(&e.door).is_none() && seen.insert(e.to.clone()) {
-                    todo.push(e.to.clone());
+                let to = story.destination(&e.to);
+                if story.road_closed(&e.door).is_none() && seen.insert(to.clone()) {
+                    todo.push(to);
                 }
             }
         }
@@ -1917,6 +2092,8 @@ mod tests {
         ("The door grinds shut behind them", Shown::Drawn("textures/irondoor/iron_door.png")),
         ("Three figures walk out of it", Shown::Drawn("textures/irondoor/characters/curator_guard_south-east.png")),
         ("You and Pip crouch behind the bush", Shown::Drawn("textures/irondoor/iron_door.png")),
+        ("in the middle of a burning town", Shown::Drawn("textures/burning/fire.png")),
+        ("get to use my move", Shown::Said),
     ];
 
     #[test]
@@ -1963,10 +2140,11 @@ mod tests {
 
     /// The people a speaker's name stands for on the maps.
     const SPEAKERS: &[(&str, &[&str])] = &[
-        ("Bram", &["bram", "bram_feast"]), ("Hilde", &["hilde"]), ("Elder Wenna", &["wenna"]),
+        ("Bram", &["bram", "bram_feast", "bram_last"]), ("Hilde", &["hilde"]), ("Elder Wenna", &["wenna"]),
         ("Mayor Gorrin", &["gorrin", "gorrin_feast"]), ("Smith Harl", &["smith", "smith_feast"]),
         ("Farmer Dunn", &["farmer", "farmer_feast"]), ("Guard", &["guard", "guard_north"]), ("Vet Hollis", &["vet"]),
         ("Rook", &["rook"]), ("Oswin", &["oswin"]), ("Cobb", &["cobb"]), ("Pip", &["pip", "pip_gate"]),
+        ("Curator", &["curator"]), ("Curator Guard", &["guard_1", "guard_2"]),
     ];
 
     /// Every line, with the lines decided when reached (`Then`) worked out, and the ones behind each choice.
@@ -1995,7 +2173,7 @@ mod tests {
         let mut story = Story { name: "Rowan".into(), class: Some(Class::Rogue), ..default() };
         for flags in ALONG {
             story.flags.extend(flags.iter().map(|f| f.to_string()));
-            let open = reach(&story, "hearthvale");
+            let open = reach(&story, &story.destination("hearthvale"));
             for m in MAP_NAMES.iter().filter(|m| open.contains(**m)) {
                 let map = get(m);
                 let here: Vec<&str> =
@@ -2007,7 +2185,7 @@ mod tests {
                 for t in &map.things {
                     said(&story, story.look(&t.name, m), &mut lines);
                 }
-                for e in MAP_NAMES.iter().flat_map(|n| get(n).exits.iter()).filter(|e| e.to == *m) {
+                for e in MAP_NAMES.iter().flat_map(|n| get(n).exits.iter()).filter(|e| story.destination(&e.to) == *m) {
                     said(&story, story.arrive(m, &e.door), &mut lines);
                 }
                 for f in story.foes(m) {
@@ -2085,6 +2263,11 @@ mod tests {
         &["wyrm_seen", "wisps_edge", "wolves_trail"],
         &["thorns_hollow", "wolves_bog"],
         &["warden", "ch6_done"],
+        &["door_seen", "door_watched"],
+        &["curators_out"],
+        &["ch7_done", "smoke_seen"],
+        &["purge_seen", "hall_seen"],
+        &["bram_gone", "ch8_done"],
     ];
 
     fn walk(steps: &[Step], story: &Story) {
@@ -2121,7 +2304,7 @@ mod tests {
                 story.class = Some(Class::Mage);
             }
             story.flags.extend(flags.iter().map(|f| f.to_string()));
-            for who in ["bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "guard_north", "vet", "whiskers", "sage_1", "rook", "oswin", "cobb", "pick", "drone"] {
+            for who in ["bram_last", "bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "guard_north", "vet", "whiskers", "sage_1", "rook", "oswin", "cobb", "pick", "drone"] {
                 walk(&story.talk(who), &story);
             }
             for map in crate::map::MAP_NAMES {
@@ -2201,7 +2384,12 @@ mod tests {
             if goal.starts_with("More of the story") {
                 return;
             }
-            let steps = if goal.contains("Farmer Dunn") {
+            let steps = if goal.starts_with("Hurry home") {
+                assert!(story.road_closed("south").is_none(), "the south trail is shut");
+                story.arrive("burning", "south")
+            } else if goal.starts_with("Find Dad") {
+                story.talk("bram_last")
+            } else if goal.contains("Farmer Dunn") {
                 story.talk("farmer")
             } else if goal.contains("Find the vet") || goal.contains("back to the vet") || goal.contains("vet about") {
                 story.talk("vet")

@@ -29,9 +29,10 @@ mod ch4;
 mod ch5;
 mod ch6;
 mod ch7;
+mod ch8;
 
 /// Every area's script and tables, in the order they are played. A new area adds its module above and a line here.
-pub const AREAS: &[&Area] = &[&ch1::AREA, &ch2::AREA, &ch3::AREA, &ch4::AREA, &ch5::AREA, &ch6::AREA, &ch7::AREA];
+pub const AREAS: &[&Area] = &[&ch1::AREA, &ch2::AREA, &ch3::AREA, &ch4::AREA, &ch5::AREA, &ch6::AREA, &ch7::AREA, &ch8::AREA];
 
 /// One area's part of the story: its script and what it adds to the runner's tables.
 pub struct Area {
@@ -249,14 +250,16 @@ impl Run {
             self.fail(format!("the way is closed: {said:?}"));
         }
         let arrive = Vec2::from_array(exit.arrive.unwrap_or_else(|| self.fail("the door leads nowhere")));
-        self.story.map = exit.to.clone();
+        // (Hearthvale's roads lead to the burnt town once the purge has come)
+        let to = self.story.destination(&exit.to);
+        self.story.map = to.clone();
         self.feet = arrive;
         self.story.position = (arrive - FEET).to_array();
-        self.reached.insert(exit.to.clone());
-        let steps = self.story.arrive(&exit.to, door);
+        self.reached.insert(to.clone());
+        let steps = self.story.arrive(&to, door);
         self.play(steps);
         // a door back, open, that the hero can walk to from where they came in
-        let back = self.map().exits.iter().find(|e| e.door == door && e.to == from);
+        let back = self.map().exits.iter().find(|e| e.door == door && self.story.destination(&e.to) == from);
         let Some(back) = back else { self.fail(format!("no door {door} back to {from}")) };
         if self.story.road_closed(door).is_some() {
             self.fail(format!("the door {door} back to {from} is closed"));
@@ -303,9 +306,10 @@ impl Run {
                 return Some(doors);
             }
             for e in &map::get(&m).exits {
-                if self.story.road_closed(&e.door).is_none() && seen.insert(e.to.clone()) {
-                    prev.insert(e.to.clone(), (m.clone(), e.door.clone()));
-                    todo.push_back(e.to.clone());
+                let to = self.story.destination(&e.to);
+                if self.story.road_closed(&e.door).is_none() && seen.insert(to.clone()) {
+                    prev.insert(to.clone(), (m.clone(), e.door.clone()));
+                    todo.push_back(to);
                 }
             }
         }
@@ -633,8 +637,8 @@ impl Run {
         }
         let done = finish(&fight, &mut self.story);
         if done.blackout {
-            self.story.map = "home".into();
-            self.feet = Vec2::from_array(map::get("home").spawn);
+            self.story.map = self.story.home_map().into();
+            self.feet = Vec2::from_array(map::get(self.story.home_map()).spawn);
             self.story.position = (self.feet - FEET).to_array();
         }
         let start = self.heard.len();
@@ -652,9 +656,10 @@ impl Run {
         if who.is_empty() || (who == "Pip" && self.story.pip_along(&self.story.map)) {
             return;
         }
-        let Some((_, ids)) = AREAS.iter().flat_map(|a| a.speakers).find(|(n, _)| *n == who) else {
+        let ids: Vec<&str> = AREAS.iter().flat_map(|a| a.speakers).filter(|(n, _)| *n == who).flat_map(|(_, ids)| ids.iter().copied()).collect();
+        if ids.is_empty() {
             self.fail(format!("{who} speaks ({text:?}) but no area's speakers table has them"));
-        };
+        }
         let m = self.map();
         if !ids.iter().any(|id| m.people.iter().any(|p| p.name == *id) && self.story.present(&self.story.map, id)) {
             self.fail(format!("{who} says {text:?} but isn't here"));
@@ -769,8 +774,9 @@ impl Run {
         let mut todo = vec![from.to_string()];
         while let Some(m) = todo.pop() {
             for e in &map::get(&m).exits {
-                if self.story.road_closed(&e.door).is_none() && seen.insert(e.to.clone()) {
-                    todo.push(e.to.clone());
+                let to = self.story.destination(&e.to);
+                if self.story.road_closed(&e.door).is_none() && seen.insert(to.clone()) {
+                    todo.push(to);
                 }
             }
         }
@@ -781,24 +787,26 @@ impl Run {
     /// has its door back, which the hero can walk to from where they come in.
     fn roads_both_ways(&mut self) {
         let open = self.open_maps(&self.story.map);
-        if let Some(lost) = self.reached.difference(&open).next() {
+        // (the purge takes places out of the game on purpose: `Story::lost`)
+        if let Some(lost) = self.reached.difference(&open).find(|m| !self.story.lost(m)) {
             self.fail(format!("{lost} can't be reached any more"));
         }
         for m in &open {
-            if !self.open_maps(m).contains("home") {
+            if !self.open_maps(m).contains(self.story.home_map()) {
                 self.fail(format!("no way home from {m}"));
             }
             for e in map::get(m).exits.iter().filter(|e| self.story.road_closed(&e.door).is_none()) {
-                let to = map::get(&e.to);
-                let Some(back) = to.exits.iter().find(|b| b.door == e.door && b.to == *m) else {
-                    self.fail(format!("{m}: the door {} to {} has no way back", e.door, e.to));
+                let dest = self.story.destination(&e.to);
+                let to = map::get(&dest);
+                let Some(back) = to.exits.iter().find(|b| b.door == e.door && self.story.destination(&b.to) == *m) else {
+                    self.fail(format!("{m}: the door {} to {dest} has no way back", e.door));
                 };
                 let mut nav = NavGrid::for_size(Vec2::new(to.width, to.height));
-                map::block(to, &mut nav, &|who| self.story.present(&e.to, who));
+                map::block(to, &mut nav, &|who| self.story.present(&dest, who));
                 let arrive = Vec2::from_array(e.arrive.unwrap());
                 let spot = Vec2::new(back.x, back.y);
                 if !can_walk(&nav, arrive, spot, crate::interact::EXIT_RADIUS) {
-                    self.fail(format!("{}: arriving from {m}, the door {} back can't be walked to", e.to, e.door));
+                    self.fail(format!("{dest}: arriving from {m}, the door {} back can't be walked to", e.door));
                 }
             }
         }
@@ -875,7 +883,7 @@ mod tests {
     fn the_story_plays_through() {
         for class in Class::ALL {
             let run = Run::whole_story(class);
-            assert!(run.story.has("ch7_done"), "{class:?}: the story didn't get to the end");
+            assert!(run.story.has("ch8_done"), "{class:?}: the story didn't get to the end");
         }
     }
 

@@ -51,6 +51,7 @@ impl SaveData {
                 if data.story.has("pip_joined") {
                     data.story.objective = data.story.goal();
                 }
+                data.story.settle();
                 Some(data)
             }
         }
@@ -211,6 +212,24 @@ mod tests {
         assert_eq!(s.pip_hp, s.pip_max_hp());
         assert!(s.has("herbs_quest"));
         assert_eq!(s.objective, "Ask Farmer Dunn about Bess (by the paddock)");
+    }
+
+    /// A game saved in the town, the inn or the mine after the Curators spoke at the Iron Door (before the burnt
+    /// town existed) wakes in the burnt street: the place it was saved in is gone.
+    #[test]
+    fn a_save_in_a_place_the_purge_took_wakes_in_the_burnt_town() {
+        for map in ["hearthvale", "inn", "mine", "fields"] {
+            let mut data = SaveData::default();
+            data.story.map = map.into();
+            data.story.flags.extend(["pip_joined", "ch7_done"].map(String::from));
+            let loaded = SaveData::from_json(&data.to_json()).unwrap().story;
+            assert_eq!(loaded.map, "burning", "{map}");
+            assert_eq!(loaded.objective, "Hurry home through the Wyrmwood (the south trail)");
+        }
+        let mut data = SaveData::default();
+        data.story.map = "hall".into();
+        data.story.flags.extend(["pip_joined", "ch7_done"].map(String::from));
+        assert_eq!(SaveData::from_json(&data.to_json()).unwrap().story.map, "hall");
     }
 
     #[test]

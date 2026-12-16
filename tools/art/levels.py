@@ -182,10 +182,13 @@ TOWN_COLS, TOWN_ROWS = 60, 36
 STREET = 18  # the main street's top vertex row
 
 
-def hearthvale():
+def hearthvale(burnt=False):
     """The town: a street west to east, the square at the crossroads with the mine road, homes and shops north of
-    the street, the pond, the training yard, the paddock and the elder's camp south of it."""
-    s = Scene("grass", cols=TOWN_COLS, rows=TOWN_ROWS, w=TOWN_COLS * CELL, h=TOWN_ROWS * CELL)
+    the street, the pond, the training yard, the paddock and the elder's camp south of it. `burnt`: the same town the morning after the purge (Hearthvale Burning): the same
+    layout, ground and sprites charred, the cottages ruins, no cow, no flowers, fire and smoke, Dad lying by what was
+    home; only the hall is whole and only the roads and the hall have doors."""
+    s = Scene("ash_grass" if burnt else "grass", path="ash_path" if burnt else "dirt",
+              cols=TOWN_COLS, rows=TOWN_ROWS, w=TOWN_COLS * CELL, h=TOWN_ROWS * CELL)
     s.min_gap = 16
     st = STREET
     s.routes = [([(0, st), (TOWN_COLS, st)], 2),        # the street: west to the Millrun, east to the fields
@@ -202,35 +205,40 @@ def hearthvale():
     s.plazas = [(28, 14, 39, st + 1), (19, 23, 25, 27)]  # the square; the training yard
     pond = lambda x, y: ((x - 8) / 7.5) ** 2 + ((y - 30) / 4.6) ** 2 <= 1
     plaza = lambda x, y: any(a[0] <= x <= a[2] and a[1] <= y <= a[3] for a in s.plazas)
-    s.areas = [("dirt", plaza), ("water", pond)]
-    hv = lambda n: f"hearthvale/{n}.png"
+    s.areas = [("ash_path" if burnt else "dirt", plaza), ("dark_water" if burnt else "water", pond)]
+    hv = (lambda n: f"burning/{'ruin_cottage' if n.startswith('cottage') else n}.png") if burnt else \
+        (lambda n: f"hearthvale/{n}.png")
     # north of the street: home, the inn, the hall on the square, Pip's house, the smithy
     for n, x, b in [("cottage_blue", 96, 240), ("inn", 248, 240), ("mayors_hall", 424, 208),
                     ("cottage_red", 638, 240), ("smithy", 752, 240)]:
         s.put(n, hv(n), x, b)
     for n, x, b in [("flowers", 64, 256), ("barrel", 176, 236), ("flowers", 216, 256), ("bush", 340, 236),
                     ("market_stall", 368, 276), ("crate", 832, 236), ("barrel", 862, 236)]:
-        s.put(n, hv(n), x, b)
+        if not (burnt and n == "flowers"):  # the flower beds are ash
+            s.put(n, hv(n), x, b)
     # the square
     for n, x, b in [("well", 464, 272), ("quest_board", 584, 260), ("lamp_post", 504, 232), ("lamp_post", 560, 232),
                     ("signpost", 568, 340)]:
         s.put(n, hv(n), x, b)
     s.put("warning_sign", hv("signpost"), 232, 352)  # at the start of the south road
     # south of the street: the jetty, the training yard, the paddock and its four-eyed cow
-    s.put("wharf", hv("wharf"), 177, 486)  # tools/art/wharf.py
+    s.put("wharf", hv("wharf"), 177, 486)  # tools/art/wharf.py (burnt: build.py `burnt`)
     s.decks = [(176, 384, 208, 480)]  # walkable over the water
     s.put("training_dummy", hv("training_dummy"), 344, 416)
     s.put("crate", hv("crate"), 312, 400)
     s.fence = {(x, 22) for x in range(27, 35) if x not in (30, 31)} | {(27, y) for y in range(23, 29)} | \
               {(34, y) for y in range(23, 29)} | {(x, 28) for x in range(28, 34)}
     s.gates = {(30, 22), (31, 22)}
-    s.put("gate", "fields/gate.png", 480, 368)
-    s.put("cow", hv("cow"), 488, 428)
-    s.put("hay_bale", "fields/hay_bale.png", 516, 404)
+    s.put("gate", "burning/gate.png" if burnt else "fields/gate.png", 480, 368)
+    if not burnt:  # (burnt: the paddock is empty, the cow and the hay gone)
+        s.put("cow", hv("cow"), 488, 428)
+        s.put("hay_bale", "fields/hay_bale.png", 516, 404)
     # the elder's camp
     for n, x, b in [("teepee_blue", 600, 440), ("fire_pit", 672, 420), ("elders_lodge", 704, 496),
                     ("teepee_red", 816, 448), ("drying_rack", 840, 392)]:
         s.put(n, hv(n), x, b)
+    if burnt:
+        return _burning(s, hv, pond, st)
     people = [("pip", char("pip", "west"), 392, 404),
               ("farmer", char("farmer", "south"), 576, 384),
               ("guard", char("guard", "west"), 928, 244),
@@ -242,19 +250,46 @@ def hearthvale():
     exits = [(x + ex, b - ey, DOORS[n], n) for n, spr, x, b in s.objects if n in DOORS for ex, ey in ENTRANCES[n]]
     # the roads out of town: east to the Fields (open once Pip is with you); the others are closed for now, and
     # walking to their ends says why
-    exits += [(4, st * CELL + 8, "river", "west"), (TOWN_COLS * CELL - 4, st * CELL + 8, "fields", "east_road"),
-              (33 * CELL + 8, 4, "mine_road", "north"), (18 * CELL, TOWN_ROWS * CELL - 4, "wyrmwood", "south")]
+    exits += ROADS
     _woods(s, people, pond)
     return Level(s, people, spawn=(128, 260), exits=exits, things=things)
 
 
-def _woods(s, people, pond, clear=(3, 8, 57, 33), seed=7, kinds=("oak_tree", "oak_tree", "pine_tree", "bush")):
+ROADS = [(4, STREET * CELL + 8, "river", "west"), (TOWN_COLS * CELL - 4, STREET * CELL + 8, "fields", "east_road"),
+         (33 * CELL + 8, 4, "mine_road", "north"), (18 * CELL, TOWN_ROWS * CELL - 4, "wyrmwood", "south")]
+
+
+def _burning(s, hv, pond, st):
+    """Hearthvale Burning, from `hearthvale(burnt=True)`: Dad lies by the ruin of home; fire on the roofs and in the
+    camp, smoke over the town, a purge drone high over the square. The hall is whole (a clue on purpose: Gorrin is a
+    Curator) and is the only building with a door; the roads out of town are the same, but shut."""
+    for n, x, b in [("fire", 112, 198), ("fire", 266, 188), ("fire", 306, 190), ("fire", 654, 198), ("fire", 772, 188),
+                    ("fire", 742, 436), ("fire_small", 574, 470), ("fire_small", 880, 480), ("charred_beams", 30, 270),
+                    ("charred_beams", 640, 372), ("fire_small", 232, 300)]:
+        s.put(n, hv(n), x, b)
+    for x, b in ((90, 150), (250, 130), (780, 140), (690, 340), (260, 460), (420, 120)):
+        s.put("smoke", hv("smoke"), x, b)
+    s.put("purge_drone", hv("purge_drone"), 540, 150)
+    people = [("bram_last", "burning/bram_lying.png", 70, 240)]
+    things = [("ruin_home", 128, 252), ("ruin_pips_house", 670, 252), ("inn", 288, 252), ("smithy", 784, 252),
+              ("hall_front", 420, 222), ("elders_lodge", 736, 508), ("quest_board", 600, 268), ("well", 480, 280),
+              ("training_dummy", 352, 424), ("signpost", 576, 348), ("market_stall", 384, 284),
+              ("warning_sign", 244, 360)]
+    exits = [(x + ex, b - ey, DOORS[n], n) for n, spr, x, b in s.objects if n == "mayors_hall" for ex, ey in ENTRANCES[n]]
+    exits += ROADS
+    _woods(s, people, pond, burnt=True)
+    return Level(s, people, spawn=(18 * CELL, TOWN_ROWS * CELL - 24), exits=exits, things=things)
+
+
+def _woods(s, people, pond, clear=(3, 8, 57, 33), seed=7, kinds=("oak_tree", "oak_tree", "pine_tree", "bush"), burnt=False):
     """Trees thicken towards the map's edge; the town and its roads stay clear. `clear` is the rectangle of tiles
     kept free of trees, besides the roads' own margins; `pond(x, y)` is true on tiles to keep clear too."""
     rng = random.Random(seed)
     sprites = {"oak_tree": "oak_tree.png", "pine_tree": "woods/pine_tree.png", "bush": "hearthvale/bush.png",
                "wyrm_tree": "wyrmwood/wyrm_tree.png", "twisted_tree": "wyrmwood/twisted_tree.png",
                "eyes_bush": "wyrmwood/eyes_bush.png"}
+    if burnt:  # Hearthvale Burning: the same trees, charred
+        sprites = {"oak_tree": "burning/oak_tree.png", "pine_tree": "burning/pine_tree.png", "bush": "burning/bush.png"}
     clear = [clear]
     road = {v for r, w in s.routes for v in route_vertices(r, w)}
     road |= {(x, y) for a in s.plazas for x in range(a[0], a[2] + 1) for y in range(a[1], a[3] + 1)}
@@ -902,6 +937,6 @@ def mill():
                  things=[("millstone", 88, 84), ("marks", 154, 52), ("bed", 184, 108), ("sacks", 36, 80)])
 
 
-LEVELS = {"hearthvale": hearthvale, "fields": fields, "woods": woods, "river": river, "mine_road": mine_road,
+LEVELS = {"hearthvale": hearthvale, "burning": lambda: hearthvale(burnt=True), "fields": fields, "woods": woods, "river": river, "mine_road": mine_road,
           "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "irondoor": irondoor, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
           "pips_house": pips_house, "smithy": smithy, "lodge": lodge, "mill": mill}

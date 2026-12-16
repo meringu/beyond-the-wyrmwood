@@ -240,6 +240,26 @@ mod tests {
         }
     }
 
+    /// After the purge every road into Hearthvale leads to the burnt town (`Story::destination`), arriving where it
+    /// arrived in the old one: that must be open ground there too, off the door back.
+    #[test]
+    fn every_road_into_the_town_arrives_on_open_ground_in_the_burnt_town_too() {
+        let burnt = get("burning");
+        let nav = grid(burnt);
+        for name in MAP_NAMES {
+            for e in get(name).exits.iter().filter(|e| e.to == "hearthvale") {
+                let arrive = Vec2::from_array(e.arrive.expect("arrive"));
+                assert!(nav.walkable(nav.cell_at(arrive)), "{name} -> burning by {}: arrives on a blocked cell", e.door);
+                for back in burnt.exits.iter().filter(|b| b.door == e.door) {
+                    assert!(
+                        arrive.distance(Vec2::new(back.x, back.y)) > crate::interact::EXIT_RADIUS + 4.0,
+                        "{name} -> burning by {}: arrives on the door back", e.door
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn every_door_leads_to_open_ground() {
         for name in MAP_NAMES {

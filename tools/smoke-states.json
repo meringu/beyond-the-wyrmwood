@@ -37,5 +37,11 @@
   {"name": "iron-door-look", "checkpoint": "irondoor", "do": "look:iron_door"},
   {"name": "hiding-bush-scene", "checkpoint": "door-open", "do": "look:hiding_bush"},
   {"name": "curators-out", "checkpoint": "curators-out", "do": "look:hiding_bush"},
-  {"name": "iron-door-after", "checkpoint": "irondoor-end", "do": "look:iron_door"}
+  {"name": "iron-door-after", "checkpoint": "irondoor-end", "do": "look:iron_door"},
+  {"name": "smoke-over-the-trees", "checkpoint": "smoke-over-the-trees"},
+  {"name": "burning-arrive", "checkpoint": "burning"},
+  {"name": "burning-hall-front", "checkpoint": "burning", "do": "look:hall_front"},
+  {"name": "burning-dad", "checkpoint": "burning", "do": "talk:bram_last"},
+  {"name": "burning-hall", "checkpoint": "hall-desk", "do": "look:desk"},
+  {"name": "burning-after", "checkpoint": "burning-end", "do": "look:inn"}
 ]

@@ -106,6 +106,8 @@ class Scene:
     def check(self, ground):
         problems = []
         wet_colours = {NAMED[n] for n in ("night", "dusk", "sky", "ice", "mist", "bone")}
+        if self.base == "ash_grass":  # the burnt town's water (build.py BURN): ink, shadow, wine glints
+            wet_colours = {NAMED[n] for n in ("ink", "shadow", "wine", "brick")}
         is_wet = lambda px, py: 0 <= px < self.w and 0 <= py < self.h and ground.getpixel((px, py))[:3] in wet_colours
         ents = self.entrances()
         pixel_terrain = lambda px, py: self.terrain((px + 8) // 16, (py + 8) // 16)
@@ -570,7 +572,7 @@ def burning():
         s.put("fire_small", "burning/fire_small.png", x, b)
     s.put("purge_drone", "burning/purge_drone.png", 280, 120)
     s.put("purge_drone", "burning/purge_drone.png", 40, 240)
-    s.put("jetty", "river/jetty.png", 64, 230)
+    s.put("jetty", "burning/jetty.png", 64, 230)  # the mock is smaller than the town: a jetty, not the town's wharf
     people = [("hero", char("hero", "west"), 236, 172), ("pip", char("pip", "west"), 256, 178),
               ("bram", char("bram", "east"), 210, 172),
               ("curator_guard", "irondoor/characters/curator_guard_west.png", 452, 180)]

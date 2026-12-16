@@ -182,11 +182,13 @@ impl Acts<'_> {
     fn go(&mut self, x: &ExitSpot, feet: Vec2, talk: &mut StartTalk) -> Option<Vec2> {
         let closed = self.story.road_closed(&x.exit.door);
         if let (Some(arrive), None) = (x.exit.arrive, &closed) {
+            // Hearthvale's roads and doors lead to the burnt town once the purge has come
+            let to = self.story.destination(&x.exit.to);
             self.goto.write(GoTo {
-                map: x.exit.to.clone(),
+                map: to.clone(),
                 feet: Vec2::from_array(arrive),
             });
-            talk.0.extend(self.story.arrive(&x.exit.to, &x.exit.door));
+            talk.0.extend(self.story.arrive(&to, &x.exit.door));
             None
         } else {
             // a closed road: say why and step back towards the middle of the map

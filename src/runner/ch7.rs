@@ -11,7 +11,6 @@ pub const AREA: Area = Area {
         ("Look at the grey door in the cliff", Target::Look("irondoor", "iron_door")),
         ("Hide in the bush", Target::Look("irondoor", "hiding_bush")),
         ("Stay down and listen", Target::Look("irondoor", "hiding_bush")),
-        ("More of the story is on its way", Target::Done),
     ],
     bosses: &[],
     speakers: &[("Curator", &["curator"]), ("Curator Guard", &["guard_1", "guard_2"])],
@@ -28,6 +27,8 @@ fn play(r: &mut Run) {
     // the clearing: a reload there stays there; nobody stands by the door yet; the bush is only a bush
     r.go("tangle").on("irondoor").said("The only light is teal").has(&["door_seen"]).pip(true).checkpoint("irondoor");
     r.goal("Look at the grey door in the cliff").reload().on("irondoor");
+    // back the way you came: the trail is open both ways
+    r.go("tangle").on("wyrmwood").go("tangle").on("irondoor");
     r.present("irondoor", "curator", false).present("irondoor", "guard_1", false).present("irondoor", "guard_2", false);
     r.look("hiding_bush").said("You don't need to yet");
     r.look("iron_door").said("Don't touch it").has(&["door_watched"]).goal("Hide in the bush").checkpoint("door-open");
@@ -42,9 +43,7 @@ fn play(r: &mut Run) {
     r.reload().on("irondoor").present("irondoor", "curator", true).goal("Stay down and listen (the bush)");
     r.look("hiding_bush").said("Proceed with purging").has(&["ch7_done"]);
     r.present("irondoor", "curator", false).present("irondoor", "guard_1", false).present("irondoor", "guard_2", false);
-    r.goal("More of the story is on its way").pip(true).checkpoint("irondoor-end");
+    r.goal("Hurry home through the Wyrmwood (the south trail)").pip(true).checkpoint("irondoor-end");
     r.look("iron_door").said("settle back").look("hiding_bush").said("still bent");
     r.reload().on("irondoor").has(&["ch7_done"]);
-    // back the way you came: the trail is open both ways
-    r.go("tangle").on("wyrmwood").go("tangle").on("irondoor");
 }

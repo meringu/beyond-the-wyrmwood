@@ -123,6 +123,7 @@ maps!(
     "mine_deep",
     "wyrmwood",
     "irondoor",
+    "burning",
     "home",
     "inn",
     "cellar",

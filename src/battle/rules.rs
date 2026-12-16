@@ -604,11 +604,13 @@ pub fn finish(fight: &Fight, story: &mut Story) -> Finished {
         Finished { steps, note: Some(format!("+{gold} gold  +{xp} XP")), blackout: false }
     } else {
         story.rest();
+        let who = if story.purged() {
+            Step::Say("Pip", "Up. Up, please. I've got you. Not you as well, not today.".into())
+        } else {
+            Step::Say("Bram", "Easy now. Your mother found you and carried you home. Rest, then try again.".into())
+        };
         Finished {
-            steps: vec![
-                Step::Say("", "You black out...".into()),
-                Step::Say("Bram", "Easy now. Your mother found you and carried you home. Rest, then try again.".into()),
-            ],
+            steps: vec![Step::Say("", "You black out...".into()), who],
             note: None,
             blackout: true,
         }

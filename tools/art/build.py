@@ -741,6 +741,17 @@ def burnt():
     ruin = os.path.join(OUT, "burning", "ruin_cottage.png")  # PixelLab left the logs brown
     save(swap(Image.open(ruin).convert("RGBA"), BURN), "burning/ruin_cottage.png")
     save(swap(Image.open(os.path.join(OUT, "fields", "fence.png")).convert("RGBA"), BURN), "burning/fence.png")
+    # the rest of the town: trees, the gate, the wharf, burnt by the same colour map
+    for src, dst in (("oak_tree.png", "oak_tree"), ("woods/pine_tree.png", "pine_tree"), ("fields/gate.png", "gate"),
+                     ("hearthvale/wharf.png", "wharf"), ("river/jetty.png", "jetty")):
+        save(swap(Image.open(os.path.join(OUT, src)).convert("RGBA"), BURN), f"burning/{dst}.png")
+    # Dad, lying against what is left of home: his standing picture turned on its side and set on the ground
+    dad = Image.open(os.path.join(OUT, "hearthvale", "characters", "bram_south.png")).convert("RGBA")
+    box = dad.getchannel("A").getbbox()
+    lying = dad.crop(box).rotate(90, expand=True)
+    sheet = Image.new("RGBA", dad.size)
+    sheet.alpha_composite(lying, ((dad.width - lying.width) // 2, dad.height - lying.height))
+    save(sheet, "burning/bram_lying.png")
     for src, dst in (("grass_path", "burnt_path"), ("water_grass", "burnt_water")):
         save(swap(Image.open(os.path.join(OUT, "tiles", src + ".png")).convert("RGBA"), BURN), f"tiles/{dst}.png")
         shutil.copy(os.path.join(OUT, "tiles", src + ".json"), os.path.join(OUT, "tiles", dst + ".json"))

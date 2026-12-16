@@ -254,9 +254,9 @@ impl Finish<'_> {
         }
         if done.blackout {
             // no game over: you wake up at home, rested, and the foe is still there
-            let home = crate::map::get("home");
+            let home = crate::map::get(story.home_map());
             self.goto.write(GoTo {
-                map: "home".into(),
+                map: story.home_map().into(),
                 feet: Vec2::from_array(home.spawn),
             });
         }
@@ -437,7 +437,7 @@ fn draw(
         "mine_road" => "textures/ui/battle_hill.png",
         "mine" | "mine_deep" => "textures/ui/battle_mine.png",
         "wyrmwood" => "textures/ui/battle_wyrm.png",
-        "hearthvale" => "textures/ui/battle_yard.png",
+        "hearthvale" | "burning" => "textures/ui/battle_yard.png",
         _ => "textures/ui/battle_cellar.png",
     };
     // its top rows (sky, a back wall, a tree line) just above the screen's top, so the scenery shows behind the
