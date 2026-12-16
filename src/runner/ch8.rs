@@ -13,7 +13,7 @@ pub const AREA: Area = Area {
         ("Find Dad", Target::Talk("burning", &["bram_last"])),
     ],
     bosses: &[],
-    speakers: &[("Bram", &["bram_last"])],
+    speakers: &[("Bram", &["bram_last", "bram_still"])],
     mentions: &[
         ("Subject", Is::Word),
         ("Iteration", Is::Word),
@@ -61,9 +61,9 @@ fn play(r: &mut Run) {
     r.look("elders_lodge").said("scorched black and empty");
     r.look("quest_board").said("Right to the end");
     r.look("well").said("black with ash");
-    r.look("training_dummy").said("never did get to use my move");
+    r.look("training_dummy").said("never did get my rematch");
     r.look("signpost").said("Every arm points into smoke");
-    r.look("market_stall").said("gone to rags");
+    r.look("market_stall").said("scorched and torn");
     r.look("warning_sign").said("They did say");
     // the one building the fire missed: the hall. Gorrin is gone, his book is on the desk
     r.look("hall_front").said("Why does it get to be fine").checkpoint("burning-street");
@@ -78,9 +78,9 @@ fn play(r: &mut Run) {
 
     // Dad: his last words, and he stays where he lies
     r.pick(&["Where did"]).talk("bram_last").said("Captain Vess").said("grey door in the hill").has(&["bram_gone", "ch8_done"]);
-    r.goal("Go back to the Iron Door (the south trail, then east)").present("burning", "bram_last", true).pip(true);
-    r.reload().on("burning").present("burning", "bram_last", true).has(&["ch8_done"]);
-    r.talk("bram_last").said("do it properly");
+    r.goal("Go back to the Iron Door (the south trail, then east)").present("burning", "bram_still", true).present("burning", "bram_last", false).pip(true);
+    r.reload().on("burning").present("burning", "bram_still", true).has(&["ch8_done"]);
+    r.talk("bram_still").said("do it properly");
     r.look("inn").said("Alive. He said alive");
     r.look("ruin_home").said("nothing in them you could carry out");
     r.reload().on("burning").checkpoint("burning-end");

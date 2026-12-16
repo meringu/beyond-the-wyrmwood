@@ -255,3 +255,8 @@ themselves (their own picture behind the glass, eyes shut); the broken tank's gl
 burnt town's three other roads end in fire and smoke (`road_fire`). Pip's house burnt is still Pip's house. The cairn
 has a red hand on each of two stones and a red arrow painted on top; the arrow points past the Spire, which stands to
 its right. The frost things have one eye. The logs say TOWN BURNED, and so does the Director.
+
+**From the fourth review.** The big frost thing is one white-blue beast with horns, tusks and spikes, asleep and awake. No
+copy of the hero is seen in the Vats before row nine's bright tank (the hall has Dunns, Brams and empty tanks). Dad's eyes
+are shut once he has said his last words (`bram_still`). The lift to the surface stops behind a low metal door. Vess holds
+his face at his side in the fight. Cobb stands; he doesn't sit. TURN BACK has a hand pointing north, to the town.

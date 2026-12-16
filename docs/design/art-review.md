@@ -138,6 +138,16 @@ Another reviewer, who had seen none of this either: five serious findings and tw
 
 ![The mine's shaft, before and after](../images/art-review/22.png)
 
+## The fourth look
+
+A third fresh reviewer: one serious finding, fifteen small ones. All fixed.
+
+- The beast asleep before the Spire was a dragon, and the one you fought a toad. It is one beast now, asleep and awake.
+- Pip's and Mum's hair in the tanks is red. No copy of you is in sight before the bright tank. Dad's eyes close at the end.
+- The two warning signs are boards (TURN BACK has its pointing hand), not the town's signpost. The Curator lies beside the post.
+
+![The beast: asleep and awake before, asleep and awake now](../images/art-review/23.png)
+
 ## The list to check (new art, and all of it before a release)
 
 Run `python3 tools/art/review.py /tmp/rv` and look at every sheet; then look at every `docs/images/<level>-map.png`.
@@ -156,3 +166,4 @@ Run `python3 tools/art/review.py /tmp/rv` and look at every sheet; then look at 
 - Every state the words give a thing (lies, shut, fallen in, burnt, asleep, broken) has its own picture or its own overlay. One
   picture for before and after is a finding.
 - A full-screen picture uses the same drawings as the maps, and shows what its line says: how dark, how many, who.
+- The same creature on the map, in its fight and lying beaten is recognisably the same creature.

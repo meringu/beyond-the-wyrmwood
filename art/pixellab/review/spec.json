@@ -1004,6 +1004,96 @@
     "seed": 3,
     "style": "sci"
    }
+  ],
+  "frost_awake_1": [
+   64,
+   64,
+   "a huge ice beast monster awake and angry, standing on four thick legs, hunched, pale blue and white shaggy frost fur, ice spikes all along its back, two curved horns and two tusks, one big glowing purple eye, roaring",
+   {
+    "view": "low top-down",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "turn_back_1": [
+   32,
+   32,
+   "a small weathered wooden sign: one square board nailed to a single post, plain board with no writing",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "frost_awake_2": [
+   64,
+   64,
+   "a huge ice beast monster awake and angry, standing on four thick legs, hunched, pale blue and white shaggy frost fur, ice spikes all along its back, two curved horns and two tusks, one big glowing purple eye, roaring",
+   {
+    "view": "low top-down",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "turn_back_2": [
+   32,
+   32,
+   "a small weathered wooden sign: one square board nailed to a single post, plain board with no writing",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "frost_awake_3": [
+   64,
+   64,
+   "a huge ice beast monster awake and angry, standing on four thick legs, hunched, pale blue and white shaggy frost fur, ice spikes all along its back, two curved horns and two tusks, one big glowing purple eye, roaring",
+   {
+    "view": "low top-down",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "turn_back_3": [
+   32,
+   32,
+   "a small weathered wooden sign: one square board nailed to a single post, plain board with no writing",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "frost_asleep_4": [
+   64,
+   64,
+   "a huge ice beast monster asleep, lying flat on its belly with its head on its front paws, eyes closed, mouth closed, pale blue and white shaggy frost fur, ice spikes all along its back, two curved grey horns and two tusks",
+   {
+    "view": "low top-down",
+    "seed": 4,
+    "style": "style"
+   }
+  ],
+  "frost_asleep_5": [
+   64,
+   64,
+   "a huge ice beast monster asleep, lying flat on its belly with its head on its front paws, eyes closed, mouth closed, pale blue and white shaggy frost fur, ice spikes all along its back, two curved grey horns and two tusks",
+   {
+    "view": "low top-down",
+    "seed": 5,
+    "style": "style"
+   }
+  ],
+  "frost_asleep_6": [
+   64,
+   64,
+   "a huge ice beast monster asleep, lying flat on its belly with its head on its front paws, eyes closed, mouth closed, pale blue and white shaggy frost fur, ice spikes all along its back, two curved grey horns and two tusks",
+   {
+    "view": "low top-down",
+    "seed": 6,
+    "style": "style"
+   }
   ]
  }
 }

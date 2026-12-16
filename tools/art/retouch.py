@@ -557,8 +557,19 @@ def second_look():
             repaint(im, (12, 11, 20, 13), {"straw": "skin", "timber": "skin"})
         repaint(im, (0, 13, 31, 17), {"bone": "stone", "mist": "stone", "ash": "slate"})
         save(im, f"undercroft/characters/discard_elder_{way}")
-    big = pick("frost_asleep_2")                       # asleep before the Spire's door; its eye is shut
+    big = pick("frost_asleep_4")                       # asleep before the Spire's door, its eyes shut
+    d = ImageDraw.Draw(big)
+    d.rectangle((21, 40, 25, 43), fill=px("ice")); d.line((21, 42, 25, 42), fill=px("ink"))
+    d.rectangle((13, 41, 14, 42), fill=px("ice")); d.line((13, 42, 14, 42), fill=px("ink"))
     save(cut(big), "surface/frost_asleep")
+    up = pick("frost_awake_2")                         # the same beast awake, for the fight; the shadow under it cut away
+    was = up.copy()
+    for y in range(55, 64):
+        for x in range(64):
+            near = [was.getpixel((i, j)) for i in range(max(x - 1, 0), min(x + 2, 64)) for j in range(max(y - 1, 0), min(y + 2, 64))]
+            if all(not p[3] or p[:3] in (NAMED["ink"], NAMED["shadow"]) for p in near):
+                up.putpixel((x, y), CLEAR)
+    save(cut(up), "surface/frost_thing_big")
     old = cut(pick("director_old_2"))                  # old, and small
     old = swap(old, {"flame": "ink", "amber": "ink", "gold": "ink", "brick": "ink", "grass": "ink", "leaf": "ink", "spring": "ink"})
     save(person(shrink(old, (17, 20, 22, 24, 26))), "spire/director_sat")
@@ -635,6 +646,39 @@ def wyrm_hill():
         im.save(os.path.join(OUT, b + ".png"))
         import shutil
         shutil.copy(os.path.join(OUT, a + ".json"), os.path.join(OUT, b + ".json"))
+
+
+def board(rows, hand=False):
+    """A square board on one post: the two warnings about the Wyrmwood. `hand`: a hand on it, pointing back north."""
+    im = Image.new("RGBA", (24, 32))
+    d = ImageDraw.Draw(im)
+    d.rectangle((10, 1, 13, 31), fill=px("oak"), outline=px("bark"))
+    d.rectangle((0, 4, 23, 19), fill=px("timber"), outline=px("bark"))
+    d.line((1, 5, 22, 5), fill=px("straw")); d.line((1, 18, 22, 18), fill=px("oak")); d.line((1, 11, 22, 11), fill=px("oak"))
+    for x, y in ((2, 7), (21, 7), (2, 16), (21, 16)):
+        im.putpixel((x, y), px("ink"))
+    if hand:                                           # a fist with one long finger up, painted white
+        d.rectangle((9, 12, 14, 16), fill=px("bone")); d.line((10, 7, 10, 12), fill=px("bone")); d.line((11, 7, 11, 12), fill=px("bone"))
+        d.line((15, 13, 15, 14), fill=px("bone")); d.line((12, 13, 12, 14), fill=px("stone")); d.line((14, 13, 14, 14), fill=px("stone"))
+    for y, words in rows:
+        for x0, x1 in words:
+            d.line((x0, y, x1, y), fill=px("bone"))
+    return im
+
+
+def fourth_look():
+    save(board((), hand=True), "wyrmwood/turn_back")
+    warning = board(((8, ((4, 8), (10, 19))), (13, ((6, 17),)), (15, ((6, 17),)), (16, ((7, 18),))))
+    save(warning, "hearthvale/warning_sign")
+    save(swap(warning, BURN), "burning/warning_sign")
+    dad = load("burning/bram_lying")                   # after his last words: eyes shut, one arm down by his side
+    d = ImageDraw.Draw(dad)
+    for y in (17, 22):
+        d.rectangle((10, y, 11, y + 1), fill=px("amber")); d.line((11, y, 11, y + 1), fill=px("bark"))
+    clear(dad, 14, 28, 24, 31)
+    d.line((14, 28, 23, 28), fill=px("ink")); d.line((13, 27, 16, 27), fill=px("bark"))
+    d.rectangle((22, 27, 25, 29), fill=px("amber"), outline=px("ink"))
+    save(dad, "burning/bram_still")
 
 
 def third_look():
@@ -739,7 +783,7 @@ def main():
     cow(); calf(); whiskers(); smith(); rust_golem()
     mayors_hall(); inn(); smithy(); market_stall(); crate(); bush(); cottages(); teepees(); scrap_teepees(); lamp_post(); training_dummy(); vet_cottage()
     feet("signpost", 28, [(7, 9)]); feet("quest_board", 24, [(5, 8), (24, 27)])
-    flames(); small(); work_lamp(); cairn(); director(); spire(); dais(); burnt(); second_look(); third_look(); wyrm_hill(); pin_holes()
+    flames(); small(); work_lamp(); cairn(); director(); spire(); dais(); burnt(); second_look(); third_look(); fourth_look(); wyrm_hill(); pin_holes()
     print("retouched")
 
 

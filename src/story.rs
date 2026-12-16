@@ -810,7 +810,8 @@ impl Story {
             // the Harvest Feast, from the mended spit to the duel: they're at the inn, not at their own places
             "feast_table" | "spit_roast" | "gorrin_feast" | "farmer_feast" | "smith_feast" | "bram_feast" => self.feasting(),
             // after the purge the town's people are gone, and Dad lies by what was home
-            "bram_last" => self.purged(),
+            "bram_last" => self.purged() && !self.has("bram_gone"),
+            "bram_still" => self.has("bram_gone"),
             // the Curator left at the door lies where he fell; the door stands open once his hand has been to the plate
             "straggler_down" => self.has("straggler"),
             "door_open" => self.has("door_open"),
@@ -989,7 +990,7 @@ impl Story {
             "vats" if !self.has("vats_seen") => vec![
                 Step::Set("vats_seen"),
                 line("The ladder goes down a long way, into the cold. It smells of salt water, and the only light down here comes from the tanks."),
-                line("They stand in rows, as tall as doors, full of teal water. Somebody is asleep in nearly every one. This is where everyone in Hearthvale was grown."),
+                line("They stand in rows, as tall as doors, full of teal water. Somebody is asleep in most of them. This is where everyone in Hearthvale was grown."),
                 say("Pip", "That one's Farmer Dunn. So is that one. That's two Dunns, and we've only looked at one wall."),
                 say("Seven", "These are spares. They've never been awake. Your mother is in row nine, behind the shutter, in the east wing."),
                 Step::Goal,
@@ -1004,13 +1005,13 @@ impl Story {
             "surface" if !self.has("surface_seen") => vec![
                 Step::Set("surface_seen"),
                 Step::Recast,
-                line("The lift stops under a hatch. You push it up, and the cold comes in, and you climb out."),
+                line("The lift stops behind a low metal door. You push it open, and the cold comes in, and you step out."),
                 Step::Flash("textures/surface/flash_sky.png"),
                 line("There is a sky. It is violet, and it doesn't stop anywhere. There are two moons in it."),
                 say("Pip", "Two. What do they need two for?"),
                 line("Mum takes Dad's log out of her apron pocket and holds it up, so that it can see."),
                 say("Hilde", "There you are, Bram. That's what's there."),
-                say("Seven", "I've worked under this hatch for eleven years. Nobody told me about the moons."),
+                say("Seven", "I've worked right under here for eleven years. Nobody told me about the moons."),
                 Step::Flash(""),
                 say("Seven", "The white tower is the Spire. The Director lives in it. The Director decides when a town is burned, and only the Director can open the dome."),
                 say("Hilde", "Then that's who we'll talk to. There are people asleep down there, and I want them let out."),
@@ -1220,7 +1221,7 @@ impl Story {
     pub fn talk(&self, who: &str) -> Vec<Step> {
         match who {
             "curator" | "guard_1" | "guard_2" => vec![line("They haven't seen you. Keep your head down.")],
-            "bram_last" => self.bram_last(),
+            "bram_last" | "bram_still" => self.bram_last(),
             "elder" => self.elder(),
             "trader" => self.trader(),
             "kid" => self.kid(),
@@ -1384,7 +1385,7 @@ impl Story {
         if self.has("golem") {
             return vec![
                 say("Cobb", "It's stopped. The clanking. Forty years, and it's stopped."),
-                say("Cobb", "...I don't know what I'm meant to do now. Sit here, I suppose."),
+                say("Cobb", "...I don't know what I'm meant to do now. Stand here, I suppose."),
             ];
         }
         if self.has("cobb_met") {
@@ -1393,7 +1394,7 @@ impl Story {
         let mut s = vec![
             Step::Set("cobb_met"),
             say("Cobb", "Cobb. Last miner in Hearthvale. They shut her forty years back, the day the clanking started."),
-            say("Cobb", "I've sat here ever since. Waiting for it to stop. It hasn't."),
+            say("Cobb", "I've stood here ever since. Waiting for it to stop. It hasn't."),
             say("Pip", "Forty years? You've been here for forty years?"),
             say("Cobb", "Has it been? Feels like I got here this morning."),
         ];
@@ -1622,7 +1623,7 @@ impl Story {
                 Step::Flash("textures/corridor/flash_1.png"),
                 line("You are floating in cold water, in a glass tank, with a light above you."),
                 line("A voice says: \"Subject thirty-eight is waking. Eyes open on day one, as expected.\""),
-                line("There is a number on the glass, backwards from the inside: 38. The subject is you."),
+                line("There is a number on the tank, over your head: 38. The subject is you."),
                 Step::Flash(""),
                 line("The hall comes back."),
                 say("Pip", "I saw it too. You weren't born. They grew you, in a tank. ...They'll have grown me as well, won't they."),
@@ -1653,7 +1654,7 @@ impl Story {
             "plate_3" if !self.has("flash_3") => vec![
                 line("You step onto the 3. The last memory is of a dark room, full of tanks."),
                 Step::Flash("textures/corridor/flash_3.png"),
-                line("They go back in rows, most of them empty, some of them broken. Each has a number on its glass: one, two, three, all the way to yours."),
+                line("They go back in rows, most of them empty, some of them broken. Each has a number on it: one, two, three, all the way to yours."),
                 line("The voice: \"Hearthvale one to thirty-seven: a subject crossed the forest. Burned, and grown again. Hearthvale thirty-eight: the subject has crossed the forest.\""),
                 line("Only the last tank is lit. It has your number on it: 38."),
                 Step::Flash(""),
@@ -1840,7 +1841,7 @@ impl Story {
         match thing {
             "shutter" => self.shutter(),
             "valve_west" | "valve_east" if self.has(thing) => vec![
-                line("The valve is shut, and the pipe under it is cold and quiet."),
+                line("The valve is shut. Its wheel has gone grey, and it has stopped humming."),
             ],
             "valve_west" if !self.has("vats_west") => vec![
                 line("A wheel on the wall, with a pipe under it that hums. Two of the failed ones stand in front of it. They have turned round."),
@@ -2359,12 +2360,12 @@ impl Story {
             "well" => vec![line("The well. The rope has burnt through, and far down the water lies black with ash.")],
             "training_dummy" => vec![
                 line("The dummy stands in the yard, scorched down one side, still ready."),
-                say("Pip", "Best of one, no help. I never did get to use my move."),
+                say("Pip", "Best of one, no help. I never did get my rematch."),
             ],
             "signpost" => vec![line("The signpost, black but standing: WEST: Millrun. EAST: the Fields. NORTH: Old Mine. Every arm points into smoke.")],
-            "market_stall" => vec![line("The market stall, its awning gone to rags. A few red stripes are all that's left of the stripes.")],
+            "market_stall" => vec![line("The market stall, its awning scorched and torn along the edge. Nobody is selling anything.")],
             "warning_sign" => vec![
-                line("THE WYRMWOOD. DON'T. Charred, but you can still read it. It's the only thing on the south road that didn't catch."),
+                line("THE WYRMWOOD. DON'T. Charred, but you can still read it. It's the only thing on the south road still standing."),
                 say("Pip", "Well. They did say."),
             ],
             _ => vec![],
@@ -2930,7 +2931,7 @@ impl Story {
             ("smithy", "anvil") => vec![line("A good anvil. Dented in three places at once.")],
             ("lodge", "cauldron") => vec![line("Soup. It smells of herbs and destiny.")],
             ("lodge", "herb_rack") => vec![line("Herbs for dinner. Elder Wenna has labelled them 'herbs'.")],
-            ("cellar", "rat_hole") => vec![line("A rat hole, with a tiny throne just visible inside.")],
+            ("cellar", "rat_hole") => vec![line("A rat hole. Somebody in there is looking out at you, like a king from a window.")],
             _ => vec![line("Nothing special.")],
         }
     }
@@ -3085,7 +3086,7 @@ impl Story {
             "boar_chief" => vec![
                 line("The Boar Chief lies down on its straw, slowly, like something switching off. It stays there."),
                 line("In the straw: a metal tag. \"B-07. RESTOCK: SEASONAL.\""),
-                say("Pip", "That's two rumps. Big ones. We'll call it one each."),
+                say("Pip", "That's two rumps. We'll call it one each."),
                 Step::Goal,
             ],
             id if id.starts_with("boars_") => vec![
@@ -3497,7 +3498,7 @@ mod tests {
 
     /// The people a speaker's name stands for on the maps.
     const SPEAKERS: &[(&str, &[&str])] = &[
-        ("Bram", &["bram", "bram_feast", "bram_last"]), ("Hilde", &["hilde", "hilde_row", "hilde_arch", "hilde_vess", "hilde_shelf", "hilde_frost", "hilde_spire", "hilde_hall", "hilde_end"]), ("Elder Wenna", &["wenna"]),
+        ("Bram", &["bram", "bram_feast", "bram_last", "bram_still"]), ("Hilde", &["hilde", "hilde_row", "hilde_arch", "hilde_vess", "hilde_shelf", "hilde_frost", "hilde_spire", "hilde_hall", "hilde_end"]), ("Elder Wenna", &["wenna"]),
         ("Mayor Gorrin", &["gorrin", "gorrin_feast"]), ("Smith Harl", &["smith", "smith_feast"]),
         ("Farmer Dunn", &["farmer", "farmer_feast"]), ("Guard", &["guard", "guard_north"]), ("Vet Hollis", &["vet"]),
         ("Rook", &["rook"]), ("Oswin", &["oswin"]), ("Cobb", &["cobb"]), ("Pip", &["pip", "pip_gate"]),
@@ -3720,7 +3721,7 @@ mod tests {
                 story.class = Some(Class::Mage);
             }
             story.flags.extend(flags.iter().map(|f| f.to_string()));
-            for who in ["bram_last", "bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "guard_north", "vet", "whiskers", "sage_1", "rook", "oswin", "cobb", "pick", "drone", "elder", "trader", "kid", "seven", "seven_door", "calf", "calf_home", "seven_vats", "seven_row", "hilde_row", "seven_arch", "hilde_arch", "seven_vess", "hilde_vess", "vess_waits", "seven_shelf", "hilde_shelf", "seven_frost", "hilde_frost", "seven_spire", "hilde_spire",
+            for who in ["bram_last", "bram_still", "bram", "wenna", "pip", "hilde", "gorrin", "smith", "farmer", "guard", "guard_north", "vet", "whiskers", "sage_1", "rook", "oswin", "cobb", "pick", "drone", "elder", "trader", "kid", "seven", "seven_door", "calf", "calf_home", "seven_vats", "seven_row", "hilde_row", "seven_arch", "hilde_arch", "seven_vess", "hilde_vess", "vess_waits", "seven_shelf", "hilde_shelf", "seven_frost", "hilde_frost", "seven_spire", "hilde_spire",
                 "seven_hall", "hilde_hall", "seven_end", "hilde_end", "director_waits", "director_sat"] {
                 walk(&story.talk(who), &story);
             }

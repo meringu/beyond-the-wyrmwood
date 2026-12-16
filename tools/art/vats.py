@@ -40,6 +40,9 @@ LIDS = {"vat_hero": ("sand", 13, 17, 28, 30), "vat_hilde": ("sand", 13, 17, 30, 
         "vat_pip": ("sand", 12, 18, 29, 30), "vat_farmer": ("sand", 13, 17, 27, 27)}
 
 
+REDHEADS = ("pip", "hilde")
+
+
 def tint(c, k=0.2):
     """A colour seen through the liquid: part teal, then the nearest of the palette's."""
     t = P["vat"]
@@ -78,7 +81,8 @@ def tanks():
             for x in range(who.width):
                 c = who.getpixel((x, y))
                 if c[3] and GLASS[0] <= x0 + x <= GLASS[2]:
-                    im.putpixel((x0 + x, y0 + y), tint(c) + (255,))
+                    red = any(r in path for r in REDHEADS) and y < 9 and c[:3] in (P["wine"], P["brick"], P["flame"], P["amber"])
+                    im.putpixel((x0 + x, y0 + y), c if red else tint(c) + (255,))
         d = ImageDraw.Draw(im)
         skin, left, right, top, low = LIDS[name]           # their eyes, shut
         for x in (left, right):
@@ -87,8 +91,15 @@ def tanks():
         if name == "vat_hero":                              # the white of an eye left over
             im.putpixel((12, 29), px("slate"))
         if name == "vat_farmer":                            # what was left of the hat
-            for box in ((8, 26, 11, 26), (21, 26, 23, 26), (12, 21, 12, 22), (20, 21, 20, 22)):
-                d.rectangle(box, fill=px("vat"))
+            d.rectangle((8, 20, 9, 27), fill=px("vat")); d.rectangle((10, 20, 11, 27), fill=px("glow")); d.rectangle((12, 20, 23, 27), fill=px("vat"))
+            d.rectangle((12, 23, 20, 29), fill=px("oak"), outline=px("pine")); d.line((13, 22, 19, 22), fill=px("pine")); d.line((14, 23, 18, 23), fill=px("timber"))
+            for x, y in ((12, 23), (20, 23)):
+                im.putpixel((x, y), px("vat"))
+            d.line((13, 24, 17, 24), fill=px("timber"))
+            d.rectangle((13, 26, 19, 29), fill=px("sand"))
+            for x in (13, 15, 18, 19):                      # his fringe
+                im.putpixel((x, 26), px("oak"))
+            d.line((13, 28, 14, 28), fill=px("bark")); d.line((18, 28, 19, 28), fill=px("bark"))
         save(im, name)
     bright = T("vats/vat_hero.png").convert("RGBA")
     for y in range(GLASS[1], GLASS[3] + 1):

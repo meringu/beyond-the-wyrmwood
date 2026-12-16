@@ -1084,8 +1084,8 @@ impl Fight {
             "director" => "The Director opens the schedule and finds your page.".into(),
             "sentries_west" => "Archive sentries! They put down the cubes they were dusting.".into(),
             "sentries_east" => "Two archive sentries. The big one cracks its knuckles. It has had them fitted specially.".into(),
-            "vess" => "Captain Vess takes off his face, folds it and puts it in his pocket. Underneath he is blue, and very calm.".into(),
-            "sentry" => "The sentry drone is twice the size of the others. Its lens narrows to a slit, and the red light on the ceiling stays red.".into(),
+            "vess" => "Captain Vess takes off his face and holds it at his side. Underneath he is blue, and very calm.".into(),
+            "sentry" => "The sentry drone is twice the size of the others. Its lens narrows to a slit, and the red light along the wall stays red.".into(),
             "pip_duel" => "The Harvest Tournament! Pip bows, very low, and nearly falls over.".into(),
             _ => "Rats! They look hungry, and slightly offended.".into(),
         }

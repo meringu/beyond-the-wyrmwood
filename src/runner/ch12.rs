@@ -59,7 +59,7 @@ fn play(r: &mut Run) {
     r.look("valve_west").said("stops humming").said("other wing").has(&["valve_west"]).present("vats", "valve_west_shut", true);
     r.goal("Shut the other coolant valve (the east wing)").checkpoint("valve-west");
     r.look("shutter").said("the east one, still holds it");
-    r.look("valve_west").said("cold and quiet");
+    r.look("valve_west").said("stopped humming");
     r.talk("seven_vats").said("Health and potions restored");
     r.fight("vats_east").said("slides off under the tanks");
     r.look("valve_east").said("The shutter rattles up").has(&["valve_east"]);

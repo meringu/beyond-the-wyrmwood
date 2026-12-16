@@ -418,8 +418,7 @@ fn scale(f: &rules::Fighter) -> f32 {
         // a crow is a bird, not a man in a hat: smaller than the scarecrow
         rules::CROW_SPRITE => SCALE * 0.75,
         // already drawn big: at twice its size it would fill a phone held sideways
-        rules::CHIEF_SPRITE | rules::SNAPPER_SPRITE | rules::GOLEM_SPRITE | rules::MASS_SPRITE | rules::VESS_SPRITE | rules::DIRECTOR_SPRITE => SCALE * 0.8,
-        rules::FROST_BIG_SPRITE => SCALE * 1.5,
+        rules::CHIEF_SPRITE | rules::SNAPPER_SPRITE | rules::GOLEM_SPRITE | rules::MASS_SPRITE | rules::VESS_SPRITE | rules::DIRECTOR_SPRITE | rules::FROST_BIG_SPRITE => SCALE * 0.8,
         // a young crab is half grown
         rules::CRAB_SPRITE if f.name == "Young crab" => SCALE * 0.75,
         _ => SCALE,
@@ -449,6 +448,7 @@ fn height(f: &rules::Fighter) -> f32 {
             rules::GOLEM_SPRITE => 44.0,
             rules::MASS_SPRITE | rules::VESS_SPRITE => 46.0,
             rules::DIRECTOR_SPRITE => 64.0,
+            rules::FROST_BIG_SPRITE => 62.0,
             rules::PIP_FOE_SPRITE => 26.0,
             rules::WISP_SPRITE => 14.0,
             rules::WOLF_SPRITE => 24.0,

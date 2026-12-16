@@ -221,7 +221,7 @@ def hearthvale(burnt=False):
     for n, x, b in [("well", 464, 272), ("quest_board", 584, 260), ("lamp_post", 512, 232), ("lamp_post", 560, 232),
                     ("signpost", 568, 340)]:
         s.put(n, hv(n), x, b)
-    s.put("warning_sign", hv("signpost"), 232, 352)  # at the start of the south road
+    s.put("warning_sign", hv("warning_sign"), 232, 352)  # at the start of the south road
     # south of the street: the jetty, the training yard, the paddock and its four-eyed cow
     s.put("wharf", hv("wharf"), 177, 486)  # tools/art/wharf.py (burnt: build.py `burnt`)
     s.decks = [(176, 384, 208, 480)]  # walkable over the water
@@ -273,7 +273,7 @@ def _burning(s, hv, pond, st):
     for x, b in ((TOWN_COLS * CELL - 68, STREET * CELL + 36), (-4, STREET * CELL + 36), (33 * CELL - 28, 66)):   # the three roads out, shut
         s.put("road_fire", hv("road_fire"), x, b)
     s.put("purge_drone", hv("purge_drone"), 540, 150)
-    people = [("bram_last", "burning/bram_lying.png", 70, 240)]
+    people = [("bram_last", "burning/bram_lying.png", 70, 240), ("bram_still", "burning/bram_still.png", 70, 240)]
     things = [("ruin_home", 128, 252), ("ruin_pips_house", 670, 252), ("inn", 288, 252), ("smithy", 784, 252),
               ("hall_front", 414, 222), ("elders_lodge", 736, 508), ("quest_board", 600, 268), ("well", 480, 280),
               ("training_dummy", 352, 424), ("signpost", 576, 348), ("market_stall", 384, 284),
@@ -281,7 +281,9 @@ def _burning(s, hv, pond, st):
     exits = [(x + ex, b - ey, DOORS[n], n) for n, spr, x, b in s.objects if n == "mayors_hall" for ex, ey in ENTRANCES[n]]
     exits += ROADS
     _woods(s, people, pond, burnt=True)
-    return Level(s, people, spawn=(18 * CELL, TOWN_ROWS * CELL - 24), exits=exits, things=things)
+    level = Level(s, people, spawn=(18 * CELL, TOWN_ROWS * CELL - 24), exits=exits, things=things)
+    level.together = {"bram_last", "bram_still"}
+    return level
 
 
 def _woods(s, people, pond, clear=(3, 8, 57, 33), seed=7, kinds=("oak_tree", "oak_tree", "pine_tree", "bush"), burnt=False, tries=4000, pad=0):
@@ -638,7 +640,7 @@ def wyrmwood():
     s.areas = [("rot", wyrm_rot_at), ("bog", wyrm_bog_at), ("trail", wyrm_circle_at)]
     wy = lambda n: f"wyrmwood/{n}.png"
     # the edge: a warning, glowing mushrooms
-    s.put("signpost", "hearthvale/signpost.png", 184, 76)
+    s.put("signpost", wy("turn_back"), 180, 76)
     # the tree with the letter cut in it, at the trail's second bend
     s.put("carved_tree", wy("twisted_tree"), 408, 176)
     # two rings of glowing mushrooms: places to rest (west on the trail, and east before the stone circle)
@@ -707,7 +709,7 @@ def irondoor():
               ("guard_2", "irondoor/characters/curator_guard_south-west.png", 360, 174)]
     # after the purge: the Curator left to lock up stands by the door (a foe), lies there once beaten; the door
     # stands open once his hand has been to the post's plate (an overlay of the door's middle, drawn open)
-    people += [("straggler_down", "irondoor/straggler_down.png", 364, 196), ("door_open", "irondoor/iron_door_open.png", 330, 146)]
+    people += [("straggler_down", "irondoor/straggler_down.png", 386, 176), ("door_open", "irondoor/iron_door_open.png", 330, 146)]
     foes = [("straggler", "irondoor/curator_foe.png", 364, 196)]
     things = [("iron_door", 328, 176), ("hiding_bush", 398, 246), ("scanner", 392, 164)]
     exits = [(4, 21 * CELL, "wyrmwood", "tangle"), (328, 158, "corridor", "grey_door")]
@@ -883,13 +885,13 @@ def vats():
             s.put("glow_pipe", "objects/glow_pipe.png", x, 152)
     s.put("ladder", "mine/ladder.png", 24, 134)
     vat = lambda n, x, b, name=None: s.put(name or "vat", f"vats/{n}.png", x, b)
-    for n, x in (("vat", 72), ("vat_farmer", 112), ("vat_hero", 152)):            # row one, the west wing
-        vat(n, x, 128, "vat_farmer" if n == "vat_farmer" else None)
-    for n, x in (("vat_bram", 256), ("vat_hero", 296), ("vat_farmer", 376), ("vat", 416)):   # the hall's back wall
+    for n, x in (("vat_farmer", 72), ("vat_farmer", 112), ("vat_bram", 152)):            # row one, the west wing
+        vat(n, x, 128, "vat_farmer" if x == 112 else None)
+    for n, x in (("vat_bram", 256), ("vat", 296), ("vat_farmer", 376), ("vat_bram", 416)):   # the hall's back wall
         vat(n, x, 256)
     for n, x in (("vat_farmer", 48), ("vat_bram", 88), ("vat", 128), ("vat_broken", 168)):   # standing free, west
         vat(n, x, 336, "vat_broken" if n == "vat_broken" else None)
-    for n, x in (("vat_hero", 504), ("vat", 544), ("vat_farmer", 584), ("vat_bram", 624)):   # and east
+    for n, x in (("vat_bram", 504), ("vat", 544), ("vat_farmer", 584), ("vat_bram", 624)):   # and east
         vat(n, x, 336)
     for n, x in (("vat", 480), ("vat_bram", 520)):                                # row eight, by the shutter
         vat(n, x, 128)
