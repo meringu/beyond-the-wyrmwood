@@ -179,3 +179,19 @@ lit one"; that the Vats' hatch reads a Curator's hand and logs it, so the Curato
 Hilde, what Captain Vess is for. Hilde is not rescued yet; the Vats are the next area.
 **Running oddities (more).** The shop is a Discard's stall; the failed clones in the north tunnel were "sent down when they weren't
 somebody"; the dark map is lit by lamps, so what stands in their light is lit (smoke test).
+
+## Facts from chapter 12 (the Vats)
+
+**The place.** Down the teal-ringed hatch: eight numbered rows of tanks, dark but for the tanks' own light, a terminal, a trolley of jars,
+one tank broken from inside. A west and an east wing, each with a coolant valve on the wall. The shutter to row nine is in the east wing
+and was locked because the hatch logged Seven's hand. Row nine: the bright tank (Subject 39, no name yet), Template P 39, Template B 39,
+Mum's tank (third from the bright one), the reset terminal, a drain as wide as a cart, and a lift: VATS, ARCHIVE, SURFACE.
+**Numbers.** Thirty-seven were reset before you; you are the thirty-eighth; iteration 39 is growing. All of them are still asleep.
+**The Thirty-Seven.** Everyone who was reset was poured down row nine's drain and stayed there. It is beaten and gone back down; the water
+runs clear.
+**Hilde.** Free since `hilde_free`. Her reset stopped at 74 per cent: she lost the inn, the feast and how to make stew, not her family. She
+knows Dad is dead (you told her). She walks with you from here on, in the story only.
+**Who knows what now.** Hilde saw the Archive on the way down: Captain Vess showed her a room of shelves, "That's your husband, madam.
+All of him." Seven says every Hearthvale is written down there. Not yet known: what the surface is.
+**The dome from above** (the ring's window and telescope) is one valley that agrees with the signposts: the burnt town in the middle, the
+river west, the Fields east, the hill north, the Wyrmwood south.

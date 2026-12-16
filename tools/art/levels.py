@@ -928,7 +928,7 @@ def row_nine():
     things = [("vat_bright", 88, 140), ("vat_pip", 136, 140), ("vat_bram", 184, 140), ("vat_hilde", 232, 140),
               ("reset_terminal", 280, 146), ("drain", 376, 236), ("lift", 512, 126)]
     people = [("seven_row", "undercroft/characters/seven_west.png", 306, 168),
-              ("hilde_row", "hearthvale/characters/hilde_south.png", 250, 178),
+              ("hilde_row", "hearthvale/characters/hilde_south.png", 262, 166),
               ("tank_drained", "vats/tank_drained.png", 232, 130), ("lift_open", "vats/lift_open.png", 512, VATS_WALL + 2)]
     foes = [("thirty_seven", "vats/mass_of_iterations.png", 376, 214)]
     level = Level(s, people, spawn=(40, 180), exits=[(4, 180, "vats", "row_nine")], things=things, foes=foes)

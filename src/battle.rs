@@ -376,6 +376,11 @@ fn scale(f: &rules::Fighter) -> f32 {
     }
 }
 
+/// The left edge for a caption `w` wide that would start at `x`, moved as little as keeps all of it on the screen.
+fn on_screen(x: f32, w: f32, v: &View) -> f32 {
+    x.min(v.right() - w - 2.0).max(v.left() + 2.0).round()
+}
+
 /// How tall a fighter stands on screen, once scaled (the crown included).
 fn height(f: &rules::Fighter) -> f32 {
     scale(f)
@@ -549,7 +554,7 @@ fn draw(
                 let w = font::width(&text) + 8.0;
                 // above the head, but never under the log at the top (a tall boss reaches it)
                 let top = (feet.y + tall + 16.0).min(v.top() - LOG_CLEAR);
-                let p = ui::panel(&mut commands, holder, Vec2::new((feet.x - w / 2.0).round(), top), Vec2::new(w, 13.0), 3.0);
+                let p = ui::panel(&mut commands, holder, Vec2::new(on_screen(feet.x - w / 2.0, w, &v), top), Vec2::new(w, 13.0), 3.0);
                 let color = if fight.danger(i) { ui::FLAME } else if f.staggered { ui::GOLD } else { ui::BONE };
                 font.spawn(&mut commands, p, &text, Vec2::new(4.0, -3.0), color, None);
                 if i == b.target && fight.foes().count() > 1 {
@@ -1102,6 +1107,29 @@ fn effects(commands: &mut Commands, holder: Entity, fight: &Fight, bt: &rules::B
 
 #[cfg(test)]
 mod tests {
+    /// What a foe is about to do is read off its caption: all of it is on an upright phone's screen, for every move of
+    /// every foe, wherever the foe stands (the Thirty-Seven's ran off the right edge).
+    #[test]
+    fn every_caption_fits_an_upright_phone() {
+        let v = View { w: 234.0, h: 506.0 };
+        for id in rules::FIGHTS {
+            let mut story = Story { name: "Rowan".into(), class: Some(crate::story::Class::Fighter), ..default() };
+            story.flags.insert("pip_joined".into());
+            let mut fight = Fight::new(id, &story);
+            for step in 0..12 {
+                for i in fight.foes().map(|(i, _)| i).collect::<Vec<_>>() {
+                    fight.fighters[i].step = step;
+                    let Some(text) = fight.intent_text(i) else { continue };
+                    let w = font::width(&text) + 8.0;
+                    for x in [v.left(), 0.0, v.right()] {
+                        let left = on_screen(x - w / 2.0, w, &v);
+                        assert!(left >= v.left() && left + w <= v.right(), "{id}: {text:?} is {w} wide");
+                    }
+                }
+            }
+        }
+    }
+
     /// Every way a fight starts in play (a tap on a foe, the end of a talk, the debug order) writes `StartFight` and
     /// nothing else; only this plugin sets `Mode::Battle` (a second set re-enters Battle and clears the fight, so
     /// fights could not start from play). Guards the other sources.

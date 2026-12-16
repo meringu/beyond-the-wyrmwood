@@ -66,3 +66,10 @@ every fight winnable by every class (sensibly and as the playtest plays), the se
 - **Drones are easy trash fights** (lean: keep; the sentry is the test).
 - **The ring is a straight walkway, not a curve** (lean: keep, the map is a strip of it).
 - **The Vats and Hilde's hold are named before they exist** (lean: keep; `Absent` until the Undercroft's chapters).
+
+## After Henry's play (2026-12-16)
+
+- The dome was stitched from separate maps and the seams showed. It is now the burnt town's own map with one valley drawn on round it, ash
+  fading into green (`ring.py` `land()`).
+- The window, the telescope and the consoles missed taps: see "Taps, everywhere" in [chapter 12](chapter-12.md). The telescope now shows
+  the dome as the window does, whatever its OUT OF ORDER card says.

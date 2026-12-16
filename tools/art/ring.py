@@ -63,8 +63,11 @@ def land():
     cols, rows = LAND
     tx, ty = TOWN
     rough, fine = noise(5, 9), noise(8, 4)
-    wobble = lambda y: round(2.2 * math.sin(y / 7) + 1.3 * math.sin(y / 3.1))
     street = ty + STREET
+
+    def wobble(y):   # it runs straight where the road crosses
+        y = street + math.copysign(max(abs(y - street) - 7, 0), y - street)
+        return round(2.2 * math.sin(y / 7) + 1.3 * math.sin(y / 3.1))
     river = lambda x, y: 27 + wobble(y) <= x <= 31 + wobble(y) and not street - 1 <= y <= street + 3
     fields = [(123, 34, 133, 42), (137, 33, 149, 42), (124, 52, 136, 60), (141, 53, 152, 61)]
     crops = lambda x, y: any(a <= x <= c and b <= y <= d for a, b, c, d in fields)
@@ -95,6 +98,12 @@ def land():
         return im.resize((cols * 16, rows * 16), Image.BICUBIC)
     im = Image.composite(wyrm, green, mask(wild))
     im = Image.composite(ash, im, mask(burnt)).convert("RGBA")
+    # the Millrun goes on under the road, and the road goes over on its bridge (the tiles leave a gap there)
+    x0 = (26 + wobble(street)) * 16
+    bank = im.crop((x0, (street + 5) * 16, x0 + 96, (street + 6) * 16))
+    for y in range(street - 3, street + 5):
+        im.paste(bank, (x0, y * 16))
+    im.alpha_composite(T("river/bridge.png"), (x0, street * 16 - 14))
     # the town itself, its ground and everything standing on it
     town = Image.open(os.path.join(MAPS, "burning", "ground.png")).convert("RGBA")
     data = json.load(open(os.path.join(MAPS, "burning.json")))
