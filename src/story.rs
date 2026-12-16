@@ -1443,7 +1443,7 @@ impl Story {
                 Step::Set("curators_out"),
                 Step::Recast,
                 line("Three figures walk out of it. Blue skin, red eyes, a white robe on one, grey armour on the other two. The guards carry rods that glow teal at the tip."),
-                say("Pip", "(whispering) Stay down, stay quiet, and keep very, very still."),
+                say("Pip", "Shh. Stay down, stay quiet, and keep very, very still."),
                 Step::Goal,
             ],
             ("irondoor", "hiding_bush") => vec![
