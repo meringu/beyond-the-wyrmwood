@@ -77,7 +77,7 @@ fn play(r: &mut Run) {
     r.goal("Open the hatch down to the Vats (the end of the north tunnel)").checkpoint("seven");
     r.reload().on("undercroft").present("undercroft", "seven_door", true).present("undercroft", "seven", false);
     r.talk("seven_door").said("right behind you");
-    r.talk("elder").said("He came with you");
+    r.talk("elder").said("He's going with you");
     // the hatch opens on his hand
     r.look("vats_hatch").said("That logs me").has(&["ch11_done"]).present("undercroft", "vats_hatch_open", true);
     r.goal("Go down the hatch to the Vats (the north tunnel)").checkpoint("undercroft-end");

@@ -93,7 +93,7 @@ fn play(r: &mut Run) {
     r.present("row_nine", "hilde_row", true).present("row_nine", "tank_drained", true);
     r.goal("Talk to Mum (row nine)").checkpoint("hilde-free");
     r.reload().on("row_nine").present("row_nine", "hilde_row", true);
-    r.talk("seven_row").said("Ordinary things");
+    r.talk("seven_row").said("helps them remember");
     r.talk("hilde_row").said("what goes in it").said("Where's your father").said("on a shelf").has(&["hilde_met"]);
     r.talk("hilde_row").said("It was carrots");
     r.talk("seven_row").said("She said thank you");
@@ -105,6 +105,6 @@ fn play(r: &mut Run) {
     r.look("lift").said("not yet");
     // and back up to the camp, both ways
     r.travel("undercroft").on("undercroft");
-    r.talk("elder").said("more than you took");
+    r.talk("elder").said("came back with your mother");
     r.travel("row_nine").on("row_nine");
 }

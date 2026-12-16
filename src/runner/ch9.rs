@@ -44,7 +44,7 @@ fn play(r: &mut Run) {
     r.present("irondoor", "straggler_down", false).present("irondoor", "door_open", false);
     r.checkpoint("straggler");
     r.reload().on("irondoor").foe("straggler", true).goal("Get past the Curator at the door (the Iron Door)");
-    r.bump("grey_door").said("isn't going to start");
+    r.bump("grey_door").said("won't open for you");
     r.look("scanner").said("It isn't for you");
     // he won't let you by: the fight (Pip beside you), then he lies where he fell
     r.look("iron_door").said("Halt").said("Curator's rod").has(&["straggler"]).foe("straggler", false);
@@ -63,7 +63,7 @@ fn play(r: &mut Run) {
 
     // the corridor
     r.go("grey_door").on("corridor").said("smells of nothing").has(&["corridor_seen"]).pip(true);
-    r.said("numbered").said("step on them, in order");
+    r.said("step on them, in order");
     r.goal("Step on the pale squares, one at a time (start with the 1)").checkpoint("corridor");
     r.reload().on("corridor").goal("Step on the pale squares, one at a time (start with the 1)");
     // the next square shines (its marker pulses); the ones done, or not yet due, lie dim
@@ -81,10 +81,10 @@ fn play(r: &mut Run) {
     r.look("plate_3").said("The bright one is the 2");
     r.look("plate_2").said("Template").has(&["flash_2"]).goal("Step on the last square (the 3)").checkpoint("flash-two");
     r.moving("corridor", "plate_2", false).moving("corridor", "plate_3", true);
-    r.look("plate_3").said("Threshold Test").has(&["flash_3"]).lacks(&["ch9_done"]);
+    r.look("plate_3").said("crossed the forest").has(&["flash_3"]).lacks(&["ch9_done"]);
     r.moving("corridor", "plate_3", false).moving("corridor", "plate_1", false);
     r.goal("Go to the sealed door (the east end)").checkpoint("flash-three");
-    r.look("sealed_door").said("end of a sentence").said("the dome").has(&["ch9_done"]);
+    r.look("sealed_door").said("slides open by itself").said("under a dome").has(&["ch9_done"]);
     r.goal("Go through the sealed door (the east end)").checkpoint("corridor-end");
     r.reload().on("corridor").has(&["ch9_done"]);
     // the road back is open both ways: the door, the trail, the burnt town (home is the burnt street now)

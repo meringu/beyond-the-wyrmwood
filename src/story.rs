@@ -819,54 +819,52 @@ impl Story {
             // back at the door after the purge: one Curator was left to lock up
             "irondoor" if self.has("ch8_done") && !self.has("straggler_seen") => vec![
                 Step::Set("straggler_seen"),
-                line("The clearing is as you left it. The door's lights go out, come back and go out again, as if nothing had happened to anybody."),
-                line("One Curator stands in front of the door, alone, a rod in his hand and his back to the trail. He wasn't with the others."),
-                say("Pip", "They leave one behind to lock up. After a purge. Somebody has to put the chairs on the tables."),
-                say("Pip", "I'd like to be funny about that. I've been trying since the town. It won't come."),
+                line("The clearing is as you left it. The grey door is shut, and its lights go out, come back and go out again."),
+                line("One Curator stands in front of it, alone, with a rod in his hand."),
+                say("Pip", "They left one behind to lock up. Your mum's on the other side of him."),
                 Step::Goal,
             ],
             // the long white hall beyond the door
             "corridor" if !self.has("corridor_seen") => vec![
                 Step::Set("corridor_seen"),
-                line("You go in under the grey door, and the cold of the stone is gone at once. Here the air smells of nothing at all."),
-                line("It is one long white hall, and the light comes from everywhere, so nothing in it has a shadow. It runs away east, to a door at its far end."),
-                say("Pip", "It's clean. Nobody's ever been dirty in here. I feel like I should take my boots off."),
+                line("You go in under the grey door. It shuts out the cold and the wind, and the air smells of nothing at all."),
+                line("You are in one long white hall, with a door at the far end, to the east."),
+                say("Pip", "It's so clean. I feel like I should take my boots off."),
                 line("Three pale squares are set in the floor, a long way apart, each with a ring and a number: 1, 2, 3. The 1 is brighter than the others."),
-                say("Pip", "Numbered squares. Somebody wants us to step on them, in order. It's always the numbered ones."),
+                say("Pip", "Numbered squares. I think we're meant to step on them, in order."),
                 Step::Goal,
             ],
             // the long dark walkway beyond the sealed door
             "ring" if !self.has("ring_seen") => vec![
                 Step::Set("ring_seen"),
-                line("The sealed door slides shut behind you, and the cold of the white hall is gone. This is a long dark walkway: a wall on one side, and on the other, glass."),
-                line("A teal light runs along the foot of the wall like a thread. Consoles glow in it, and little planters, every shrub exactly the height of the last."),
+                line("You are on a long dark walkway. There is a wall on one side, and on the other a window, set into the floor."),
+                line("Consoles glow in the dark along the wall, between planters of small neat shrubs."),
                 line("A drone hangs over the walkway, turning its lens slowly from the glass to the wall and back. It hasn't seen you yet."),
-                say("Pip", "Benches. Facing the window. Somebody sat here on purpose and watched. I don't like that anybody did."),
+                say("Pip", "There are benches, facing the window. Somebody sat here and watched us."),
                 Step::Goal,
             ],
             // down the hatch: the Discards' camp
             "undercroft" if !self.has("under_seen") => vec![
                 Step::Set("under_seen"),
-                line("The ladder drops you into a wide concrete tunnel. The air is warm and smells of hay and hot oil, and bulbs on poles are the only light there is."),
-                line("There are teepees made of sheet metal and tarps, a stall, a fire in an oil drum, and a herd of cows, every one with four eyes, chewing."),
-                say("Pip", "Those are Dunn's cows' cousins. They all looked at me at once. Not one of them blinked, and they've got eight chances."),
-                line("People sit round the fire in coats made of other coats. Each has a face you have seen before. None of them looks at you twice."),
-                say("Pip", "That man has Harl's chin. That kid has my ears. My ears, I'd know them anywhere. Nobody here is nobody."),
+                line("The ladder ends in a wide concrete tunnel. It is warm, and it smells of hay and hot oil. Bulbs on poles are the only light."),
+                line("People live here. There are teepees made of sheet metal, a stall, a fire in an oil drum, and a herd of four-eyed cows."),
+                line("You have never met anyone here, but you know their faces. They are the faces of people from Hearthvale."),
+                say("Pip", "She's got Farmer Dunn's nose. That trader's got Harl's chin. And that kid has my ears!"),
                 Step::Goal,
             ],
             // down the second hatch: the cloning tanks
             "vats" if !self.has("vats_seen") => vec![
                 Step::Set("vats_seen"),
                 line("The ladder goes down a long way, into the cold. It smells of salt water, and the only light down here comes from the tanks."),
-                line("They stand in rows, each as tall as a door and full of teal water, and in most of them somebody is asleep."),
-                say("Pip", "That one's got Dunn's hair. So has that one. That's two Dunns, and we've only looked at one wall."),
-                say("Seven", "Rows one to eight are spares. They've never been awake. Row nine is the queue. It's behind the shutter, in the east wing."),
+                line("They stand in rows, as tall as doors, full of teal water. Somebody is asleep in nearly every one. This is where everyone in Hearthvale was grown."),
+                say("Pip", "That one's Farmer Dunn. So is that one. That's two Dunns, and we've only looked at one wall."),
+                say("Seven", "These are spares. They've never been awake. Your mother is in row nine, behind the shutter, in the east wing."),
                 Step::Goal,
             ],
             "row_nine" if !self.has("row_seen") => vec![
                 Step::Set("row_seen"),
-                line("Row nine is a single row along one wall. The first tank has its lamp on, brighter than the rest. The three after it have somebody in them."),
-                say("Seven", "Third from the bright one. I'll let the water out when you get there. You should be the first thing she sees. I'm told I'm a lot."),
+                line("Row nine is a single row along one wall. The first tank has its lamp on, brighter than the rest. There is somebody in it, and in the next three."),
+                say("Seven", "She's the third one along from the bright one. Go to her tank, and I'll let the water out."),
                 Step::Goal,
             ],
             // the burnt town, first seen at first light from the south road
@@ -892,9 +890,9 @@ impl Story {
             // back up the trail after the burnt town: nobody runs
             "wyrmwood" if self.has("ch8_done") && !self.has("return_seen") => vec![
                 Step::Set("return_seen"),
-                line("You go back up the trail the way you ran it down. Neither of you runs now. The mushroom rings are where they were, and the dead tree with the B cut in it, and none of it looks any different."),
-                say("Pip", "I keep thinking the town will be back when I look behind us. I've looked four times. It's very consistent about not being there."),
-                say("Pip", "East, past the stones. There'll be somebody at that door. There's always somebody. I'd like to meet them."),
+                line("You go back up the trail you ran down last night. Neither of you runs now."),
+                say("Pip", "I keep looking behind us, in case the town's back. It isn't."),
+                say("Pip", "East, past the stones. That's where they took your mum. So that's where we're going."),
                 Step::Goal,
             ],
             "wyrmwood" if !self.has("wyrm_seen") => vec![
@@ -981,7 +979,7 @@ impl Story {
             "north" => vec![say("Guard", "The Old Mine is closed. For your safety. Move along, small... villager.")],
             "under_hatch" if self.has("hatch_open") => return None,
             "under_hatch" => vec![
-                line("The hatch is shut flush with the floor, ringed in yellow. NO SUBJECTS, it says again, in case you hoped."),
+                line("The hatch is shut. NO SUBJECTS, it says."),
             ],
             "vats_ladder" if self.has("ch11_done") => return None,
             "vats_ladder" => vec![line("The hatch is shut, ringed in teal paint. The plate beside it wants a Curator's hand.")],
@@ -989,11 +987,11 @@ impl Story {
             "row_nine" => self.shutter(),
             "ring_door" if self.has("ch9_done") => return None,
             "ring_door" => vec![
-                line("The sealed door is shut flush with the wall, and the pale squares come first."),
+                line("The sealed door is shut. Step on the pale squares first."),
             ],
             "grey_door" if self.has("door_open") => return None,
             "grey_door" => vec![
-                line("The grey door is shut. It has no handle and no hinges, and it doesn't know you, and it isn't going to start."),
+                line("The grey door is shut. It has no handle and no hinges, and it won't open for you."),
                 say("Pip", "I'm not asking it twice."),
             ],
             "tangle" if self.has("ch6_done") => return None,
@@ -1336,16 +1334,16 @@ impl Story {
             ];
         }
         vec![
-            line("Dad is propped against the wall of what was home, his coat burnt through. He is almost smiling, the way he does when the soup is bad and Mum is watching."),
-            say("Bram", "There you are. I told myself you'd be back. Nobody comes back, they say. I never believed that one."),
+            line("Dad is propped against the wall of what was home, his coat burnt through. He sees you, and almost smiles."),
+            say("Bram", "There you are. I told myself you'd come back. Everyone else said you wouldn't."),
             say("Pip", "Bram. Hold on. There must be someone, there must be water, I'll..."),
             say("Bram", "Pip. Good lad. Stay with them. All the way, whatever it costs."),
-            say("Bram", "They came at first light. The guards, all of them, the ones on the roads. They took their faces off like hats. Captain Vess did it first."),
-            say("Bram", "Your mother. They carried her out of the inn, alive. 'For reset,' Vess said. They want her whole. I couldn't hold the door. I never can."),
+            say("Bram", "They came at first light. It was the guards. They took their faces off like hats, and they were blue underneath. Captain Vess did it first."),
+            say("Bram", "Your mother's alive. They carried her out of the inn. 'For reset,' Vess said. I couldn't hold the door."),
             choose(vec![
                 (
                     "Where did they take her?",
-                    vec![say("Bram", "The grey door in the hill. Past the trees that say don't. I've dreamed it every night, and never known why.")],
+                    vec![say("Bram", "The grey door in the hill. I've dreamed about it every night, and never known why.")],
                 ),
                 (
                     "Stay with me, Dad.",
@@ -1355,11 +1353,11 @@ impl Story {
                     ],
                 ),
             ]),
-            say("Bram", "I've stood in a street like this before. Not this one. I don't know how I know. Some of me has been here every time."),
-            say("Bram", "Don't come back to this. There's nothing here to come back to. Go through the door, and find her."),
+            say("Bram", "I've seen this town burn before. I don't know how. Some of me has been here every time."),
+            say("Bram", "There's nothing left here for you. Go through that door, and find her."),
             say("Bram", "Proud of you. Both of you. Don't tell your mother I said so. She'd only say 'about time'."),
-            line("His hand opens. His head rests back against the logs. He doesn't say anything else, and you wait, a long time, for him to."),
-            say("Pip", "He knew. The whole time, some of him knew, and he sat at that table every day anyway. For you."),
+            line("His hand opens, and his head rests back against the logs. You wait a long time, but he doesn't say anything else."),
+            say("Pip", "Some of him always knew. And he stayed at that table every day anyway, for you."),
             Step::Set("bram_gone"),
             Step::Set("ch8_done"),
             Step::Goal,
@@ -1372,14 +1370,14 @@ impl Story {
     fn corridor(&self, thing: &str) -> Vec<Step> {
         match thing {
             "plate_1" if !self.has("flash_1") => vec![
-                line("You step onto the 1, and the hall goes white. It comes back to you, all at once, like a memory you didn't know you had. This is how you were made."),
+                line("You step onto the 1, and the hall goes white. A memory comes back to you, one you didn't know you had. This is how you were made."),
                 Step::Flash("textures/corridor/flash_1.png"),
-                line("Water, and cold, and a light from above. Something presses on all of you from the outside, softly, like a hand."),
-                line("A voice, flat and polite, from nowhere: \"Subject thirty-eight. Waking. Eyes open on day one, as expected.\""),
-                line("You are very small, and then you are not. Tubes. A number on the glass, backwards from the inside: 38."),
+                line("You are floating in cold water, in a glass tank, with a light above you."),
+                line("A voice says: \"Subject thirty-eight is waking. Eyes open on day one, as expected.\""),
+                line("There is a number on the glass, backwards from the inside: 38. The subject is you."),
                 Step::Flash(""),
-                line("The hall comes back. White floor, white wall, and your own breath."),
-                say("Pip", "That was you, in the tank. I saw it too. Don't look at me. I'm busy counting something else."),
+                line("The hall comes back."),
+                say("Pip", "I saw it too. You weren't born. They grew you, in a tank. ...They'll have grown me as well, won't they."),
                 Step::Set("flash_1"),
                 Step::Goal,
             ],
@@ -1387,14 +1385,13 @@ impl Story {
                 line("The 2 is only a square, for now. The bright one is the 1, back along the hall."),
             ],
             "plate_2" if !self.has("flash_2") => vec![
-                line("You step onto the 2, and the hall goes white again. Another memory comes back, further on."),
+                line("You step onto the 2, and the hall goes white again. The next memory comes back."),
                 Step::Flash("textures/corridor/flash_2.png"),
-                line("Three tanks in a row, and you are the one in the middle. The other two are older. A man with Dad's shoulders. A woman with Mum's hands."),
-                line("The voice: \"Template B. Template H. Combined, with the usual allowances. Subject to be named at sixteen. Sixteen years of memories loaded.\""),
-                line("Sixteen years of mornings. The bed, the fire, the soup. You remember every one of them, and you remember them all at once."),
+                line("Three tanks stand in a row, and you are in the middle one. In the others are a man with Dad's shoulders and a woman with Mum's hands."),
+                line("The voice: \"Template B and Template H, combined. Load the subject with sixteen years of memories. It can be named when it wakes.\""),
+                line("The bed, the fire, the soup: sixteen years of mornings. You remember every one, and none of them happened."),
                 Step::Flash(""),
-                line("The hall. White. The place where your memory should have a floor."),
-                say("Pip", "Loaded. That's a word for a cart, not a person. I remember my whole life. I remember it a bit too neatly."),
+                say("Pip", "Then we weren't children together. We just remember it. ...I'm still keeping it."),
                 Step::Set("flash_2"),
                 Step::Goal,
             ],
@@ -1406,14 +1403,14 @@ impl Story {
                 }),
             ],
             "plate_3" if !self.has("flash_3") => vec![
-                line("You step onto the 3. White, and then dark, and the last of it comes back: rows and rows."),
+                line("You step onto the 3. The last memory is of a dark room, full of tanks."),
                 Step::Flash("textures/corridor/flash_3.png"),
-                line("Tanks, in rows, going back and back. Most are empty and some are broken. Each has a number on its glass: one, two, three."),
-                line("The voice: \"Iterations one to thirty-seven: compromised, purged, reset. Iteration thirty-eight: Threshold Test failed. Subject crossed the forest. Reset pending.\""),
-                line("The last tank is the only one with its light on. It has your number on it, and a space beside it for the next."),
+                line("They go back in rows, most of them empty, some of them broken. Each has a number on its glass: one, two, three, all the way to yours."),
+                line("The voice: \"Hearthvale one to thirty-seven: a subject crossed the forest. Burned, and grown again. Hearthvale thirty-eight: the subject has crossed the forest.\""),
+                line("Only the last tank is lit. It has your number on it: 38."),
                 Step::Flash(""),
-                say("Pip", "Thirty-seven. They grew the town thirty-seven times before us, and burned it every time."),
-                say("Pip", "Your dad said some of him had been there every time. I thought he was being sad. He was being exact."),
+                say("Pip", "They've grown Hearthvale thirty-seven times before us. Every time somebody left, they burned it and started again."),
+                say("Pip", "Your dad said some of him had been there every time. He was right. They grew him every time."),
                 Step::Set("flash_3"),
                 Step::Goal,
             ],
@@ -1421,14 +1418,13 @@ impl Story {
                 line("The square is just a square now. You have remembered what it had to show."),
             ],
             "sealed_door" if !self.has("flash_3") => vec![
-                line("A tall white door in the white wall, shut flush, with no handle and no seam. It isn't for you yet. Step on the pale squares first."),
+                line("A tall white door with no handle, shut. It isn't for you yet. Step on the pale squares first."),
             ],
             "sealed_door" if !self.has("ch9_done") => vec![
-                line("You walk the length of the hall. The sealed door is white too, with one thin teal seam down the middle. It doesn't look like a door. It looks like the end of a sentence."),
-                line("It opens when you are a pace away, as though it had expected you since the first tank. It had."),
-                line("Beyond it the dark goes on, and a long way down in the dark, small and round and green, is something you know."),
-                say("Pip", "That's the dome. That's all of it, the town and the Fields and the forest, in a bowl. Somebody has been looking at it from up here."),
-                line("Whatever you were told you were, you aren't that any more. You were grown. You are going on anyway, through the door."),
+                line("The sealed door has one thin teal line down the middle. When you are a step away, it slides open by itself."),
+                line("Beyond it is a dark walkway. A long way below, small and round and green, is something you know."),
+                say("Pip", "That's Hearthvale. That's the Fields, and the forest. It's all under a dome. We lived under a dome."),
+                line("They grew you, and they thought that meant they could keep you. You go through the door."),
                 Step::Set("ch9_done"),
                 Step::Goal,
             ],
@@ -1448,53 +1444,52 @@ impl Story {
                     "You walk to the edge of the glass and look down."
                 }),
                 Step::Flash("textures/ring/flash_dome.png"),
-                line("Far below, in a bowl of its own light, is everything. The Fields in their squares. The blue thread of the Millrun. The Wyrmwood. And in the middle, still smoking, a black scar where a town was."),
-                line("It is smaller than you thought. You could cover it with both hands. Round its rim runs a faint grid, the one you saw at dusk and never asked about."),
+                line("Far below, under a dome of glass, is everywhere you have ever been: the Fields, the Millrun, the Wyrmwood. In the middle, still smoking, is a black scar where the town was."),
+                line("It is tiny. You could cover it with both hands."),
                 Step::Flash(""),
-                say("Pip", "That's all of it. The whole world, in a bowl. I always said the sun set in the wrong place. Everyone said, Pip, it's just the north."),
-                say("Pip", "And that pale line at the edge is the grey wall at the bottom of the mine. It was never the mine's wall. It was the bowl's."),
-                line("You were told the world was big, and the forest was the end of it. It is the size of a bowl, and the forest was the part they were afraid of."),
+                say("Pip", "That's the whole world. I always said the sun set in the wrong place. It wasn't the sun. It was a lamp."),
+                say("Pip", "And the grey wall at the bottom of the mine was the edge of the dome. We stood right next to it."),
                 Step::Set("window_seen"),
                 Step::Goal,
             ],
             "window" => vec![
-                line("The dome, small and green and turning on nobody's say-so, with a black scar in the middle. You've seen it. Looking again doesn't change it."),
+                line("The dome, small and green, with a black scar in the middle. Looking again doesn't change it."),
                 say("Pip", "Don't look at the scar. Look at the Fields. They're still in their squares."),
             ],
             "console_1" | "console_2" | "console_3" if self.has(thing) => vec![
-                line("The console has nothing new to say. You have read it, and it knows."),
+                line("You have read this one."),
             ],
             "console_1" => vec![
-                line("A timetable, in flat type. DAWN: THE BARD SINGS (ONE SONG). NOON: THE MAYOR COUNTS (SIXTY-FOUR). DUSK: THE FARMER LOSES A COW (ONE). Every line has a tick, except one, in red: SUBJECT 38 LEFT THE SCHEDULE."),
-                line("Beside the number, in the margin, somebody has typed a name instead: {name}. It is the only name on the whole screen."),
-                say("Pip", "Somebody up here has been calling you something other than a number. I'd like to meet them. I'd also like to be careful."),
+                line("A timetable for Hearthvale. DAWN: THE BARD SINGS. NOON: THE MAYOR COUNTS (SIXTY-FOUR). DUSK: THE FARMER LOSES A COW. Every line is ticked but one: SUBJECT 38 LEFT THE SCHEDULE."),
+                line("Subject 38 is you. Beside the number somebody has typed a name: {name}. It is the only name on the screen."),
+                say("Pip", "Somebody up here knows your name. And they wrote it down, instead of the number. Why would they do that?"),
                 Step::Set("console_1"),
                 Step::Then(|s: &Story| s.console_alarm()),
             ],
             "console_2" => vec![
-                line("THRESHOLD TEST. PURPOSE: to learn what made the old humans leave their caves, and whether it can be kept from spreading. METHOD: raise a settlement from templates. Forbid the forest. Record who crosses."),
-                line("RESULT: thirty-seven crossed. Thirty-seven reset. Note: some of Template B crossed first, in every one."),
-                say("Pip", "They're not curious. Curious people don't wipe the data every time. They're frightened of what they'd find."),
+                line("THE THRESHOLD TEST. Long ago, humans left their caves and walked across the whole world. We wish to know why. So: grow a village. Forbid the forest. See who leaves."),
+                line("RESULT: thirty-seven villages. Someone left every one. Thirty-seven reset. Note: it is often a Template B."),
+                say("Pip", "So that's what we were for. They wanted to see if we'd leave. And when we do, they burn it, because it frightens them."),
                 Step::Set("console_2"),
                 Step::Then(|s: &Story| s.console_alarm()),
             ],
             "console_3" => vec![
-                line("RESET QUEUE. SUBJECT H, template, adult, taken alive from the inn. Held below the ring, in the Vats, for reset. Access: the maintenance hatch, east end of the ring."),
-                say("Pip", "Your mum. Held, not gone. A name in a queue. Right. Right, then. We know where the queue is."),
+                line("RESET QUEUE. SUBJECT H, FROM THE INN. ALIVE. TO HAVE HER MEMORY WIPED. Held in the Vats, under the ring. Way down: the maintenance hatch, east end."),
+                say("Pip", "Subject H. Hilde. That's your mum! She's alive, and she's right below us. We need that hatch."),
                 Step::Set("console_3"),
                 Step::Then(|s: &Story| s.console_alarm()),
             ],
             "viewer" => vec![
-                line("The telescope, with its card: OUT OF ORDER. It works. Through it you can see one burnt roof at a time. The stand is worn smooth, like a step, and the eyepiece is warm."),
-                say("Pip", "Somebody's been using it. A lot. And they put the card up so nobody else would."),
+                line("The telescope, with its card: OUT OF ORDER. It works. Through it you can see one burnt roof at a time. The eyepiece is warm."),
+                say("Pip", "Somebody's been using it. And they put the card up so nobody else would."),
             ],
             "planter" => vec![
-                line("A planter of small, perfect shrubs, each exactly the height of the last. Not one leaf is out of place, and not one is dead."),
-                say("Pip", "Nothing real is this tidy. Even the weeds in Hearthvale were untidy on purpose."),
+                line("A planter of small, perfect shrubs, each exactly the height of the last."),
+                say("Pip", "Even the weeds in Hearthvale were like this. I thought we were just tidy."),
             ],
             "hatch" if self.has("sentry") => vec![
-                line("You get your fingers under the lip of the hatch and heave. It comes up on a ladder going down, warm orange light, a smell of hay and hot metal, and from a long way off, a cow."),
-                say("Pip", "That was a cow. Don't tell me it wasn't. Somebody down there keeps cows."),
+                line("You heave the hatch open. A ladder goes down into warm orange light. It smells of hay, and from a long way off comes the sound of a cow."),
+                say("Pip", "That was a cow. Who keeps cows down there?"),
                 Step::Set("hatch_open"),
                 Step::Set("ch10_done"),
                 Step::Recast,
@@ -1505,7 +1500,7 @@ impl Story {
             ],
             "hatch" => vec![
                 line("A square hatch in the floor at the east end, ringed in yellow paint, shut. MAINTENANCE, it says. NO SUBJECTS."),
-                say("Pip", "Subjects not permitted. That's us. I've never been more flattered."),
+                say("Pip", "No Subjects. That's us. I've never been more flattered."),
             ],
             _ => vec![],
         }
@@ -1517,7 +1512,7 @@ impl Story {
         match thing {
             "cow_1" | "cow_2" | "cow_3" => vec![
                 line("A cow, chewing. It has four eyes, two over two, and every one of them is looking somewhere different."),
-                say("Pip", "Vet Hollis said four eyes was perfectly normal. He said it too fast. He knew."),
+                say("Pip", "Vet Hollis said four eyes was perfectly normal. He said it very fast."),
             ],
             "teepee" => vec![
                 line("A teepee made of sheet metal and blue tarp, stitched with wire. The door flap is a road sign, bolted on upside down: HEARTHVALE 3 MILES."),
@@ -1528,20 +1523,19 @@ impl Story {
                 Step::Rest,
             ],
             "hay" => vec![
-                line("Crates of hay, stencilled: COW, 4-EYED (40). Somebody up there ordered the feed and never asked who it was for."),
+                line("Crates of hay, stencilled: COW, 4-EYED (40). The cows were a mistake too, and somebody still sends them dinner."),
             ],
             "vats_hatch" if self.has("seven_met") => vec![
-                line("Seven lays his hand on the plate by the hatch. It reads him, and thinks, and the ring round the hatch goes from slate to teal."),
-                line("The lid lifts on a ladder going down, cold light and a smell like salt water, and from a long way off a pump, slow and steady."),
-                say("Seven", "That logs me. Everyone who looks at the log will know who it was. I'm going to be sick in a minute, and then I'm coming."),
-                say("Pip", "Row nine, third tank from the bright one. We heard you. We're coming."),
+                line("Seven lays his hand on the plate. The ring round the hatch goes from slate to teal."),
+                line("The lid lifts. A ladder goes down into cold light and the smell of salt water."),
+                say("Seven", "That logs me. Now they know whose side I'm on. I feel sick. I'm coming with you."),
+                say("Pip", "Row nine, third tank from the bright one. Let's get your mum."),
                 Step::Set("ch11_done"),
                 Step::Recast,
                 Step::Goal,
             ],
             "vats_hatch" => vec![
                 line("A hatch in the floor at the end of the tunnel, ringed in teal paint, shut. A small plate by it wants a Curator's hand."),
-                say("Pip", "We know one Curator. He's a bit shy. Don't hurt him."),
             ],
             _ => vec![],
         }
@@ -1557,9 +1551,9 @@ impl Story {
         if !self.has("shutter_seen") {
             return vec![
                 line("A steel shutter with a 9 over it, down to the floor. The plate beside it says: TECHNICIAN SEVEN. ACCESS WITHDRAWN."),
-                say("Pip", "They've read the log, then. He opened one hatch. One."),
-                line("Two coolant lines run along the floor to it, one from each wing, and the pressure in them holds it down. Each has a valve on the wall."),
-                say("Pip", "So we switch off the cold, and the door gives up. My favourite kind of door."),
+                say("Pip", "They've locked Seven out already. He only opened one hatch!"),
+                line("Two pipes run to the shutter, one from each wing, and the pressure in them holds it shut. Each has a valve on the wall."),
+                say("Pip", "So we shut both valves, and the shutter opens."),
                 Step::Set("shutter_seen"),
                 Step::Goal,
             ];
@@ -1583,10 +1577,10 @@ impl Story {
                 if s.shutter_up() {
                     vec![
                         line("In the east wing something heavy lets go. The shutter rattles up into the wall and stays there."),
-                        say("Pip", "Row nine. Third from the bright one. I've been saying it in my head since the fire."),
+                        say("Pip", "That's it! Row nine. Third tank from the bright one."),
                     ]
                 } else {
-                    vec![say("Pip", "One. The other one's in the other wing. Of course it is. Nobody ever puts them together.")]
+                    vec![say("Pip", "That's one. The other one's in the other wing.")]
                 }
             }),
             Step::Goal,
@@ -1639,36 +1633,36 @@ impl Story {
         match thing {
             "vat_bright" => vec![
                 line("The tank with its lamp on. Asleep in it is somebody with your hair and your ears. The card says SUBJECT 39, and the space for a name is empty."),
-                say("Pip", "It's you. It's the next you. They didn't even wait for you to be finished with."),
+                say("Pip", "It's you. It's the next you, for the next town. They've started already."),
             ],
             "vat_pip" => vec![
-                line("Red hair, drifting. The card says TEMPLATE P, 39."),
-                say("Pip", "Is that what I look like asleep? With my mouth open? Sixteen years, {name}. You could have said."),
+                line("Red hair, drifting in the water. The card says TEMPLATE P, 39."),
+                say("Pip", "That's me. Do I really sleep with my mouth open? You could have said, {name}."),
             ],
             "vat_bram" => vec![
                 line("A big man, asleep, with Dad's shoulders and none of his scars. The card says TEMPLATE B, 39."),
-                say("Pip", "It isn't him. He hasn't done any of it yet."),
-                line("He doesn't wake. You stand there for a while anyway."),
+                say("Pip", "It looks like him. But he's never met you. It isn't him."),
+                line("You stand there for a while anyway."),
             ],
             "reset_terminal" if self.has("hilde_free") => vec![
                 line("SUBJECT H. RESET STOPPED AT 74 PER CENT. The list under it has stopped too, one line above FAMILY."),
             ],
             "reset_terminal" => vec![
                 line("SUBJECT H. RESET 74 PER CENT. REMOVED: THE INN. THE FEAST. HOW TO MAKE STEW. NEXT: FAMILY (2)."),
-                say("Pip", "Next. It says next. So it hasn't yet."),
+                say("Pip", "They're taking her memories out, one at a time. Family's next. That's us! We're not too late."),
             ],
             "drain" if self.has("thirty_seven") => vec![
                 line("The grate is back in its place, with clear water running away under it. Nothing is breathing down there now."),
             ],
             "drain" => vec![
-                line("A grate in the floor as wide as a cart. Every tank in the Vats empties into it. Put your ear to it and something down there is breathing, not quite in time."),
+                line("A grate in the floor, as wide as a cart. Every tank in the Vats empties into it. Something down there is breathing."),
             ],
             "vat_hilde" if self.has("hilde_free") => vec![line("An empty tank. The card still says SUBJECT H.")],
             "vat_hilde" if self.has("thirty_seven") => vec![
                 line("The last of the water runs out and the glass slides up. Mum falls forward, and you catch her. She is very cold, and she holds on."),
                 Step::Set("hilde_free"),
                 Step::Recast,
-                say("Pip", "Hello. It's Pip. You know Pip. Please know Pip."),
+                say("Pip", "Hilde? It's Pip. Please remember Pip."),
                 Step::Goal,
             ],
             "vat_hilde" if self.has("drain_started") => vec![
@@ -1676,9 +1670,9 @@ impl Story {
             ],
             "vat_hilde" => vec![
                 line("Mum. Asleep in teal water, in her apron, with her hair come loose. The card says SUBJECT H, RESET IN PROGRESS."),
-                say("Seven", "I'm stopping it. There. Now I'm letting the water out. It goes down the drain in the floor, where everything goes. And then... oh."),
-                line("Hands come up through the grate. Too many hands. What climbs out after them is a heap of people nobody finished, and it has Dad's hair, and Dunn's, and yours."),
-                say("Seven", "It's the ones who were reset. All thirty-seven times. They were poured away down there. Nobody told me they'd stayed."),
+                say("Seven", "There, I've stopped the reset. Now I'm letting the water out. It all goes down that drain in the floor, and then... oh. Oh no."),
+                line("Hands come up through the grate. Too many hands. What climbs out is made of people, all stuck together, and it has Dad's hair, and Dunn's, and yours."),
+                say("Seven", "Those are the ones who were poured away. All thirty-seven towns. I didn't know they were still alive down there."),
                 Step::Set("drain_started"),
                 Step::Recast,
                 Step::Goal,
@@ -1687,9 +1681,9 @@ impl Story {
                 line("The lift stands open with its lamp on. There is more to come that way, and not yet."),
             ],
             "lift" if self.has("hilde_met") => vec![
-                line("You press the only button there is, and the doors open on a small bright room. Inside are three more buttons: VATS, ARCHIVE, SURFACE."),
+                line("You press the button, and the doors open on a small bright room with three more buttons: VATS, ARCHIVE, SURFACE."),
                 say("Pip", "Surface. The surface of what?"),
-                say("Seven", "Archive first. Please. I've only ever seen the surface on a warning poster."),
+                say("Seven", "Outside. Really outside. I've only ever seen it on a warning poster. But you need the Archive first. It's on the way."),
                 Step::Set("ch12_done"),
                 Step::Recast,
                 Step::Goal,
@@ -1704,17 +1698,17 @@ impl Story {
     /// Seven in the Vats: the elder's soup (a rest), and where things are.
     fn seven_below(&self) -> Vec<Step> {
         if self.has("hilde_met") {
-            return vec![say("Seven", "She said thank you. To me. I've written it on the slate so I don't lose it.")];
+            return vec![say("Seven", "She said thank you. To me. Nobody's ever said that to me.")];
         }
         if self.has("hilde_free") {
-            return vec![say("Seven", "She's awake. Talk to her. Say ordinary things. Ordinary things hold the rest in place.")];
+            return vec![say("Seven", "She's awake! Talk to her. It helps them remember.")];
         }
         vec![
             say("Seven", "Elder Nine sent soup, in a flask. She said you'd forget to eat. I forgot to say so."),
             line("You and Pip share it. Health and potions restored."),
             Step::Rest,
             say("Seven", if self.has("drain_started") {
-                "That thing is a lot of people and it's very sad and I'd like you to be careful of it."
+                "Please be careful. And be kind to it, if you can."
             } else if self.has("row_seen") {
                 "Your mother is the third from the bright one. I'll let the water out as soon as you're there to catch her."
             } else {
@@ -1729,14 +1723,14 @@ impl Story {
             return vec![say("Hilde", "Carrots. It was carrots. Go on, love. I'm right behind you.")];
         }
         vec![
-            say("Hilde", "You're thin. Have you been eating? I had a stew on. I had a stew on, and I can't think what goes in it."),
-            line("She looks at you for a long moment, and you watch her search for it."),
-            say("Hilde", "{name}. There. There you are. They got as far as the stew. They never got to you."),
+            say("Hilde", "You're thin. Have you been eating? I had a stew on. I can't... I can't remember what goes in it."),
+            line("She looks at you for a long moment, searching your face."),
+            say("Hilde", "{name}. You're my {name}. They took the stew, but they didn't get to you."),
             say("Hilde", "Where's your father?"),
             line("You tell her. It doesn't take long. She keeps hold of your sleeve the whole time."),
-            say("Hilde", "He used to get up in the night and stand at the window. He thought I was asleep. I should have asked him what he was looking at."),
-            say("Hilde", "That captain brought me down here. Vess. He stopped the lift on the way, at a room full of shelves. 'That's your husband, madam,' he said. 'All of him.'"),
-            say("Seven", "The Archive. Every Hearthvale there has ever been is written down in there."),
+            say("Hilde", "He always knew something was wrong. He used to stand at the window at night. I should have asked him what he was looking at."),
+            say("Hilde", "Captain Vess brought me down here. He stopped on the way, at a room full of shelves. He said, 'That's your husband, madam. All of him.'"),
+            say("Seven", "That's the Archive. Everything that ever happened in every Hearthvale is kept there. Every Bram, too."),
             say("Hilde", "Then that's where we're going. I'm not leaving him on a shelf."),
             Step::Set("hilde_met"),
             Step::Goal,
@@ -1747,31 +1741,31 @@ impl Story {
     fn elder(&self) -> Vec<Step> {
         if !self.has("elder_met") {
             return vec![
-                say("Elder Nine", "Another one down the ladder. Sit, sit. Nobody comes down that hatch who meant to. We were all nobody, once."),
+                say("Elder Nine", "Another one down the ladder. Sit, sit. You're safe here. They don't count us any more."),
                 line("She hands you a tin mug of something hot and brown. You and Pip drink it by the fire. Health and potions restored."),
                 Step::Rest,
-                say("Elder Nine", "Discards, they call us. The Curators raise a town from templates. What comes out wrong, or leaves, comes down here."),
-                say("Pip", "You look fine. You look like Farmer Dunn's grandad."),
-                say("Elder Nine", "I am Dunn's grandad, a round or two back. That's what the Test is for, child: raise a town, forbid the forest, and count who crosses."),
-                say("Elder Nine", "Thirty-seven times, they raised it. Whoever crossed was reset, and the ones who got away from the resets are sat round this fire."),
-                say("Elder Nine", "Some of Template B crossed first, every time. You have the look about the eyes."),
-                say("Pip", "There's a woman from the inn. Taken alive. They said the Vats."),
-                say("Elder Nine", "Row nine. The queue runs on Curators' time, and Curators are never late. Go east. A Curator in grey feeds us, and files no report. Ask him."),
+                say("Elder Nine", "The Curators call us Discards. We're from the towns before yours. Some of us were grown wrong, and some of us ran when ours was burned."),
+                say("Pip", "You look just like Farmer Dunn."),
+                say("Elder Nine", "I should. We were grown from the same Dunn. I'm from the ninth town. That's my name, Elder Nine."),
+                say("Elder Nine", "Thirty-seven towns, child, and somebody walked out of every one. The Curators burn the town each time, and they've never once understood it."),
+                say("Elder Nine", "Often it was a Bram. You have his eyes."),
+                say("Pip", "We're looking for a Hilde. They took her alive. She's in the Vats."),
+                say("Elder Nine", "Then she's in row nine, waiting to have her memory wiped. You'll need help. There's one Curator who's kind to us. He's in grey, past the hay, to the east. Ask him."),
                 Step::Set("elder_met"),
                 Step::Goal,
             ];
         }
         if self.has("hilde_free") {
             return vec![
-                say("Elder Nine", "You went down there and came back with more than you took. In thirty-seven rounds nobody has done that. There's soup."),
+                say("Elder Nine", "You went down there and came back with your mother. In thirty-seven towns nobody has done that. There's soup."),
             ];
         }
         if self.has("seven_met") {
             return vec![
-                say("Elder Nine", "He came with you. Well. A Curator who minds the cows is a Curator who can be taught. Go carefully, and come back for the soup."),
+                say("Elder Nine", "He's going with you? Good. He's been wanting to do something brave for years. Come back for the soup."),
             ];
         }
-        vec![say("Elder Nine", "East, past the hay. The one in grey, with the little slate. Don't shout. He doesn't know what to do with it.")]
+        vec![say("Elder Nine", "East, past the hay. The one in grey, with the little slate. Don't shout. He frightens easily.")]
     }
 
     /// Tally's stall: scrap blades and tarp coats, for gold (the same shop as Harl's).
@@ -1779,7 +1773,7 @@ impl Story {
         let mut s = vec![];
         if !self.has("trader_met") {
             s.push(Step::Set("trader_met"));
-            s.push(say("Tally", "Never stolen, only found. Blades from drone casings, coats from tarps. Cash only. Gold, I mean. Gold is the only thing they never reset."));
+            s.push(say("Tally", "Never stolen, only found. Blades from old drones, coats from tarps. I take gold."));
         }
         let mut options: Vec<(String, Vec<Step>)> = vec![];
         if !self.gear.contains("scrap") {
@@ -1789,11 +1783,11 @@ impl Story {
             options.push(("Tarp coat, +12 health (50 gold)".into(), vec![Step::Buy("coat", 50)]));
         }
         if options.is_empty() {
-            s.push(say("Tally", "That's the lot. You've bought me out, and the Curators will think the tunnel was robbed."));
+            s.push(say("Tally", "That's the lot. You've bought me out."));
             return s;
         }
         s.push(Step::Say("Tally", format!("What'll it be? You've got {} gold.", self.gold)));
-        options.push(("Just looking".into(), vec![say("Tally", "Look all you like. Looking is free. It's the only thing down here that is.")]));
+        options.push(("Just looking".into(), vec![say("Tally", "Look all you like. Looking is free.")]));
         s.push(Step::Choose(options));
         s
     }
@@ -1805,17 +1799,17 @@ impl Story {
         }
         if self.has("calf_found") {
             return vec![
-                say("Wick", "You found her! Four of you looking at once, and still she wandered off. Here. It's everything in the tin."),
+                say("Wick", "You found her! Here. It's everything in the tin."),
                 Step::Gold(40),
                 Step::Set("kid_paid"),
             ];
         }
         if self.has("kid_quest") {
-            return vec![say("Wick", "She's still up the north tunnel. Please. She's not clever. She's four-eyed, and none of it helps.")];
+            return vec![say("Wick", "She's still up the north tunnel. Please. She's only little.")];
         }
         vec![
-            say("Wick", "Hey. You fight, don't you? I can tell by how you walk. Like somebody who's lost an argument with a door."),
-            say("Wick", "Clover's gone up the north tunnel, and something's in there that moans. She's a calf. She's got four eyes and no sense."),
+            say("Wick", "Hey. You can fight, can't you? You've got a proper weapon and everything."),
+            say("Wick", "My calf's gone up the north tunnel, and something in there is moaning. She's called Clover. Will you get her?"),
             Step::Set("kid_quest"),
         ]
     }
@@ -1823,14 +1817,13 @@ impl Story {
     /// Seven: a junior Curator who loves the exhibit, and has been watching you for years.
     fn seven(&self) -> Vec<Step> {
         vec![
-            line("A short Curator in grey overalls stands under the lamp, a little slate held to his chest. He jumps when you come up. Then, slowly, he stops looking afraid, and looks glad."),
-            say("Seven", "You came down. You actually came down. I'm Seven. Junior technician, exhibit care. I'm not supposed to be here, or to know you."),
-            say("Seven", "I typed your name in the margin of the schedule. {name}. Every night shift. It's a good name. I've been saying it into the glass for years."),
-            say("Pip", "The telescope. The warm one, with the card on it. That was you."),
-            say("Seven", "The coin ones stop at the dome's edge, so I took the card off and watched the Fields instead. I've named all of you. You're the first who got this far."),
-            say("Seven", "The sentry set off the alarm. Soon they'll know it was a Subject. Sooner, that it was my badge on the ring's door."),
-            say("Seven", "Your mother's in the Vats. Row nine, third tank from the bright one. The hatch at the end of the north tunnel goes down, and it reads a Curator's hand."),
-            say("Seven", "Mine. It logs who opens it, and then I'm finished here. Come on, before somebody reads the log."),
+            line("A short Curator in grey overalls stands under the lamp, holding a slate to his chest. He jumps when he sees you. Then he looks glad."),
+            say("Seven", "It's you. It's really you. I'm Seven. I look after the exhibit. That is, I looked after Hearthvale."),
+            say("Seven", "I typed your name on the schedule. {name}. I'm only supposed to use the number, but you all have names. I've watched you since you woke up."),
+            say("Pip", "The warm telescope, with the card on it. That was you!"),
+            say("Seven", "I never wanted it burned. Nobody asks a junior technician. So I bring these people food, and I don't write it down."),
+            say("Seven", "Your mother is in the Vats, below us. Row nine, the third tank from the bright one. The hatch is at the end of the north tunnel, and it only opens for a Curator's hand."),
+            say("Seven", "I'll open it. It will write down that it was me, and then I can't go back. ...Yes. I'll open it. Come on."),
             Step::Set("seven_met"),
             Step::Recast,
             Step::Goal,
@@ -1843,9 +1836,9 @@ impl Story {
             return vec![];
         }
         vec![
-            line("The console chimes, twice, politely. UNREGISTERED SUBJECT AT TERMINAL. The teal light along the wall goes red."),
-            line("At the east end a panel in the ceiling slides back, and something big and round lets itself down over the hatch, turning its lens slowly towards you."),
-            say("Pip", "That's the polite kind of alarm. I hate the polite kind. The hatch is behind it, isn't it."),
+            line("The console chimes, politely. SUBJECT AT TERMINAL. The teal light along the wall goes red."),
+            line("At the east end a panel slides back in the ceiling, and a big drone lets itself down over the hatch, turning its lens slowly towards you."),
+            say("Pip", "A polite alarm. I hate that more. And now that thing's sitting on our hatch."),
             Step::Set("alarm"),
             Step::Recast,
             Step::Goal,
@@ -2220,25 +2213,25 @@ impl Story {
             ("vats", _) => self.vats(thing),
             ("row_nine", _) => self.row_nine(thing),
             ("irondoor", "iron_door") if self.has("straggler") => vec![
-                line("The door is shut, and it doesn't know your hand. It was made for a hand like his."),
-                say("Pip", "The post. By the door. That plate's the size of a palm."),
+                line("The door is shut. It doesn't know your hand. It was made for a Curator's."),
+                say("Pip", "The post by the door has a plate the size of a hand. And we've got a Curator."),
             ],
             ("irondoor", "iron_door") if self.has("ch8_done") => vec![
-                line("You walk up to the door. The Curator looks round. He has been waiting a long time for somebody to ask what he is doing there, and nobody has."),
-                line("\"Halt. This door is not open to Subjects. Go back to your town,\" he says, and then, because he has been told what the town is now, \"to your... place.\""),
-                say("Pip", "Don't. Don't say it nicely. Don't say a single thing nicely."),
+                line("You walk up to the door, and the Curator looks round."),
+                line("\"Halt. This door is not open to Subjects. Go back to your town,\" he says. Then he remembers there isn't one."),
+                say("Pip", "We haven't got a town. You burned it."),
                 Step::Fight("straggler"),
             ],
             ("irondoor", "scanner") if self.has("door_open") => vec![
-                line("The plate's light has gone steady. The door has what it wanted."),
+                line("The plate's light is steady now. The door has what it wanted."),
             ],
             ("irondoor", "scanner") if self.has("straggler") => vec![
-                line("You take the Curator's hand. It's warm, and heavier than it looks, and you don't look at his face while you do it."),
-                line("You lay it flat on the plate. The plate reads it, and thinks, and the teal on it goes from slow to steady."),
-                line("Somewhere in the cliff something unlocks, and the door begins to grind aside, slowly, like a door with all the time in the world."),
+                line("You take the Curator's hand. It's warm, and heavier than it looks."),
+                line("You lay it flat on the plate. The light on the plate stops blinking and stays on."),
+                line("Something unlocks inside the cliff, and the door begins to grind aside."),
                 Step::Set("door_open"),
                 Step::Recast,
-                say("Pip", "Right. That's open. I'll go first. No, you go first. No. Together, and don't let go of my sleeve."),
+                say("Pip", "I'll go first. No, you go first. No. Together."),
                 Step::Goal,
             ],
             ("irondoor", "scanner") => vec![
@@ -2247,7 +2240,7 @@ impl Story {
             ("hall", "desk") if self.purged() => vec![
                 line("'Ordinary Human Customs, Vol. 2', open at 'Smiling, and When'. In the margin, in small neat writing: SUBJECT CROSSED THE WYRMWOOD. ITERATION 38 COMPROMISED."),
                 line("Under it: PURGE: 64. And a tick, as if it were a shopping list."),
-                say("Pip", "'Subject.' He asked after your mum's stew and he wrote 'subject'."),
+                say("Pip", "The Mayor was one of them. He asked after your mum's stew, and he wrote us down as 'subject'."),
             ],
             (_, "training_dummy") if !self.named() => {
                 vec![line("A training dummy. Elder Wenna said to see her first. It's that kind of village.")]
@@ -2397,15 +2390,15 @@ impl Story {
                 line("You keep your head down and listen."),
                 say("Curator", "Report. Iteration thirty-eight is compromised. Proceed with purging."),
                 say("Curator Guard", "All of it, Curator? The count was sixty-four this morning."),
-                say("Curator", "Two units out of the count have crossed the forest. One reached the stones, and the Warden is down. Sixty-four is not sixty-four."),
+                say("Curator", "Two of them have crossed the forest. They got as far as the stones, and the Warden is down. We burn the town and grow it again."),
                 say("Curator Guard", "Orders?"),
-                say("Curator", "At first light, by the south road. Nothing left standing. Nothing kept. Fire is quickest, and the smoke stays in the dome."),
-                say("Pip", "(whispering) Purging. They mean everyone. They mean Mum."),
+                say("Curator", "At first light, by the south road. Burn all of it."),
+                say("Pip", "(whispering) That's us. They mean us. They're going to burn Hearthvale because of us."),
                 line("They march past the bush, so close the cold comes off their armour. They file away down the trail towards the Wyrmwood. Towards Hearthvale."),
                 line("The door grinds shut behind them. Its lights go back to their slow blink, as if nothing had happened."),
                 Step::Set("ch7_done"),
                 Step::Recast,
-                say("Pip", "We have to get back before them. Now. Don't stop to think. I'll do the thinking later, loudly."),
+                say("Pip", "We have to get home before them. Now. Run."),
                 Step::Goal,
             ],
             ("hearthvale", "warning_sign") => vec![
@@ -2509,44 +2502,44 @@ impl Story {
             "thorns_hollow" => vec![say("Pip", "A thorn beast. It's mostly bush. I feel better about everything now.")],
             "wolves_bog" => vec![say("Pip", "More of them. The trail's quiet now. Quiet is worse.")],
             "straggler" => vec![
-                line("The Curator's rod rolls out of his hand and goes dark. He sits down against the cliff, like a man who has been told to, and doesn't get up again."),
-                say("Pip", "He's breathing. That's good? I don't know what that is. I thought I'd feel something about it."),
+                line("The Curator's rod rolls out of his hand and goes dark. He sits down against the cliff and doesn't get up again."),
+                say("Pip", "He's breathing. I'm glad. I didn't think I would be."),
                 line("One blue hand lies open on the ground, palm up, beside the post by the door."),
-                say("Pip", "That door has no handle. It has a post with a plate on it. The plate wants a hand, and there's a hand."),
+                say("Pip", "The door's got no handle, but that post has a plate on it, the size of a hand. Try his."),
                 Step::Goal,
             ],
             "strays" => vec![
-                line("The last clone folds up on the concrete, and the tunnel is quiet. They were not made to fight. They were made to be somebody, and sent down when they weren't."),
-                say("Pip", "Don't look at their faces. I looked. One of them was almost my cousin."),
+                line("The last clone folds up on the concrete, and the tunnel is quiet. It had a face that never got finished."),
+                say("Pip", "They're like us. They just came out wrong, and nobody looked after them."),
             ],
             "vats_drones" => vec![
-                say("Pip", "Guarding people who are asleep. From whom? From us, I suppose. Fair."),
+                say("Pip", "They were guarding people who are asleep. They should have been guarding them from the Curators."),
             ],
             "vats_west" => vec![
                 line("They go down quietly, side by side, and the wheel on the wall is clear."),
-                say("Pip", "Harl would have liked that one. He'd have given it his spare glove."),
+                say("Pip", "One of those was nearly Smith Harl. I'm sorry, Harl."),
             ],
             "vats_east" => vec![
                 line("What's left of them slides off under the tanks. The wheel on the wall is clear."),
                 say("Pip", "I have some on my boots. I have somebody on my boots."),
             ],
             "thirty_seven" => vec![
-                line("One by one the hands let go of each other. What they were holding together comes apart, and slides away down the drain, and is quiet."),
-                say("Pip", "It wasn't angry. I think it wanted us to stay."),
+                line("One by one the hands let go of each other. It comes apart, slides away down the drain, and is quiet."),
+                say("Pip", "It wasn't angry. I think it was lonely."),
                 line("Behind you the water in Mum's tank is nearly gone."),
                 Step::Goal,
             ],
             "drones_west" => vec![
                 line("The drones' lenses go dark one after the other, and they sink to the floor, humming to themselves."),
-                say("Pip", "Not one word. Not even Halt. I'd call it rude, but I'd say it about whoever owns them."),
+                say("Pip", "I don't think anyone's ever hit one of those before. It looked surprised."),
             ],
             "drones_east" => vec![
                 line("The last drone's lens clouds over and it settles on the glass, a pale ball with a dull red eye."),
-                say("Pip", "Always fewer than you'd think, and then one more. I'm keeping count so you don't have to."),
+                say("Pip", "That's the window side clear. Just don't touch anything that looks like a bell."),
             ],
             "sentry" => vec![
-                line("The big drone's lens cracks across and goes the colour of ash. It sinks onto its side in front of the hatch, and the red light along the ceiling goes back to teal, as though it had never been angry."),
-                say("Pip", "Alarm's off. Back to being polite. Somebody's going to come and look, you know. Not now. Soon."),
+                line("The big drone's lens cracks across, and it sinks onto its side next to the hatch. The red light goes back to teal."),
+                say("Pip", "Somebody will come and look. Let's not be here. The hatch, quick."),
                 Step::Recast,
                 Step::Goal,
             ],
@@ -2929,9 +2922,8 @@ mod tests {
         ("You and Pip crouch behind the bush", Shown::Drawn("textures/irondoor/iron_door.png")),
         ("in the middle of a burning town", Shown::Drawn("textures/burning/fire.png")),
         ("get to use my move", Shown::Said),
-        ("Consoles glow in it", Shown::Drawn("textures/ring/console.png")),
+        ("Consoles glow in the dark", Shown::Drawn("textures/ring/console.png")),
         ("turning its lens slowly from the glass", Shown::Drawn("textures/ring/security_drone.png")),
-        ("turning on nobody's say-so", Shown::Said),
         ("turning its lens slowly towards you", Shown::Drawn("textures/ring/security_drone.png")),
         ("The teal light along the wall goes red", Shown::Said),
         ("warm orange light", Shown::Drawn("textures/ring/hatch_open.png")),
@@ -2939,6 +2931,11 @@ mod tests {
         ("The eyepiece is warm", Shown::Said),
         ("Through it you can see one burnt roof", Shown::Drawn("textures/ring/flash_dome.png")),
         ("The plate beside it says", Shown::Said),
+        ("seen this town burn before", Shown::Said),
+        ("burn all of it", Shown::Said), ("Burn all of it", Shown::Said), ("going to burn Hearthvale", Shown::Said),
+        ("they burn it", Shown::Said), ("burn the town", Shown::Said), ("We burn", Shown::Said),
+        ("The light on the plate stops blinking", Shown::Said),
+        ("Only the last tank is lit", Shown::Drawn("textures/corridor/flash_3.png")),
         ("They have turned round", Shown::Drawn("textures/vats/failed_clone.png")),
         ("You lean on the wheel", Shown::Drawn("textures/vats/valve_shut.png")),
         ("with clear water running away under it", Shown::Said),

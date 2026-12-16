@@ -195,3 +195,18 @@ knows Dad is dead (you told her). She walks with you from here on, in the story 
 All of him." Seven says every Hearthvale is written down there. Not yet known: what the surface is.
 **The dome from above** (the ring's window and telescope) is one valley that agrees with the signposts: the burnt town in the middle, the
 river west, the Fields east, the hill north, the Wyrmwood south.
+
+## How later scenes are written, and what they settled (Henry 2026-12-16)
+
+Henry: the later areas' talk was a little messy; simpler reads better. Every scene from the Iron Door on: says where you are and what you
+see in plain words; gives one fact at a time and says what it means for you; has Pip react once, as a friend would; ends on where to go
+next. No riddles, no closing aphorisms, no joke on top of a joke.
+
+- **You and Pip were grown in tanks**, with sixteen years of memories loaded. You woke on the morning of your naming. Seven has watched you since.
+- **You are grown from Template B (Bram) and Template H (Hilde).** Dad "has been here every time" because they grow a Bram every time.
+- **The test:** long ago humans left their caves and walked across the world. The Curators want to know why, and it frightens them. They
+  grow a village, forbid the forest and see who leaves. Someone always has: thirty-seven towns, each burned and grown again.
+- **Reset** means a memory wiped. Hilde is kept for that; everyone else is burned or poured away.
+- **The Discards** are from earlier towns: grown wrong, or ran when theirs was burned. Elder Nine is from the ninth town, grown from the same
+  Dunn as Farmer Dunn.
+- **Seven** never wanted it burned. He feeds the Discards and doesn't write it down. Opening the hatch logs him, so he can't go back.

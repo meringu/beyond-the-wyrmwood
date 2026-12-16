@@ -39,7 +39,7 @@ fn play(r: &mut Run) {
     r.look("hatch").said("NO SUBJECTS");
     r.look("planter").said("exactly the height");
     // the window: the whole lie at once (a cut-in), and the goal moves on
-    r.look("window").said("size of a bowl").has(&["window_seen"]);
+    r.look("window").said("under a dome").has(&["window_seen"]);
     r.goal("Read the consoles along the wall (the north wall)").checkpoint("window");
     r.look("window").said("Looking again");
     r.look("viewer").said("eyepiece is warm");
@@ -50,7 +50,7 @@ fn play(r: &mut Run) {
     r.fight("drones_east").said("settles").foe("drones_east", false);
     // the consoles, in any order: the last one sounds the alarm
     r.look("console_1").said("typed a name").has(&["console_1"]).lacks(&["alarm"]);
-    r.look("console_1").said("nothing new");
+    r.look("console_1").said("read this one");
     r.look("console_2").said("Thirty-seven reset").has(&["console_2"]).lacks(&["alarm"]);
     r.foe("sentry", false);
     r.checkpoint("consoles");
@@ -81,7 +81,7 @@ mod tests {
     #[test]
     fn the_telescope_works_too() {
         let mut r = Run::at("ring", Class::Mage);
-        r.look("viewer").said("It isn't").said("size of a bowl").has(&["window_seen"]);
+        r.look("viewer").said("It isn't").said("under a dome").has(&["window_seen"]);
         r.goal("Read the consoles along the wall (the north wall)");
     }
 
