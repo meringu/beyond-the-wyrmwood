@@ -225,7 +225,7 @@ fn open_dome() -> Vec<Step> {
 fn make_the_case() -> Vec<Step> {
     vec![
         line("You tell the Director about the five logs, and the arrow on the stones, and the spare boots by the open door."),
-        say("The Director", "I wrote FAILED on every one of those logs."),
+        say("The Director", "I wrote TOWN BURNED on every one of those logs."),
         line("Mum puts Dad's log on the step, and it plays. \"Going to see what's there is the best thing about us,\" says Dad."),
         say("Seven", "The arrow was there before we were, Director. They didn't vanish. They left, and they told everyone which way."),
         say("The Director", "I was sent to find out what was wrong with them. And it was never anything wrong. They go and look. That's what they are."),
@@ -784,7 +784,7 @@ impl Story {
             line("The Mayor, Smith Harl, Farmer Dunn and Dad stand where they stood last year."),
             say("Mayor Gorrin", "Sixty-four! Splendid. Exactly as expected. Do carry on."),
             say("Smith Harl", "The spit's holding. Don't ask me what it's made of. I don't know."),
-            line("Dad stands up and sings the one song everyone knows. Then he sings it again. Everyone joins in, both times."),
+            line("Dad clears his throat and sings the one song everyone knows. Then he sings it again. Everyone joins in, both times."),
             say("Hilde", "To our two heroes! Rats, cats, cows, boars, crabs, and a mine. Not bad for a week."),
             say("Pip", "And now, the moment you've all been waiting for. The Harvest Tournament: {name} against Pip!"),
             say("Pip", "Training yard, by the dummy. Bring your best. I've been saving a move."),
@@ -805,6 +805,7 @@ impl Story {
             "oswin" | "cobb" => true,
             "pick" => !self.has("pick"),
             "drone" => self.has("golem"),
+            "rockfall" => !self.has("deep_seen"),
             "boar_chief_down" => self.has("boar_chief"),
             // the Harvest Feast, from the mended spit to the duel: they're at the inn, not at their own places
             "feast_table" | "spit_roast" | "gorrin_feast" | "farmer_feast" | "smith_feast" | "bram_feast" => self.feasting(),
@@ -981,7 +982,7 @@ impl Story {
                 line("The ladder ends in a wide concrete tunnel. It is warm, and it smells of hay and hot oil. Bulbs on poles are the only light."),
                 line("People live here. There are teepees made of sheet metal, a stall, a fire in an oil drum, and a herd of four-eyed cows."),
                 line("You have never met anyone here, but you know their faces. They are the faces of people from Hearthvale."),
-                say("Pip", "She's got Farmer Dunn's nose. That trader's got Harl's chin. And that kid has my ears!"),
+                say("Pip", "She's got Farmer Dunn's nose. That trader's got Harl's chin. And that kid stands just like me!"),
                 Step::Goal,
             ],
             // down the second hatch: the cloning tanks
@@ -1038,7 +1039,7 @@ impl Story {
             "burning" if !self.has("purge_seen") => vec![
                 Step::Set("purge_seen"),
                 line("The trail ends at first light, and Hearthvale is on fire. The street, the square, every roof you know, black and orange under a roof of smoke."),
-                say("Pip", "No. They said first light. We ran all night. We ran all night, and it's first light."),
+                say("Pip", "No. They said tonight. We ran all night. We ran the whole night, and we're too late."),
                 line("Nobody is in the street. A drone hangs over the square, one red eye on the town, and doesn't see you."),
                 say("Pip", "Your house. Your dad. Quick. Please."),
                 Step::Goal,
@@ -1186,7 +1187,7 @@ impl Story {
             ],
             "south" if self.has("ch5_done") => return None,
             "south" => vec![
-                line("The road south ends at a sign nailed to a post: THE WYRMWOOD. DON'T. Underlined twice, in different hands."),
+                line("The road south goes in under dark trees. You passed the sign on the way down: THE WYRMWOOD. DON'T. Underlined twice, in different hands."),
                 say("Pip", "Twice. In different hands. That's two people who really meant it."),
             ],
             "shaft" if self.has("pick") => return None,
@@ -1353,7 +1354,7 @@ impl Story {
                 Step::Goal,
             ],
             "boar_chief_down" => vec![
-                line("The Boar Chief lies in its den, perfectly still. It doesn't breathe. It doesn't seem to need to."),
+                line("The Boar Chief lies on its straw, by its den, perfectly still. It doesn't breathe. It doesn't seem to need to."),
             ],
             "feast_table" if self.has("feast") => vec![line("Rumps, bread and sage, mostly gone. You've already had thirds.")],
             "feast_table" => vec![line("Rumps, bread and sage, laid out for the feast.")],
@@ -1576,7 +1577,7 @@ impl Story {
     fn bram_last(&self) -> Vec<Step> {
         if self.has("ch8_done") {
             return vec![
-                line("Dad lies still against the black logs of his own wall. You stay a while. Pip doesn't hurry you."),
+                line("Dad lies still against the black wall of his own house. You stay a while. Pip doesn't hurry you."),
                 say("Pip", "We'll come back and do it properly. All of us. Her too."),
             ];
         }
@@ -1585,7 +1586,7 @@ impl Story {
             say("Bram", "There you are. I told myself you'd come back. Everyone else said you wouldn't."),
             say("Pip", "Bram. Hold on. There must be someone, there must be water, I'll..."),
             say("Bram", "Pip. Good lad. Stay with them. All the way, whatever it costs."),
-            say("Bram", "They came at first light. It was the guards. They took their faces off like hats, and they were blue underneath. Captain Vess did it first."),
+            say("Bram", "They came in the night. It was the guards. They took their faces off like hats, and they were blue underneath. Captain Vess did it first."),
             say("Bram", "Your mother's alive. They carried her out of the inn. 'For reset,' Vess said. I couldn't hold the door."),
             choose(vec![
                 (
@@ -1762,7 +1763,7 @@ impl Story {
                 say("Pip", "Vet Hollis said four eyes was perfectly normal. He said it very fast."),
             ],
             "teepee" => vec![
-                line("A teepee made of sheet metal and blue tarp, stitched with wire. The door flap is a road sign, bolted on upside down: HEARTHVALE 3 MILES."),
+                line("A teepee made of sheet metal and blue tarp, stitched with wire. Over the door is a road sign, bolted on upside down: HEARTHVALE 3 MILES."),
             ],
             "fire" => vec![
                 line("An oil drum with a fire in it and a hole cut in the side for the draught. Someone has stood four mugs on the rim, each a different size."),
@@ -1994,8 +1995,8 @@ impl Story {
                 say("Pip", "It's so small. I thought it was everywhere."),
             ],
             "cairn" => vec![
-                line("Somebody piled these stones up, a long time ago. On the biggest are two red handprints. Hands like yours."),
-                line("A flat stone on top has an arrow scratched in it. It points past the Spire, at the hills."),
+                line("Somebody piled these stones up, a long time ago. On two of them are red handprints. Hands like yours."),
+                line("A flat stone on top has a red arrow painted on it. It points past the Spire, at the hills."),
                 if self.has("cairn") {
                     say("Pip", "That way. They went that way.")
                 } else {
@@ -2125,7 +2126,7 @@ impl Story {
             ],
             "dad_shelf" if self.has("dad_log") => vec![line("An empty shelf. Mum has the cube that was on it.")],
             "dad_shelf" if !self.has("vess") => vec![
-                line("A shelf with a single log on it, and its light is gold. HEARTHVALE 38. Captain Vess puts out his rod, and it stays between you and the shelf."),
+                line("A shelf with a single log on it, and its light is gold. HEARTHVALE 38. You get one step towards it. \"Not that one, Subject,\" says Captain Vess."),
             ],
             "dad_shelf" => vec![
                 line("The log with the gold light. HEARTHVALE 38. TEMPLATE B. You touch it."),
@@ -2330,7 +2331,7 @@ impl Story {
             ],
             "ruin_home" => vec![line("Home. Four black walls, and nothing in them you could carry out.")],
             "ruin_pips_house" => vec![
-                line("Pip's house, black logs and half a roof, like yours."),
+                line("Pip's house, black walls and half a roof, like yours."),
                 say("Pip", "That was my house. I'm not going to say anything funny. That's how you know it's bad."),
             ],
             "inn" if !told => vec![
@@ -2349,7 +2350,7 @@ impl Story {
                 say("Pip", "Why does it get to be fine?"),
             ],
             "elders_lodge" => vec![
-                line("Elder Wenna's lodge and the teepees round it: rags and ash, and the fire pit still smoking. Nobody sits at it."),
+                line("Elder Wenna's lodge and the teepees round it: scorched black and empty. Nobody sits at the fire pit."),
             ],
             "quest_board" => vec![
                 line("QUEST BOARD. Charred black. One card is left, pinned at its corner: THE CENSUS. THE MAYOR WOULD LIKE TO COUNT YOU. AGAIN."),
@@ -2669,7 +2670,7 @@ impl Story {
     /// remains aside): not someone to talk to. Henry 2026-12-16: tapping the open Iron Door got "They nod politely".
     pub fn overlay(who: &str) -> bool {
         matches!(who, "door_open" | "sealed_door_open" | "hatch_open" | "vats_hatch_open" | "valve_west_shut" | "valve_east_shut"
-            | "shutter_up" | "tank_drained" | "lift_open" | "lift_up_open" | "spire_door_open" | "dad_shelf_bare" | "thorn_wall")
+            | "shutter_up" | "tank_drained" | "lift_open" | "lift_up_open" | "spire_door_open" | "dad_shelf_bare" | "thorn_wall" | "rockfall")
     }
 
     /// Whether a tap on a thing's picture looks at it. A thing that is also a way through (a hatch, a shutter, the Iron
@@ -2754,7 +2755,7 @@ impl Story {
                 line("Hides on a rack. Behind them hangs a notch-stick: a row of ten notches for every year, as far back as the stick goes."),
             ],
             ("woods", "den") if self.has("boar_chief") => {
-                vec![line("The tag says B-07. RESTOCK: SEASONAL. The straw underneath is laid out in a perfect square.")]
+                vec![line("The tag says B-07. RESTOCK: SEASONAL. The straw underneath is laid out in a perfect rectangle.")]
             }
             ("woods", "den") => vec![line("The den. It smells of boar and, faintly, of hot metal.")],
             ("woods", "log") => vec![line("A mossy log. The moss is very green. Suspiciously evenly green.")],
@@ -2870,7 +2871,7 @@ impl Story {
                 say("Curator Guard", "All of it, Curator? The count was sixty-four this morning."),
                 say("Curator", "Two of them have crossed the forest. They got as far as the stones, and the Warden is down. We burn the town and grow it again."),
                 say("Curator Guard", "Orders?"),
-                say("Curator", "At first light, by the south road. Burn all of it."),
+                say("Curator", "Tonight, by the south road. Burn all of it."),
                 say("Pip", "(whispering) That's us. They mean us. They're going to burn Hearthvale because of us."),
                 line("They march past the bush, so close the cold comes off their armour. They file away down the trail towards the Wyrmwood. Towards Hearthvale."),
                 line("The door grinds shut behind them. Its lights go back to their slow blink, as if nothing had happened."),
@@ -3082,8 +3083,8 @@ impl Story {
             ],
             "eels_pond" => vec![say("Pip", "Eels. On land. Lying in a neat row. I'm writing to someone about this.")],
             "boar_chief" => vec![
-                line("The Boar Chief lies down in its den, slowly, like something switching off. It stays there."),
-                line("In the straw of its den: a metal tag. \"B-07. RESTOCK: SEASONAL.\""),
+                line("The Boar Chief lies down on its straw, slowly, like something switching off. It stays there."),
+                line("In the straw: a metal tag. \"B-07. RESTOCK: SEASONAL.\""),
                 say("Pip", "That's two rumps. Big ones. We'll call it one each."),
                 Step::Goal,
             ],

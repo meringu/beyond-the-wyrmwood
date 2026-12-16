@@ -914,6 +914,96 @@
    {
     "seed": 3
    }
+  ],
+  "boar_lying_1": [
+   64,
+   64,
+   "a huge brown wild boar with big white tusks lying flat on its belly on the ground, legs folded under it, head resting on the ground, eyes closed, asleep",
+   {
+    "view": "low top-down",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "rockfall_1": [
+   48,
+   48,
+   "a heap of big dark grey boulders and fallen rocks with a broken wooden plank sticking out, a low wide pile",
+   {
+    "view": "low top-down",
+    "seed": 1,
+    "style": "style"
+   }
+  ],
+  "specimen_cart_1": [
+   32,
+   32,
+   "a small steel hospital trolley on four wheels with three glass jars of teal liquid with white paper labels on its top shelf",
+   {
+    "view": "side",
+    "seed": 1,
+    "style": "sci"
+   }
+  ],
+  "boar_lying_2": [
+   64,
+   64,
+   "a huge brown wild boar with big white tusks lying flat on its belly on the ground, legs folded under it, head resting on the ground, eyes closed, asleep",
+   {
+    "view": "low top-down",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "rockfall_2": [
+   48,
+   48,
+   "a heap of big dark grey boulders and fallen rocks with a broken wooden plank sticking out, a low wide pile",
+   {
+    "view": "low top-down",
+    "seed": 2,
+    "style": "style"
+   }
+  ],
+  "specimen_cart_2": [
+   32,
+   32,
+   "a small steel hospital trolley on four wheels with three glass jars of teal liquid with white paper labels on its top shelf",
+   {
+    "view": "side",
+    "seed": 2,
+    "style": "sci"
+   }
+  ],
+  "boar_lying_3": [
+   64,
+   64,
+   "a huge brown wild boar with big white tusks lying flat on its belly on the ground, legs folded under it, head resting on the ground, eyes closed, asleep",
+   {
+    "view": "low top-down",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "rockfall_3": [
+   48,
+   48,
+   "a heap of big dark grey boulders and fallen rocks with a broken wooden plank sticking out, a low wide pile",
+   {
+    "view": "low top-down",
+    "seed": 3,
+    "style": "style"
+   }
+  ],
+  "specimen_cart_3": [
+   32,
+   32,
+   "a small steel hospital trolley on four wheels with three glass jars of teal liquid with white paper labels on its top shelf",
+   {
+    "view": "side",
+    "seed": 3,
+    "style": "sci"
+   }
   ]
  }
 }

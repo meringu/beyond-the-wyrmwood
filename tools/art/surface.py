@@ -157,7 +157,7 @@ def flash_free():
     """The hidden ending: people and Curators walking on together, past the cairn, the way the arrow points."""
     im, d = new(480, 270, "ink")
     sky(im, d, 130, 12); land(im, d, 130)
-    far_spire(d, 60, 140, 9, 30)
+    far_spire(d, 424, 140, 9, 30)   # right of the stones, as on the map: the arrow points past it
     stand(im, "surface/cairn.png", 92, 222, 2)
     line = ["irondoor/characters/curator_north-east.png", "undercroft/characters/discard_elder_north-east.png", "archive/characters/vess_north-east.png",
             "undercroft/characters/discard_trader_north-east.png", "irondoor/characters/curator_north-east.png", "hearthvale/characters/bram_north-east.png"]
@@ -184,31 +184,48 @@ def flash_home():
 
 def pillar():
     im, d = new(24, 72)
-    d.rectangle((3, 4, 20, 66), fill=px("bone"), outline=px("stone"))
-    d.rectangle((15, 5, 19, 65), fill=px("ash"))
-    d.rectangle((0, 0, 23, 6), fill=px("bone"), outline=px("stone")); d.rectangle((0, 64, 23, 71), fill=px("ash"), outline=px("stone"))
-    d.line((10, 9, 10, 61), fill=px("glow")); d.line((11, 9, 11, 61), fill=px("vat"))
+    d.rectangle((3, 6, 20, 66), fill=px("bone"), outline=px("ink"))
+    d.line((4, 7, 4, 65), fill=px("mist")); d.rectangle((15, 7, 17, 65), fill=px("ash")); d.rectangle((18, 7, 19, 65), fill=px("stone"))
+    d.rectangle((4, 7, 19, 8), fill=px("stone"))             # the cap's shadow
+    for y in (25, 46):                                       # it is made in three lengths
+        d.line((4, y, 19, y), fill=px("stone")); d.line((4, y + 1, 14, y + 1), fill=px("mist"))
+    for top, low in ((0, 6), (63, 71)):
+        d.rectangle((0, top, 23, low), fill=px("bone"), outline=px("ink"))
+        d.line((1, low - 1, 22, low - 1), fill=px("stone")); d.line((17, top + 1, 22, top + 1), fill=px("ash")); d.rectangle((19, top + 2, 22, low - 2), fill=px("ash"))
+    d.rectangle((8, 12, 12, 60), fill=px("slate"), outline=px("stone"))
+    d.line((10, 13, 10, 59), fill=px("glow")); d.line((11, 13, 11, 59), fill=px("vat"))
     save(im, "spire/pillar")
 
 
 def boots_case():
     im, d = new(32, 40)
-    d.rectangle((2, 26, 29, 39), fill=px("ash"), outline=px("slate")); d.rectangle((4, 28, 27, 29), fill=px("bone"))
-    d.rectangle((9, 32, 22, 35), fill=px("slate"))
-    d.rectangle((3, 4, 28, 26), fill=px("mist"), outline=px("stone"))
-    for x in (8, 17):                                        # a pair of old boots, toes to the glass
-        d.rectangle((x, 12, x + 4, 22), fill=px("oak")); d.rectangle((x, 19, x + 7, 23), fill=px("timber"))
-        d.line((x, 12, x + 4, 12), fill=px("straw")); d.line((x, 24, x + 7, 24), fill=px("bark"))
-    d.line((5, 7, 9, 22), fill=px("bone"))
+    d.rectangle((1, 26, 30, 39), fill=px("ash"), outline=px("ink")); d.rectangle((2, 27, 29, 28), fill=px("bone"))
+    d.rectangle((24, 29, 29, 38), fill=px("stone")); d.line((2, 38, 29, 38), fill=px("slate"))
+    d.rectangle((8, 31, 21, 35), fill=px("slate"), outline=px("stone")); d.line((10, 33, 17, 33), fill=px("glow"))
+    d.rectangle((3, 4, 28, 26), fill=px("night"), outline=px("ink"))
+    d.rectangle((4, 22, 27, 25), fill=px("dusk")); d.rectangle((3, 1, 28, 4), fill=px("ash"), outline=px("ink")); d.line((4, 2, 22, 2), fill=px("bone"))
+    for x in (7, 17):                                        # a pair of old boots, toes to the glass
+        d.rectangle((x, 11, x + 4, 22), fill=px("oak"), outline=px("bark")); d.rectangle((x, 18, x + 7, 22), fill=px("timber"), outline=px("bark"))
+        d.line((x, 11, x + 4, 11), fill=px("straw")); d.line((x + 1, 12, x + 1, 17), fill=px("timber")); d.line((x + 4, 19, x + 6, 19), fill=px("straw"))
+        d.line((x, 23, x + 7, 23), fill=px("ink"))
+    for y in range(6, 14):                                   # light on the glass
+        im.putpixel((11 - (y - 6) // 2 + 12, y), px("ice"))
+    d.line((4, 5, 4, 25), fill=px("sky"))
     save(im, "spire/boots_case")
 
 
 def schedule():
     im, d = new(32, 48)
-    d.rectangle((13, 34, 18, 47), fill=px("ash"), outline=px("slate"))
-    d.rectangle((2, 4, 29, 35), fill=px("slate"), outline=px("ink")); d.rectangle((4, 6, 27, 33), fill=px("ink"))
-    for i, w in enumerate((18, 14, 20, 11, 16)):
-        d.line((6, 10 + i * 4, 6 + w, 10 + i * 4), fill=px("glow" if i == 4 else "vat"))
+    d.rectangle((13, 35, 18, 46), fill=px("ash"), outline=px("ink")); d.line((17, 36, 17, 45), fill=px("stone"))
+    d.rectangle((8, 44, 23, 47), fill=px("ash"), outline=px("ink")); d.line((9, 45, 18, 45), fill=px("bone"))
+    d.rectangle((1, 3, 30, 36), fill=px("ash"), outline=px("ink")); d.line((2, 4, 29, 4), fill=px("bone"))
+    d.line((2, 35, 29, 35), fill=px("stone")); d.line((29, 5, 29, 35), fill=px("stone"))
+    d.rectangle((4, 6, 27, 33), fill=px("night"), outline=px("ink")); d.line((5, 7, 26, 7), fill=px("dusk"))
+    for i, w in enumerate((14, 11, 15, 9, 13)):
+        y = 11 + i * 4
+        c = "glow" if i == 4 else "vat"
+        d.rectangle((7, y, 8, y + 1), fill=px(c)); d.line((11, y, 10 + w, y), fill=px(c))
+    d.rectangle((6, 26, 25, 29), outline=px("dusk")); d.rectangle((7, 27, 8, 28), fill=px("glow")); d.line((11, 27, 23, 27), fill=px("glow"))
     save(im, "spire/schedule")
 
 

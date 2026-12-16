@@ -637,7 +637,79 @@ def wyrm_hill():
         shutil.copy(os.path.join(OUT, a + ".json"), os.path.join(OUT, b + ".json"))
 
 
-OPEN = ("tiles", "ui", "gate", "bridge", "rails", "wharf", "wheat", "herb_rack", "smoke", "reeds", "frost_fern", "row_")
+def third_look():
+    save(cut(pick("boar_lying_2")), "woods/boar_lying")
+    save(cut(pick("rockfall_1")), "mine/rockfall")
+    cart = cut(pick("specimen_cart_3"))
+    save(cart, "vats/specimen_cart")
+    thing = load("surface/frost_thing")                # one eye: the second, at the edge of the face, painted out
+    repaint(thing, (5, 13, 7, 18), {"ink": "ash", "shadow": "ash", "orchid": "ash", "wyrm": "ash", "bruise": "ash"})
+    save(thing, "surface/frost_thing")
+    for way in ("north", "north-east", "north-west"):  # Mum's bun, not a hat's brim
+        for who in ("hearthvale/characters/hilde_",):
+            im = load(who + way)
+            box = im.getchannel("A").getbbox()
+            for y in range(box[1] + 1, box[1] + 10):
+                row = [x for x in range(32) if im.getpixel((x, y))[3]]
+                for x in row[1:-1]:
+                    if im.getpixel((x, y))[:3] in (NAMED["ink"], NAMED["shadow"]):
+                        im.putpixel((x, y), px("wine"))
+            x = {"north": 16, "north-east": 15, "north-west": 16}[way]
+            d = ImageDraw.Draw(im)
+            d.ellipse((x - 3, box[1], x + 2, box[1] + 5), fill=px("brick"), outline=px("ink")); d.line((x - 2, box[1] + 5, x + 1, box[1] + 5), fill=px("wine"))
+            save(im, who + way)
+    red = swap(load("hearthvale/cottage_red"), {       # Pip's house, burnt: the same house with half its roof
+        "flame": "shadow", "brick": "slate", "wine": "ink", "amber": "shadow", "mist": "stone", "bone": "ash", "ice": "slate", "sky": "shadow",
+        "dusk": "shadow", "night": "ink", "straw": "slate", "timber": "shadow", "oak": "ink", "bark": "ink", "orchid": "shadow", "wyrm": "ink",
+        "bruise": "ink", "grass": "shadow", "leaf": "ink", "moss": "ink", "pine": "ink", "sand": "stone", "gold": "shadow", "skin": "stone"})
+    w = red.width
+    for x in range(w):                                 # the right half of the roof has fallen in, along a ragged edge
+        if x > w * 0.42:
+            drop = 13 + (x * 7) % 5 - (3 if x % 9 < 2 else 0)
+            for y in range(0, min(drop, 20)):
+                red.putpixel((x, y), CLEAR)
+    d = ImageDraw.Draw(red)
+    for x in (27, 35, 43):                             # its rafters
+        d.rectangle((x, 6, x + 1, 18), fill=px("ink"))
+    d.line((24, 7, 45, 11), fill=px("ink"))
+    for x, y in ((20, 14), (31, 20), (40, 21), (12, 19), (46, 19)):
+        red.putpixel((x, y), px("flame")); red.putpixel((x + 1, y), px("brick"))
+    save(red, "burning/ruin_cottage_red")
+    bank = Image.new("RGBA", (72, 76))                 # a road shut by fire, thick smoke over it
+    smoke, flame = load("burning/smoke"), load("burning/flames")
+    for x, y in ((1, 12), (39, 14), (20, 0), (9, 18), (31, 17)):
+        puff = smoke.transpose(Image.FLIP_LEFT_RIGHT) if x % 4 == 0 else smoke
+        bank.paste(puff, (x, y), puff)
+    for x, y in ((3, 50), (25, 51), (48, 50), (14, 53), (36, 53)):
+        bank.paste(flame, (x, y), flame)
+    bank.save(os.path.join(OUT, "burning/road_fire.png"))   # (its thin smoke is meant to have holes)
+    tent = load("undercroft/scrap_teepee_blue")        # a road sign over the door, upside down
+    d = ImageDraw.Draw(tent)
+    d.rectangle((20, 24, 39, 32), fill=px("leaf"), outline=px("ink")); d.rectangle((21, 25, 38, 31), outline=px("bone"))
+    for x in (23, 25, 27, 30, 33, 35):
+        d.line((x, 27, x, 28 + x % 2), fill=px("bone"))
+    d.point((22, 26), fill=px("ink")); d.point((37, 26), fill=px("ink"))
+    save(tent, "undercroft/scrap_teepee_blue")
+    drum = load("undercroft/oil_drum_fire")            # four mugs on the rim, each another size
+    d = ImageDraw.Draw(drum)
+    y = 17
+    for x, w, h, c in ((9, 1, 3, "bone"), (12, 2, 2, "sky"), (16, 1, 4, "sand"), (19, 3, 3, "glow")):
+        d.rectangle((x, y - h, x + w, y), fill=px(c)); d.line((x, y - h, x + w, y - h), fill=px("ink"))
+    save(drum, "undercroft/oil_drum_fire")
+    pipe = Image.new("RGBA", (16, 34))                 # the floor pipe's riser, to a valve or the shutter
+    for y in range(34):
+        for x, c in ((5, "ink"), (6, "vat"), (7, "glow"), (8, "glow"), (9, "vat"), (10, "ink")):
+            pipe.putpixel((x, y), px(c))
+    save(pipe, "objects/glow_pipe_up")
+    flange = Image.new("RGBA", (16, 16))               # where a pipe goes into a wall
+    d = ImageDraw.Draw(flange)
+    d.rectangle((8, 2, 15, 14), fill=px("slate"), outline=px("ink")); d.line((10, 4, 10, 12), fill=px("ash")); d.rectangle((0, 7, 8, 9), fill=px("vat"))
+    d.line((0, 8, 8, 8), fill=px("glow")); d.line((0, 6, 7, 6), fill=px("ink")); d.line((0, 10, 7, 10), fill=px("ink"))
+    save(flange, "objects/glow_pipe_end")
+    save(flange.transpose(Image.FLIP_LEFT_RIGHT), "objects/glow_pipe_out")
+
+
+OPEN = ("tiles", "ui", "gate", "bridge", "rails", "wharf", "wheat", "herb_rack", "smoke", "road_fire", "reeds", "frost_fern", "row_")
 
 
 def pin_holes():
@@ -667,7 +739,7 @@ def main():
     cow(); calf(); whiskers(); smith(); rust_golem()
     mayors_hall(); inn(); smithy(); market_stall(); crate(); bush(); cottages(); teepees(); scrap_teepees(); lamp_post(); training_dummy(); vet_cottage()
     feet("signpost", 28, [(7, 9)]); feet("quest_board", 24, [(5, 8), (24, 27)])
-    flames(); small(); work_lamp(); cairn(); director(); spire(); dais(); burnt(); second_look(); wyrm_hill(); pin_holes()
+    flames(); small(); work_lamp(); cairn(); director(); spire(); dais(); burnt(); second_look(); third_look(); wyrm_hill(); pin_holes()
     print("retouched")
 
 

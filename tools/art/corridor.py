@@ -155,34 +155,38 @@ def flash(n):
         d.polygon([(240, 0), (150, 270), (330, 270)], fill=px("mist"))
         d.rectangle((0, 226, 480, 270), fill=px("ash"))
         d.line((0, 226, 480, 226), fill=px("stone"))
-        for x, flip in ((40, False), (392, True)):
+        for x, flip in ((46, False), (370, True)):
             t = scaled(T("vats/tube_bundle.png"), 2)
             im.alpha_composite(t.transpose(Image.FLIP_LEFT_RIGHT) if flip else t, (x, 150))
-        im.alpha_composite(scaled(vat("vat_hero"), 4), (176, 50))
-        number(d, "38", 246, 136, 3, px("bone"), mirrored=True)   # on the glass, read from outside
+        im.alpha_composite(scaled(vat("vat_hero"), 4), (176, 20))
+        number(d, "38", 230, 76, 3, px("bone"))   # on its collar, read from outside
     elif n == 2:   # the templates: Bram and Hilde, and what was made from them between
         d.rectangle((0, 226, 480, 270), fill=px("ash"))
         d.line((0, 226, 480, 226), fill=px("stone"))
         for x, name in ((50, "vat_bram"), (192, "vat_hero"), (334, "vat_hilde")):
-            im.alpha_composite(scaled(vat(name), 3), (x, 82))
+            im.alpha_composite(scaled(vat(name), 3), (x, 64))
         for x in (146, 288):   # a line from each template to the middle tank
-            d.line((x, 154, x + 40, 154), fill=px("vat"), width=2)
+            d.line((x, 156, x + 40, 156), fill=px("vat"), width=2)
     else:   # the thirty-seven before: rows of dark tanks, numbered, broken and empty, and one lit at the end
-        d.rectangle((0, 0, 480, 270), fill=px("ash"))
-        for row in range(2):
-            for col in range(4):
-                name = "vat_broken" if (row * 4 + col) % 3 == 0 else "vat"
-                t = scaled(vat(name), 2)
-                dark = Image.new("RGBA", t.size, P["shadow"] + (150,))
-                dark.putalpha(t.getchannel("A").point(lambda a: 150 if a else 0))
+        d.rectangle((0, 0, 480, 270), fill=px("ink"))
+        for k, left, step, base, shade in ((1, 44, 35, 78, "night"), (2, 34, 75, 238, "shadow")):   # rows going back into the dark
+            for col in range(8 if k == 1 else 4):
+                name = "tank_drained" if (col + k) % 3 == 0 else "vat"
+                t = scaled(vat(name).crop((0, 0, 32, 56)), k)
+                dark = Image.new("RGBA", t.size, P[shade] + (170 if k == 2 else 215,))
+                dark.putalpha(t.getchannel("A").point(lambda a, k=k: (150 if k == 2 else 205) if a else 0))
                 t.alpha_composite(dark)
-                x, y = 34 + col * 74, 22 + row * 104
-                im.alpha_composite(t, (x, y))
-                number(d, str(row * 4 + col + 1), x + 26, y + 56, 2, px("ash"))
-        d.rectangle((344, 70, 440, 226), fill=px("mist"))   # the last: lit, with its number
-        im.alpha_composite(scaled(vat("vat_hero"), 3), (344, 80))
-        number(d, "38", 374, 126, 2, px("bone"))
-    save(vignette(im, 0.82), f"corridor/flash_{n}.png")
+                im.alpha_composite(t, (left + col * step, base - t.height))
+                if k == 2:
+                    number(d, str(34 + col), left + col * step + 25, base - t.height + 30, 2, px("ash"))
+        for y in range(270):   # the last one's light, in whole steps
+            for x in range(300, 480):
+                r = (((x - 400) / 78) ** 2 + ((y - 156) / 118) ** 2) ** 0.5 + (0.04 if (x + y) % 2 else -0.04)
+                if im.getpixel((x, y))[:3] == P["ink"] and r < 1:
+                    im.putpixel((x, y), px("vat" if r < 0.55 else "pine" if r < 0.8 else "shadow"))
+        im.alpha_composite(scaled(vat("vat_hero"), 3), (352, 70))   # the last: lit, with its number
+        number(d, "38", 393, 113, 2, px("bone"))
+    save(im if n == 3 else vignette(im, 0.94 if n == 1 else 0.88), f"corridor/flash_{n}.png")
 
 
 if __name__ == "__main__":

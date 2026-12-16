@@ -160,7 +160,8 @@ mod tests {
 
     fn grid(map: &MapData) -> NavGrid {
         let mut nav = NavGrid::for_size(Vec2::new(map.width, map.height));
-        objects::block(map, &mut nav, &|_| true);
+        // (the rocks over the mine's shaft are dug away before anybody can come up it)
+        objects::block(map, &mut nav, &|who| who != "rockfall");
         nav
     }
 

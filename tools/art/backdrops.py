@@ -271,9 +271,10 @@ def vats():
     for x in range(0, W, 16):
         im.alpha_composite(face, (x, 108 - face.height))
         im.alpha_composite(pipe, (x, 150))
-    row = ("vat_hero", "vat", "vat_farmer", "vat_bram", "vat_broken", "vat_farmer", "vat_hero", "vat")
+    row = ("vat_hero", "vat", "vat_farmer", "vat_bram", "vat", "vat_farmer", "vat_hero", "vat")
     for i, x in enumerate(range(8, W - 32, 44)):
-        im.alpha_composite(T(f"vats/{row[i % len(row)]}.png"), (x, 146 - 48))
+        spr = T(f"vats/{row[i % len(row)]}.png")
+        im.alpha_composite(spr, (x, 146 - spr.height))
     im.save(os.path.join(OUT, "battle_vats.png"))
 
 

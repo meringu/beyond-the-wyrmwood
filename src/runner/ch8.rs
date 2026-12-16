@@ -58,7 +58,7 @@ fn play(r: &mut Run) {
     r.look("ruin_pips_house").said("That was my house");
     r.look("inn").said("Don't go in").goal("Find Dad (the west end of the street)");
     r.look("smithy").said("No sign of Smith Harl");
-    r.look("elders_lodge").said("rags and ash");
+    r.look("elders_lodge").said("scorched black and empty");
     r.look("quest_board").said("Right to the end");
     r.look("well").said("black with ash");
     r.look("training_dummy").said("never did get to use my move");

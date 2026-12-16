@@ -123,6 +123,21 @@ ones, all real. The ones a player would have met:
 
 ![The Iron Door, before and after](../images/art-review/19.png)
 
+## The third look
+
+Another reviewer, who had seen none of this either: five serious findings and twenty-two small ones. All fixed.
+
+- The people asleep in the tanks were stick figures, in the scenes the whole story turns on. Now they are themselves, eyes shut.
+- The Boar Chief "lies" beaten: it was standing up. The mine's "fallen-in" shaft was open. The roads "shut by fire" were clear.
+- The third memory was a pale room with cut-off tanks; the words say a dark one with rows going back.
+- Pip's house turned into another house when it burned. The Curator said "first light" for a fire that starts at night.
+
+![The last memory, before and after](../images/art-review/20.png)
+
+![The Vats, before and after](../images/art-review/21.png)
+
+![The mine's shaft, before and after](../images/art-review/22.png)
+
 ## The list to check (new art, and all of it before a release)
 
 Run `python3 tools/art/review.py /tmp/rv` and look at every sheet; then look at every `docs/images/<level>-map.png`.
@@ -138,3 +153,6 @@ Run `python3 tools/art/review.py /tmp/rv` and look at every sheet; then look at 
 8. **On the map.** Nothing floats, nobody stands on a roof, paths reach doors, fire sits on what burns, walls meet floors.
 9. **In play order** (`SCRIPT=1 cargo test the_story_plays_through -- --nocapture`). Does the speaker know this yet?
    Are they there? Does a line make sense the second time?
+- Every state the words give a thing (lies, shut, fallen in, burnt, asleep, broken) has its own picture or its own overlay. One
+  picture for before and after is a finding.
+- A full-screen picture uses the same drawings as the maps, and shows what its line says: how dark, how many, who.

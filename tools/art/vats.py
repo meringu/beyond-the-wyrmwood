@@ -3,7 +3,8 @@
 python3 tools/art/vats.py   -> assets/textures/vats/*.png listed in `ALL` below
 
 Does not touch any other texture (build.py's `vats` area would ask PixelLab: don't run it for this).
-- vat_pip: the sleeper's tank with Pip's hair; vat_bright: the hero's, its lamp on (the one bright tank in row nine).
+- vat and the tanks with somebody in them: their own picture behind the glass, asleep; vat_bright: the hero's, its lamp
+  on (the one bright tank in row nine); vat_broken: the front out of it and the glass on the floor.
 - tank_drained: a tank let out and empty, laid over Hilde's once she is out (two clear rows under it: it stands 2 px
   in front of the tank, so it draws over it, like the Iron Door's open door).
 - shutter / shutter_up, lift / lift_open: a door in the wall, and its open drawing laid over it (two clear rows too).
@@ -19,7 +20,6 @@ from scale_sheet import T
 from sheets import ROOT
 
 OUT = os.path.join(ROOT, "assets", "textures", "vats")
-LIQUID = (9, 20, 24, 33)  # the liquid inside the glass (build.py vats)
 
 
 def px(n):
@@ -30,37 +30,109 @@ def save(im, name):
     im.save(os.path.join(OUT, f"{name}.png"))
 
 
-def recolour(im, swaps, box):
-    out = im.copy()
-    for y in range(box[1], box[3]):
-        for x in range(box[0], box[2]):
-            p = out.getpixel((x, y))
-            if p in swaps:
-                out.putpixel((x, y), swaps[p])
-    return out
+GLASS = (8, 20, 23, 40)  # the liquid, once the glass is tall enough for a person's head and shoulders
+SLEEPERS = {"vat_hero": "hearthvale/characters/hero_south.png", "vat_hilde": "hearthvale/characters/hilde_south.png",
+            "vat_bram": "hearthvale/characters/bram_south.png", "vat_pip": "hearthvale/characters/pip_south.png",
+            "vat_farmer": "hearthvale/characters/farmer_south.png"}
 
 
-def hair(im):
-    """The sleeper's hair colour: the row of it at the top of the figure."""
-    return im.getpixel((16, LIQUID[1]))
+LIDS = {"vat_hero": ("sand", 13, 17, 28, 30), "vat_hilde": ("sand", 13, 17, 30, 31), "vat_bram": ("straw", 13, 18, 29, 29),
+        "vat_pip": ("sand", 12, 18, 29, 30), "vat_farmer": ("sand", 13, 17, 27, 27)}
+
+
+def tint(c, k=0.2):
+    """A colour seen through the liquid: part teal, then the nearest of the palette's."""
+    t = P["vat"]
+    m = [c[i] * (1 - k) + t[i] * k for i in range(3)]
+    return min(P.values(), key=lambda p: sum((p[i] - m[i]) ** 2 for i in range(3)))
+
+
+def sleeper(path):
+    """The person themselves, from the hair to the waist, eyes shut, as the liquid shows them."""
+    im = T(path).convert("RGBA")
+    if "farmer" in path:      # a clone has no hat: Dunn's face, with short brown hair
+        im = bare_head(im)
+    im = im.crop(im.getchannel("A").getbbox())
+    if im.width > 16:         # what sticks out (a stick, an elbow) stays behind the rim
+        cut = (im.width - 16) // 2
+        im = im.crop((cut, 0, cut + 16, im.height))
+    im = im.crop((0, 0, im.width, GLASS[3] - GLASS[1]))
+    return im
 
 
 def tanks():
-    hero, hilde, plain = (T(f"vats/{n}.png").convert("RGBA") for n in ("vat_hero", "vat_hilde", "vat"))
-    save(recolour(hero, {hair(hero): px("amber")}, LIQUID), "vat_pip")
-    bright = recolour(hero, {px("vat"): px("glow"), px("glow"): px("bone")}, LIQUID)
-    d = ImageDraw.Draw(bright)
-    d.line((10, 18, 22, 18), fill=px("bone"))   # the lamp under the cap
+    from PIL import ImageChops
+    plain = T("vats/vat.png").convert("RGBA")
+    if plain.height == 48:    # eight more rows of glass
+        tall = Image.new("RGBA", (32, 56))
+        tall.alpha_composite(plain.crop((0, 0, 32, 24)))
+        for y in range(8):
+            tall.alpha_composite(plain.crop((0, 24, 32, 25)), (0, 24 + y))
+        tall.alpha_composite(plain.crop((0, 24, 32, 48)), (0, 32))
+        plain = tall
+        save(plain, "vat")
+    for name, path in SLEEPERS.items():
+        im, who = plain.copy(), sleeper(path)
+        x0, y0 = 16 - who.width // 2, GLASS[1] + 1
+        for y in range(min(who.height, GLASS[3] - y0 + 1)):
+            for x in range(who.width):
+                c = who.getpixel((x, y))
+                if c[3] and GLASS[0] <= x0 + x <= GLASS[2]:
+                    im.putpixel((x0 + x, y0 + y), tint(c) + (255,))
+        d = ImageDraw.Draw(im)
+        skin, left, right, top, low = LIDS[name]           # their eyes, shut
+        for x in (left, right):
+            d.rectangle((x if x == left else x - 1, top, x + 2 if x == left else x + 1, low), fill=px(skin))
+            d.line((x, low, x + 1, low), fill=px("bark"))
+        if name == "vat_hero":                              # the white of an eye left over
+            im.putpixel((12, 29), px("slate"))
+        if name == "vat_farmer":                            # what was left of the hat
+            for box in ((8, 26, 11, 26), (21, 26, 23, 26), (12, 21, 12, 22), (20, 21, 20, 22)):
+                d.rectangle(box, fill=px("vat"))
+        save(im, name)
+    bright = T("vats/vat_hero.png").convert("RGBA")
+    for y in range(GLASS[1], GLASS[3] + 1):
+        for x in range(GLASS[0], GLASS[2] + 1):
+            if bright.getpixel((x, y))[:3] == P["vat"]:
+                bright.putpixel((x, y), px("glow"))
+            elif bright.getpixel((x, y))[:3] == P["glow"]:
+                bright.putpixel((x, y), px("bone"))
+    ImageDraw.Draw(bright).line((10, 18, 22, 18), fill=px("bone"))   # the lamp under the cap
     save(bright, "vat_bright")
-    drained = Image.new("RGBA", (32, 50))
-    body = plain.copy()
-    for y in range(LIQUID[1], LIQUID[3]):
-        for x in range(LIQUID[0], LIQUID[2]):
-            body.putpixel((x, y), px("shadow") if x not in (10, 11) else px("slate"))
-    for x in range(LIQUID[0], LIQUID[2]):   # what is left in the bottom
-        body.putpixel((x, LIQUID[3] - 1), px("vat"))
-    drained.alpha_composite(body)
+    empty = plain.copy()
+    d = ImageDraw.Draw(empty)
+    d.rectangle((GLASS[0], GLASS[1], GLASS[2], GLASS[3]), fill=px("shadow"))
+    d.rectangle((10, GLASS[1], 11, GLASS[3]), fill=px("slate"))
+    d.line((GLASS[0], GLASS[3], GLASS[2], GLASS[3]), fill=px("vat"))   # what is left in the bottom
+    drained = Image.new("RGBA", (32, 58))
+    drained.alpha_composite(empty)
     save(drained, "tank_drained")
+    broken = Image.new("RGBA", (44, 60))                   # the front out of it, the glass on the floor before it
+    broken.alpha_composite(empty, (6, 0))
+    d = ImageDraw.Draw(broken)
+    for x, top, low in ((15, 4, 5), (17, 2, 3), (19, 5, 2), (21, 1, 5), (23, 3, 2), (25, 6, 4), (27, 3, 6)):   # teeth of glass, top and bottom
+        d.polygon([(x - 1, GLASS[1]), (x + 1, GLASS[1]), (x, GLASS[1] + top)], fill=px("ice"))
+        d.polygon([(x - 1, GLASS[3]), (x + 1, GLASS[3]), (x, GLASS[3] - low)], fill=px("ice"))
+    d.line((14, GLASS[1], 14, GLASS[3]), fill=px("ice")); d.line((29, GLASS[1], 29, GLASS[3]), fill=px("vat"))
+    d.ellipse((4, 51, 40, 59), fill=px("vat")); d.ellipse((8, 52, 34, 56), fill=px("glow"))  # what ran out
+    broken.alpha_composite(empty.crop((0, 41, 32, 56)), (6, 41))
+    d.ellipse((6, 55, 38, 59), fill=px("vat")); d.line((12, 57, 28, 57), fill=px("glow"))
+    for x, y in ((2, 55), (9, 58), (17, 56), (24, 58), (31, 56), (39, 57), (41, 53)):
+        d.polygon([(x, y), (x + 2, y - 3), (x + 2, y)], fill=px("mist"), outline=px("ice"))
+    save(broken, "vat_broken")
+
+
+def bare_head(im):
+    """Farmer Dunn's clone: the hat's rows turned into short hair."""
+    out = im.copy()
+    top = im.getchannel("A").getbbox()[1]
+    for y in range(top, top + 7):
+        for x in range(im.width):
+            out.putpixel((x, y), (0, 0, 0, 0))
+    d = ImageDraw.Draw(out)
+    d.rectangle((12, top + 3, 20, top + 7), fill=px("bark")); d.rectangle((13, top + 2, 19, top + 2), fill=px("ink"))
+    d.line((13, top + 3, 18, top + 3), fill=px("oak"))
+    return out
 
 
 def doors():

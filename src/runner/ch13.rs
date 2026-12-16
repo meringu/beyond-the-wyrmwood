@@ -26,7 +26,7 @@ fn play(r: &mut Run) {
     r.reload().on("archive");
     // Vess lets you look; the way out and Dad's shelf are behind him
     r.talk("vess_waits").said("Play the logs, by all means").lacks(&["vess_met"]);
-    r.look("dad_shelf").said("stays between you and the shelf").lacks(&["dad_log"]);
+    r.look("dad_shelf").said("Not that one, Subject").lacks(&["dad_log"]);
     r.look("lift_up").said("captain's badge");
     r.look("archive_terminal").said("LOGS WATCHED: NONE");
     r.talk("hilde_arch").said("when you find him");

@@ -46,7 +46,7 @@ def foot(n, s, x, b):
     return x + x0, b - depth, x + x1 + 1, b
 
 
-FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole", "floor_plate", "wall_face", "dome_view", "hatch", "vats_hatch", "glow_pipe", "row_mark", "drain", "dais", "straw_bed", "mushroom_ring", "mushroom_ring_east"}
+FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole", "floor_plate", "wall_face", "dome_view", "hatch", "vats_hatch", "glow_pipe", "glow_pipe_up", "glow_pipe_end", "road_fire", "row_mark", "drain", "dais", "straw_bed", "mushroom_ring", "mushroom_ring_east"}
 scenes.WALKABLE |= FLAT | {"spire_base"}  # flat things lie on the floor: walked over, drawn into the ground
 FOOT_DEPTH = {"dome_out": 84, "spire_base": 100, "dome_wall": 4, "ladder": 4, "bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
               "weapon_rack": 6, "kegs": 12, "table": 14, "inn_table": 14}
@@ -202,12 +202,12 @@ def hearthvale(burnt=False):
                 ([(30, st + 1), (30, 22)], 3),          # the paddock gate
                 ([(46, st + 1), (46, 24), (49, 24), (49, 32), (46, 32), (46, 31)], 1),  # the elder's camp, round to her lodge's door
                 ([(17, st + 1), (17, TOWN_ROWS)], 2)]   # south, between the pond and the training yard: the Wyrmwood
-    s.plazas = [(28, 14, 39, st + 1), (19, 23, 25, 27)]  # the square; the training yard
+    s.plazas = [(28, 14, 39, st + 1), (28, 13, 29, 14), (19, 23, 25, 27)]  # the square; the training yard
     pond = lambda x, y: ((x - 8) / 7.5) ** 2 + ((y - 30) / 4.6) ** 2 <= 1
     plaza = lambda x, y: any(a[0] <= x <= a[2] and a[1] <= y <= a[3] for a in s.plazas)
     s.areas = [("ash_path" if burnt else "dirt", plaza), ("dark_water" if burnt else "water", pond)]
     hv = (lambda n: "hearthvale/mayors_hall.png" if n == "mayors_hall" else  # whole: a clue
-          f"burning/{'ruin_cottage' if n.startswith('cottage') else n}.png") if burnt else \
+          f"burning/{'ruin_cottage' if n == 'cottage_blue' else n.replace('cottage', 'ruin_cottage')}.png") if burnt else \
         (lambda n: f"hearthvale/{n}.png")
     # north of the street: home, the inn, the hall on the square, Pip's house, the smithy
     for n, x, b in [("cottage_blue", 96, 240), ("inn", 248, 240), ("mayors_hall", 418, 208),
@@ -265,11 +265,13 @@ def _burning(s, hv, pond, st):
     camp, smoke over the town, a purge drone high over the square. The hall is whole (a clue on purpose: Gorrin is a
     Curator) and is the only building with a door; the roads out of town are the same, but shut."""
     for n, x, b in [("flames", 104, 242), ("flames", 130, 249), ("flames", 262, 251), ("flames", 292, 247), ("flames", 650, 245),
-                    ("flames", 766, 254), ("flames", 722, 517), ("fire_small", 574, 470), ("fire_small", 880, 480), ("charred_beams", 30, 270),
+                    ("flames", 766, 254), ("flames", 722, 517), ("fire_small", 574, 470), ("fire_small", 880, 480), ("charred_beams", 78, 268),
                     ("charred_beams", 640, 372), ("fire_small", 232, 300)]:
         s.put(n, hv(n), x, b)
     for x, b in ((108, 172), (268, 182), (654, 178), (772, 186), (728, 448)):
         s.put("smoke", hv("smoke"), x, b)
+    for x, b in ((TOWN_COLS * CELL - 68, STREET * CELL + 36), (-4, STREET * CELL + 36), (33 * CELL - 28, 66)):   # the three roads out, shut
+        s.put("road_fire", hv("road_fire"), x, b)
     s.put("purge_drone", hv("purge_drone"), 540, 150)
     people = [("bram_last", "burning/bram_lying.png", 70, 240)]
     things = [("ruin_home", 128, 252), ("ruin_pips_house", 670, 252), ("inn", 288, 252), ("smithy", 784, 252),
@@ -420,7 +422,7 @@ def woods():
     s.put("straw_bed", wd("straw_bed"), 778, 80)
     # the Boar Chief, once beaten, stays lying in its den (the story says it lies down there): a person, so it can
     # be looked at, shown only after the fight
-    people = [("rook", "woods/characters/rook_south.png", 362, 152), ("boar_chief_down", "woods/boar_chief.png", 808, 72)]
+    people = [("rook", "woods/characters/rook_south.png", 362, 152), ("boar_chief_down", "woods/boar_lying.png", 808, 74)]
     things = [("teepee", 306, 176), ("drying_rack", 402, 172), ("fire_pit", 360, 200), ("den", 724, 92),
               ("log", 196, 444)]
     exits = [(4, r * CELL + 8, "fields", "woods"), (WOODS_COLS * CELL - 4, 20 * CELL + 8, "river", "river")]
@@ -547,7 +549,7 @@ def mine():
     s.min_gap = 16
     s.routes, s.plazas = [], []
     s.areas = [("mine_floor", mine_floor_at)]
-    s.rails = {(22, y) for y in range(8, MINE_ROWS)} | {(x, 17) for x in range(14, 22)}
+    s.rails = {(22, y) for y in range(5, MINE_ROWS)} | {(x, 17) for x in range(14, 22)}
     s.dark = True
     s.put("shaft", "mine/shaft.png", 336, 80)
     for x, b in ((300, 76), (380, 66), (404, 100), (282, 104)):
@@ -559,12 +561,14 @@ def mine():
     s.put("crate", "hearthvale/crate.png", 72, 150)
     s.put("barrel", "hearthvale/barrel.png", 132, 136)
     lanterns(s, [(322, 400), (366, 400), (232, 252), (456, 252), (104, 140), (560, 120), (272, 56), (424, 56)])
-    people = [("pick", "mine/pick.png", 100, 176)]
+    people = [("pick", "mine/pick.png", 100, 176), ("rockfall", "mine/rockfall.png", 350, 82)]   # until you have dug down
     things = [("notice", 328, 404), ("mine_cart", 228, 292), ("scrap", 560, 204), ("ore_rock", 626, 132),
               ("crate", 80, 154)]
     exits = [(22 * CELL, MINE_ROWS * CELL - 4, "mine_road", "mine_mouth"), (352, 64, "mine_deep", "shaft")]
     foes = [("bats_west", "mine/bat.png", 120, 264), ("slimes_east", "mine/slime.png", 616, 248)]
-    return Level(s, people, spawn=(352, MINE_ROWS * CELL - 24), exits=exits, things=things, foes=foes)
+    level = Level(s, people, spawn=(352, MINE_ROWS * CELL - 24), exits=exits, things=things, foes=foes)
+    level.staged = {"rockfall"}   # over the shaft on purpose
+    return level
 
 
 def deep_floor_at(x, y):
@@ -892,6 +896,10 @@ def vats():
     s.put("shutter", "vats/shutter.png", 576, VATS_WALL)
     s.put("valve_west", "vats/valve.png", 208, VATS_WALL)
     s.put("valve_east", "vats/valve.png", 664, VATS_WALL)
+    for x in (208, 564, 664):   # up to each valve, and to the shutter between them
+        s.put("glow_pipe_up", "objects/glow_pipe_up.png", x, 146)
+    s.put("glow_pipe_end", "objects/glow_pipe_end.png", b0 - 16, 152)   # through the machine room and out again
+    s.put("glow_pipe_end", "objects/glow_pipe_out.png", b1, 152)
     s.put("terminal", "vats/terminal.png", 336, 270)
     s.put("specimen_cart", "vats/specimen_cart.png", 236, 372)
     s.put("tube_bundle", "vats/tube_bundle.png", 440, 366)
