@@ -360,7 +360,7 @@ def fields():
               ("whiskers", "fields/whiskers.png", 648, 244),
               ("sage_1", "fields/sage.png", 120, 150),
               ("sage_2", "fields/sage.png", 440, 120),
-              ("sage_3", "fields/sage.png", 856, 476)]
+              ("sage_3", "fields/sage.png", 832, 452)]
     things = [("signpost", 64, 272), ("barn", 264, 236), ("cow", 616, 428), ("vet_cottage", 704, 236),
               ("hay_bale", 376, 172)]
     exits = [(4, r * CELL + 8, "hearthvale", "east_road"), (FIELDS_COLS * CELL - 4, r * CELL + 8, "woods", "woods")]
