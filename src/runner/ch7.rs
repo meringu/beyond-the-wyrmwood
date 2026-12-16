@@ -2,6 +2,7 @@
 //! the hiding bush, and the Curators who come out of the door and say what is going to happen to Hearthvale.
 
 use super::{Area, Is, Run, Target};
+use bevy::prelude::Vec2;
 
 pub const AREA: Area = Area {
     name: "ch7",
@@ -19,6 +20,24 @@ pub const AREA: Area = Area {
         ("Purging", Is::Word),
         ("Guard", Is::Word),],
 };
+
+/// The hero's and Pip's feet while hiding are on open ground behind the bush: above its base, so the bush is
+/// drawn in front, and clear of its blocking foot, under the leaves from the east and west edges in.
+fn hidden_behind_the_bush(story: &crate::story::Story) -> bool {
+    let map = crate::map::get("irondoor");
+    let bush = map.objects.iter().find(|o| o.name == "hiding_bush").unwrap();
+    let me = Vec2::from_array(story.position) + crate::player::FEET;
+    let pip = me + Vec2::new(18.0, 1.0);
+    let mut nav = crate::nav::NavGrid::for_size(Vec2::new(map.width, map.height));
+    crate::map::block(map, &mut nav, &|_| true);
+    [me, pip].iter().all(|p| {
+        nav.walkable(nav.cell_at(*p))
+            && p.y > bush.y
+            && p.y < bush.y + bush.h * 0.6
+            && p.x > bush.x
+            && p.x < bush.x + bush.w
+    })
+}
 
 fn play(r: &mut Run) {
     // home again, out by the south road to the stones: the thorns that held the trail shut have gone grey
@@ -38,10 +57,14 @@ fn play(r: &mut Run) {
     // mean to do and go down the trail; the door shuts
     r.look("hiding_bush").said("The door grinds open").has(&["curators_out"]).lacks(&["ch7_done"]);
     r.goal("Stay down and listen (the bush)").present("irondoor", "curator", true).present("irondoor", "guard_1", true);
-    r.present("irondoor", "guard_2", true).checkpoint("curators-out");
-    r.look("iron_door").said("The bush!");
+    r.present("irondoor", "guard_2", true).expect("hero and Pip hide behind the bush", hidden_behind_the_bush);
+    r.checkpoint("curators-out");
     r.reload().on("irondoor").present("irondoor", "curator", true).goal("Stay down and listen (the bush)");
+    r.expect("still hidden after a reload, the Curators still out", hidden_behind_the_bush).pip(true);
+    // wander off to the door and back: every look and talk still works, and the listening is from behind the bush
+    r.look("iron_door").said("The bush!").reload().on("irondoor").present("irondoor", "curator", true);
     r.look("hiding_bush").said("Proceed with purging").has(&["ch7_done"]);
+    r.expect("hidden while they talk", hidden_behind_the_bush);
     r.present("irondoor", "curator", false).present("irondoor", "guard_1", false).present("irondoor", "guard_2", false);
     r.goal("Hurry home through the Wyrmwood (the south trail)").pip(true).checkpoint("irondoor-end");
     r.look("iron_door").said("settle back").look("hiding_bush").said("still bent");

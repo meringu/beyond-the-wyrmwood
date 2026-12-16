@@ -34,6 +34,10 @@ pub struct GoTo {
     pub feet: Vec2,
 }
 
+/// Put the hero's feet on a spot of the loaded map (the story hides them behind something).
+#[derive(Message, Clone)]
+pub struct PlaceHero(pub Vec2);
+
 /// Ask for the loaded map's people and foes to be placed again (the story moved someone).
 #[derive(Message)]
 pub struct Recast;
@@ -53,9 +57,11 @@ impl Plugin for MapPlugin {
             })
             .add_message::<GoTo>()
             .add_message::<Recast>()
+            .add_message::<PlaceHero>()
             .configure_sets(Startup, MapBuilt)
             .add_systems(Startup, first_map.before(MapBuilt))
             .add_systems(Update, (go_to, objects::recast).chain())
+            .add_systems(Update, place_hero)
             .add_systems(Update, objects::wander.run_if(in_state(crate::Mode::Explore)))
             .add_systems(Update, (objects::twinkle, objects::turn, objects::flow));
     }
@@ -115,6 +121,19 @@ fn go_to(
     velocity.linear = Vec2::ZERO;
     story.position = (feet - player::FEET).to_array();
     save.write(SaveNow);
+}
+
+fn place_hero(
+    mut requests: MessageReader<PlaceHero>,
+    player: Single<(&mut Transform, &mut player::Route, &mut Velocity), With<Player>>,
+) {
+    let Some(PlaceHero(feet)) = requests.read().last().cloned() else {
+        return;
+    };
+    let (mut transform, mut route, mut velocity) = player.into_inner();
+    transform.translation = (feet - player::FEET).extend(transform.translation.z);
+    *route = player::Route::default();
+    velocity.linear = Vec2::ZERO;
 }
 
 /// Walls just outside the map so the hero can't walk off it.

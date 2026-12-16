@@ -606,6 +606,9 @@ impl Run {
                 }
                 step => {
                     let done = self.story.apply(step);
+                    if let Some(feet) = done.place {
+                        self.feet = feet;
+                    }
                     if let Some(id) = done.fight {
                         queue.clear();
                         self.battle(id);

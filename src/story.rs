@@ -104,6 +104,9 @@ impl Default for Story {
     }
 }
 
+/// Where the hero's feet are while hiding in the Iron Door clearing's bush (Pip stands beside, to the east).
+pub const HIDE_AT: (f32, f32) = (410.0, 213.0);
+
 /// One beat of a conversation.
 pub enum Step {
     /// A line: who says it ("" for the narrator) and what. `{name}` becomes the hero's name.
@@ -125,6 +128,8 @@ pub enum Step {
     Fight(&'static str),
     /// Someone moved: place the map's people again.
     Recast,
+    /// The hero (and Pip beside them) is put on this spot of the map, feet at (x, y): hiding behind the bush.
+    Place(f32, f32),
     /// Lines decided when they're reached.
     Then(fn(&Story) -> Vec<Step>),
     /// A full-screen cut-in behind the talk box, until the next one or the end of the talk ("" clears it): the
@@ -143,6 +148,8 @@ pub struct Applied {
     pub fight: Option<&'static str>,
     /// Someone moved: place the map's people again.
     pub recast: bool,
+    /// The hero's feet are put here (the position is already saved in the story).
+    pub place: Option<Vec2>,
     /// A cut-in to show behind the talk box ("" clears it).
     pub flash: Option<&'static str>,
 }
@@ -583,6 +590,11 @@ impl Story {
             }
             Step::Fight(id) => out.fight = Some(id),
             Step::Recast => out.recast = true,
+            Step::Place(x, y) => {
+                let feet = Vec2::new(x, y);
+                self.position = (feet - crate::player::FEET).to_array();
+                out.place = Some(feet);
+            }
             Step::Flash(picture) => out.flash = Some(picture),
             Step::Then(f) => out.then = f(self),
         }
@@ -2094,6 +2106,8 @@ impl Story {
                 line("A round bush as big as a cart. Two people could crouch behind it. You don't need to yet."),
             ],
             ("irondoor", "hiding_bush") if !self.has("curators_out") => vec![
+                // behind the bush from the camera (feet above its base, so it is drawn in front), clear of its foot
+                Step::Place(HIDE_AT.0, HIDE_AT.1),
                 line("You and Pip crouch behind the bush, heads just over the leaves. The door grinds open."),
                 Step::Set("curators_out"),
                 Step::Recast,
@@ -2102,6 +2116,8 @@ impl Story {
                 Step::Goal,
             ],
             ("irondoor", "hiding_bush") => vec![
+                // back behind the bush if you wandered off between the two taps
+                Step::Place(HIDE_AT.0, HIDE_AT.1),
                 line("You keep your head down and listen."),
                 say("Curator", "Report. Iteration thirty-eight is compromised. Proceed with purging."),
                 say("Curator Guard", "All of it, Curator? The count was sixty-four this morning."),

@@ -19,6 +19,8 @@ const WALK_FRAMES: usize = 6;
 /// Seconds a walk frame shows.
 const FRAME: f32 = 0.1;
 /// How long you stand still before Pip steps up beside you.
+/// A jump of the hero further than this in a frame is the story placing them (walking is a few pixels a frame).
+const TELEPORT: f32 = 40.0;
 const STOP_SECONDS: f32 = 0.4;
 /// Pip's walking pace: yours (so Pip's legs keep time with yours), a little quicker to keep up, and a trot
 /// when far behind.
@@ -127,6 +129,11 @@ fn follow(
     if f.map != current.name {
         // through a door: Pip comes through right behind you
         f.map = current.name.clone();
+        f.trail = VecDeque::from([beside, me]);
+        f.feet = beside;
+    }
+    // the story put you somewhere (hiding behind the bush): Pip is there beside you at once, not walking the old trail
+    if me.distance(f.last_me) > TELEPORT {
         f.trail = VecDeque::from([beside, me]);
         f.feet = beside;
     }

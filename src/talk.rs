@@ -4,7 +4,7 @@
 use crate::Mode;
 use crate::battle::StartFight;
 use crate::font::{self, Font, Glyph};
-use crate::map::Recast;
+use crate::map::{PlaceHero, Recast};
 use crate::player::PointerInput;
 use crate::save::SaveNow;
 use crate::screen::GameCamera;
@@ -104,6 +104,7 @@ struct Ctx<'w, 's> {
     assets: Res<'w, AssetServer>,
     notes: MessageWriter<'w, ShowNote>,
     recast: MessageWriter<'w, Recast>,
+    place: MessageWriter<'w, PlaceHero>,
     fight: MessageWriter<'w, StartFight>,
     save: MessageWriter<'w, SaveNow>,
 }
@@ -138,6 +139,9 @@ fn advance(talk: &mut Talk, story: &mut Story, mode: &mut NextState<Mode>, ctx: 
                 }
                 if done.recast {
                     ctx.recast.write(Recast);
+                }
+                if let Some(feet) = done.place {
+                    ctx.place.write(PlaceHero(feet));
                 }
                 if let Some(picture) = done.flash {
                     talk.flash = picture;
