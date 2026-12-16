@@ -61,8 +61,16 @@ bedroll, the big cave south with the huge grey door standing open a crack).
 
 The Wyrmwood: the road from town gives out at the first trunk and a trail winds south and east (bog and rot either
 side, wisps, rot wolves, a thorn beast), past a dead tree with a B cut in it and two rings of mushrooms to rest in, to a
-ring of six standing stones with the Thorn Warden in it. East of the circle the trail ends in a tangle of roots between
-two huge trees; a teal light blinks far off beyond it (the next area's door; nothing is there yet).
+ring of six standing stones with the Thorn Warden in it. East of the circle the trail runs on between two knots of
+thorns the Warden grew: shut (they hum like the stones) until it falls, then grey, brittle and open. A teal light blinks
+beyond them.
+
+The Iron Door: a night clearing at the trail's far end (dark but for the door's lights and the glowing mushrooms), a grey
+door set in a cliff (taller than the mill, no handle, no hinges, lights that blink slowly teal), a big bush at the east
+side to hide behind. Nobody is there until you look at the door; then it grinds open and three Curators (a robed one, two
+guards with glowing rods) step out, say the thirty-eighth Hearthvale is compromised ("proceed with purging", "fire is
+quickest, by the south road at first light", "sixty-four is not sixty-four"), and march away down the trail towards the
+Wyrmwood and the town. The door shuts and goes back to its slow blink. Pip and you know; nobody else does yet.
 
 **People and where they stand.** Bram (home), Hilde (inn, between the bar and the fire), Mayor Gorrin (hall),
 Smith Harl (smithy), Farmer Dunn (by the paddock), two guards (east road, north road), Elder Wenna (lodge), Pip (Pip's
@@ -88,7 +96,8 @@ The Boar Chief lies switched off in its den; the drone kneels in the deep mine, 
 **Time.** Days are never counted exactly: Hilde at the feast says "not bad for a week"; the trip to the mill and
 home from the west is one day ("You set out east this morning"); the feast is the evening the spit is mended (Harl:
 "the feast is tonight"). Pip's duel is "always the same day" every year. The Wyrmwood walk fills the afternoon: by the
-tangle "it's getting dark", so you go home.
+tangle "it's getting dark" (Pip: we could go home and think); the Iron Door is that same evening, and the Curators plan
+to start "at first light".
 
 **Money and gear.** Rats 30 gold (Hilde). Shop items and prices live in `story.rs` (`shop`); sharper edge, vest,
 steel (needs the sword), plate (needs the vest).
