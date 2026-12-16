@@ -38,6 +38,7 @@ pub struct Goal {
 
 #[derive(SystemParam)]
 pub struct Targets<'w, 's> {
+    story: Res<'w, Story>,
     people: Query<'w, 's, (Entity, &'static Npc)>,
     things: Query<'w, 's, (Entity, &'static ThingSpot)>,
     exits: Query<'w, 's, (Entity, &'static ExitSpot)>,
@@ -78,6 +79,7 @@ impl Targets<'_, '_> {
         let thing = self
             .things
             .iter()
+            .filter(|(_, t)| self.story.tappable(&t.name))
             .filter(|(_, t)| t.rect.map_or(t.at.distance(p) <= 16.0, |r| r.contains(p) || t.at.distance(p) <= 10.0))
             .min_by(|a, b| a.1.at.distance(p).total_cmp(&b.1.at.distance(p)));
         if let Some((e, t)) = thing {

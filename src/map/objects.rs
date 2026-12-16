@@ -317,7 +317,8 @@ pub fn spawn(
         let rect = map
             .objects
             .iter()
-            .find(|o| o.name == e.door)
+            // (the Iron Door's road is the cliff door's own picture)
+            .find(|o| o.name == e.door || (e.door == "grey_door" && o.name == "iron_door"))
             .map(|o| Rect::new(o.x, o.y, o.x + o.w, o.y + o.h));
         commands.spawn((
             MapEntity,
@@ -358,6 +359,8 @@ fn thing_rect(map: &MapData, name: &str, at: Vec2) -> Option<Rect> {
         .map(|o| Rect::new(o.x, o.y, o.x + o.w, o.y + o.h))
         .filter(|r| edge_distance(r, at) <= 48.0)
         .min_by(|a, b| edge_distance(a, at).total_cmp(&edge_distance(b, at)))
+        // and the ground between the picture and the spot, so a tap just below it isn't a tap on something else
+        .map(|r| r.union_point(at))
 }
 
 /// How far a point is from a rectangle (0 inside it). A tall sprite's spot is at its foot, far from its middle: the
@@ -515,6 +518,8 @@ mod tests {
         let rect = thing_rect(map, "iron_door", Vec2::new(t.x, t.y)).expect("the door's picture is not tappable");
         let o = map.objects.iter().find(|o| o.name == "iron_door").unwrap();
         assert!(rect.contains(Vec2::new(o.x + o.w / 2.0, o.y + o.h / 2.0)));
+        // and the ground between the picture and the spot, where the road's own spot also is
+        assert!(rect.contains(Vec2::new(t.x, t.y + 18.0)), "a tap just above the spot is not on the door");
     }
 
     use super::*;

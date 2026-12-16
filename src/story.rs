@@ -1915,6 +1915,13 @@ impl Story {
     }
 
     /// Looking at something.
+    /// Whether a thing to look at can be tapped now. The Iron Door is looked at while it is shut; once it is open its
+    /// picture is the way in (Henry 2026-12-16: a tap on the door gave the road's "doesn't know you" talk instead of
+    /// the look, and the goal stayed).
+    pub fn tappable(&self, thing: &str) -> bool {
+        !(thing == "iron_door" && self.has("door_open"))
+    }
+
     pub fn look(&self, thing: &str, map: &str) -> Vec<Step> {
         match (map, thing) {
             ("burning", _) => self.burning(thing),
