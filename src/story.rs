@@ -1937,7 +1937,7 @@ impl Story {
     }
 
     pub fn tappable(&self, thing: &str) -> bool {
-        !(thing == "iron_door" && self.has("door_open"))
+        !(thing == "iron_door" && self.has("door_open") || thing == "sealed_door" && self.has("ch9_done"))
     }
 
     pub fn look(&self, thing: &str, map: &str) -> Vec<Step> {

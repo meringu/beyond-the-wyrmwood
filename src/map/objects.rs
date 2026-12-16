@@ -239,6 +239,15 @@ pub fn block(map: &MapData, nav: &mut NavGrid, present: &dyn Fn(&str) -> bool) -
     solid
 }
 
+/// Roads whose way in is the picture of an object with another name (a door in a cliff or a wall).
+fn door_picture(door: &str) -> Option<&'static str> {
+    match door {
+        "grey_door" => Some("iron_door"),
+        "ring_door" => Some("sealed_door"),
+        _ => None,
+    }
+}
+
 /// Objects that hang in the air: drawn above everything standing, whatever their base.
 const FLYING: [&str; 1] = ["purge_drone"];
 
@@ -329,7 +338,7 @@ pub fn spawn(
             .objects
             .iter()
             // (the Iron Door's road is the cliff door's own picture)
-            .find(|o| o.name == e.door || (e.door == "grey_door" && o.name == "iron_door"))
+            .find(|o| o.name == e.door || door_picture(&e.door) == Some(o.name.as_str()))
             .map(|o| Rect::new(o.x, o.y, o.x + o.w, o.y + o.h));
         commands.spawn((
             MapEntity,
