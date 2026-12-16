@@ -139,3 +139,21 @@ Observation Ring and the Undercroft tell that), who "Seven" is, what Captain Ves
 kitchen are memories someone loaded; Pip says so with his usual jokes and none of them land.
 **Running oddities (more).** Teal on a plate that "thinks"; a hall with no shadows; a door that "doesn't know your hand";
 the B in the dead tree and "template B" (a Bram in every iteration).
+
+
+## Facts from chapter 10 (the Observation Ring)
+
+**The ring.** Beyond the corridor's sealed door (open from the third square on): a long dark walkway, teal light along the wall's
+foot, three consoles, planters whose shrubs are all one height, benches and a coin telescope facing a window set in the floor,
+and a maintenance hatch at the east end. Drones patrol it (two pairs, optional) and a bigger sentry drops in front of the hatch when
+the third console is read. The window shows the whole dome (the woods, the Fields, the Millrun, the Wyrmwood, a black scar where
+Hearthvale was); the grey wall at the bottom of the mine was the bowl's edge.
+**What the consoles say.** The town's schedule (the bard sings one song, the Mayor counts sixty-four, the farmer loses one cow);
+the hero's name typed in the margin by someone. The Threshold Test: to learn what made the old humans leave their caves and whether it
+can be kept from spreading; settlement raised from templates, forest forbidden, record who crosses; thirty-seven crossed, thirty-seven
+reset; some of Template B crossed first every time. The reset queue: Subject H (Hilde), taken alive from the inn, held in the Vats
+below the ring.
+**Who knows what now.** You and Pip know what the test is for and that the Curators are frightened, not curious; that Mum is alive
+and held below; that somebody up here names subjects. Not yet known: who that is (Seven), the Discards, what lies down the hatch
+(warm light, hay, a cow).
+
