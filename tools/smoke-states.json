@@ -36,5 +36,6 @@
   {"name": "iron-door", "checkpoint": "irondoor"},
   {"name": "iron-door-look", "checkpoint": "irondoor", "do": "look:iron_door"},
   {"name": "hiding-bush-scene", "checkpoint": "door-open", "do": "look:hiding_bush"},
+  {"name": "curators-out", "checkpoint": "curators-out", "do": "look:hiding_bush"},
   {"name": "iron-door-after", "checkpoint": "irondoor-end", "do": "look:iron_door"}
 ]

@@ -258,8 +258,10 @@ impl Story {
                 "Follow the trail on, east past the stones"
             } else if !has("door_watched") {
                 "Look at the grey door in the cliff"
-            } else {
+            } else if !has("curators_out") {
                 "Hide in the bush"
+            } else {
+                "Stay down and listen (the bush)"
             }
         } else if has("ch5_done") {
             if !has("wyrm_seen") {
@@ -1436,11 +1438,16 @@ impl Story {
             ("irondoor", "hiding_bush") if !self.has("door_watched") => vec![
                 line("A round bush as big as a cart. Two people could crouch behind it. You don't need to yet."),
             ],
-            ("irondoor", "hiding_bush") => vec![
+            ("irondoor", "hiding_bush") if !self.has("curators_out") => vec![
                 line("You and Pip crouch behind the bush, heads just over the leaves. The door grinds open."),
                 Step::Set("curators_out"),
                 Step::Recast,
                 line("Three figures walk out of it. Blue skin, red eyes, a white robe on one, grey armour on the other two. The guards carry rods that glow teal at the tip."),
+                say("Pip", "(whispering) Stay down, stay quiet, and keep very, very still."),
+                Step::Goal,
+            ],
+            ("irondoor", "hiding_bush") => vec![
+                line("You keep your head down and listen."),
                 say("Curator", "Report. Iteration thirty-eight is compromised. Proceed with purging."),
                 say("Curator Guard", "All of it, Curator? The count was sixty-four this morning."),
                 say("Curator", "Two units out of the count have crossed the forest. One reached the stones, and the Warden is down. Sixty-four is not sixty-four."),
@@ -2259,7 +2266,7 @@ mod tests {
                 story.arrive("irondoor", "tangle")
             } else if goal.contains("grey door") {
                 story.look("iron_door", "irondoor")
-            } else if goal.contains("Hide in the bush") {
+            } else if goal.contains("Hide in the bush") || goal.contains("Stay down") {
                 story.look("hiding_bush", "irondoor")
             } else if goal.contains("Wyrmwood to its end") {
                 story.flags.extend(["wisps_edge", "wolves_trail", "thorns_hollow", "wolves_bog", "warden"].map(String::from));
