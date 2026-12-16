@@ -10,7 +10,6 @@ pub const AREA: Area = Area {
     goals: &[
         ("Take the south road to the Wyrmwood", Target::Door("hearthvale", "south")),
         ("Follow the trail through the Wyrmwood", Target::Fight("wyrmwood", &["warden"])),
-        ("More of the story is on its way", Target::Done),
     ],
     // the Warden crumples to dry thorns and the moss takes it
     bosses: &[Boss { fight: "warden", map: "wyrmwood", remains: None, leaves: "crumples into a heap of dry thorns" }],
@@ -35,11 +34,12 @@ fn play(r: &mut Run) {
     r.fight("thorns_hollow").said("mostly bush").fight("wolves_bog");
     r.look("mushroom_ring_east").said("Health and potions restored");
     // the stone circle: the Warden (a stand in the middle of the stones until it is beaten)
-    r.foe("warden", true).look("stone_circle").said("hum").look("tangle").said("teal light").checkpoint("warden");
+    r.foe("warden", true).look("stone_circle").said("hum").look("tangle").said("teal light");
+    r.bump("tangle").said("Not through that").checkpoint("warden");
     r.fight("warden").said("crumples into a heap of dry thorns").has(&["ch6_done"]).foe("warden", false);
-    r.expect("level 9", |s| s.level() >= 9).goal("More of the story is on its way").checkpoint("warden-beaten");
+    r.expect("level 9", |s| s.level() >= 9).goal("Follow the trail on, east past the stones").checkpoint("warden-beaten");
     r.look("stone_circle").said("Moss grows on every side");
-    r.reload().on("wyrmwood").foe("warden", false).look("tangle").said("goes out, comes back");
+    r.reload().on("wyrmwood").foe("warden", false).look("tangle").said("gone grey and brittle");
     // home again, both ways: the Mayor notices, and Dad is glad of it
     r.go("south").on("hearthvale").pip(true);
     r.go("mayors_hall").talk("gorrin").said("Moss on your boots");

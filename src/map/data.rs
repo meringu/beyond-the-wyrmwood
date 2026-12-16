@@ -122,6 +122,7 @@ maps!(
     "mine",
     "mine_deep",
     "wyrmwood",
+    "irondoor",
     "home",
     "inn",
     "cellar",

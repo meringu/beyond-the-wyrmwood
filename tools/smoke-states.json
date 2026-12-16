@@ -32,5 +32,9 @@
   {"name": "mushroom-ring", "checkpoint": "mushroom-ring", "do": "look:mushroom_ring"},
   {"name": "warden-fight", "checkpoint": "warden", "do": "fight:warden"},
   {"name": "warden-beaten", "checkpoint": "warden-beaten", "do": "look:stone_circle"},
-  {"name": "tangle", "checkpoint": "warden-beaten", "do": "look:tangle"}
+  {"name": "tangle", "checkpoint": "warden-beaten", "do": "look:tangle"},
+  {"name": "iron-door", "checkpoint": "irondoor"},
+  {"name": "iron-door-look", "checkpoint": "irondoor", "do": "look:iron_door"},
+  {"name": "hiding-bush-scene", "checkpoint": "door-open", "do": "look:hiding_bush"},
+  {"name": "iron-door-after", "checkpoint": "irondoor-end", "do": "look:iron_door"}
 ]

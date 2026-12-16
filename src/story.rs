@@ -251,8 +251,16 @@ impl Story {
         if !has("pip_joined") {
             return self.objective.clone();
         }
-        let line = if has("ch6_done") {
+        let line = if has("ch7_done") {
             "More of the story is on its way"
+        } else if has("ch6_done") {
+            if !has("door_seen") {
+                "Follow the trail on, east past the stones"
+            } else if !has("door_watched") {
+                "Look at the grey door in the cliff"
+            } else {
+                "Hide in the bush"
+            }
         } else if has("ch5_done") {
             if !has("wyrm_seen") {
                 "Take the south road to the Wyrmwood (past the pond)"
@@ -540,6 +548,7 @@ impl Story {
     /// Whether a person stands on a map right now.
     pub fn present(&self, _map: &str, who: &str) -> bool {
         match who {
+            "curator" | "guard_1" | "guard_2" => self.has("curators_out") && !self.has("ch7_done"),
             "pip" => !self.has("rats_reported"),
             "pip_gate" => self.has("rats_reported") && !self.has("pip_joined"),
             "whiskers" => self.has("whiskers_home"),
@@ -628,6 +637,13 @@ impl Story {
                 line("An old bedroll lies by the ladder. You can rest on it."),
                 Step::Goal,
             ],
+            "irondoor" if !self.has("door_seen") => vec![
+                Step::Set("door_seen"),
+                line("The trail comes out of the trees into a clearing, and the dark is nearly whole. The only light is teal."),
+                line("It comes from a grey door set into a cliff: taller than the mill, with no handle and no hinges. Its lights go out, come back, and go out again, slowly."),
+                say("Pip", "That's the light from the tangle. It was a door. A door, in a hill, at the end of a forest that says DON'T."),
+                Step::Goal,
+            ],
             "wyrmwood" if !self.has("wyrm_seen") => vec![
                 Step::Set("wyrm_seen"),
                 line("The Wyrmwood. The road gives out at the first trunk, and a trail picks up where it stopped."),
@@ -697,6 +713,11 @@ impl Story {
                 say("Pip", "The Mayor gives permits. Probably. He gives a lot of things."),
             ],
             "north" => vec![say("Guard", "The Old Mine is closed. For your safety. Move along, small... villager.")],
+            "tangle" if self.has("ch6_done") => return None,
+            "tangle" => vec![
+                line("Past the stones the trail runs on east between two knots of thorns, and the thorns have grown across it, knotted tight. They hum, like the stones."),
+                say("Pip", "Not through that. Whatever is holding it shut is standing in the stones."),
+            ],
             "south" if self.has("ch5_done") => return None,
             "south" => vec![
                 line("The road south ends at a sign nailed to a post: THE WYRMWOOD. DON'T. Underlined twice, in different hands."),
@@ -731,6 +752,7 @@ impl Story {
 
     pub fn talk(&self, who: &str) -> Vec<Step> {
         match who {
+            "curator" | "guard_1" | "guard_2" => vec![line("They haven't seen you. Keep your head down.")],
             "bram" => self.bram(),
             "wenna" => self.wenna(),
             "pip" => self.pip(),
@@ -1386,10 +1408,51 @@ impl Story {
                 line("Six standing stones in a ring, taller than you, spaced as if by a ruler. They hum, low, like Farmer Dunn's barn."),
                 line("Something with a great many spikes stands in the middle of them, and doesn't move."),
             ],
+            ("wyrmwood", "tangle") if self.has("ch6_done") => vec![
+                line("The thorns across the trail have gone grey and brittle, and they crack apart when you push. The way on east is open."),
+                line("The trail runs on into the dark. Between the trunks, the teal light is much nearer now."),
+                say("Pip", "Right. That's the way on. I'd like it noted that it was never my idea."),
+            ],
             ("wyrmwood", "tangle") => vec![
-                line("The trail ends where the wood closes up: two huge trees grown shoulder to shoulder, and roots between them as thick as your leg."),
+                line("The trail ends where the wood closes up: two huge trees grown shoulder to shoulder, and thorns between them as thick as your leg."),
                 line("A cat couldn't get through. Far off, between the trunks, a single teal light goes out, comes back, and goes out again."),
                 say("Pip", "That's not a wisp. Wisps are purple. And they don't keep time."),
+            ],
+            ("irondoor", "iron_door") if self.has("ch7_done") => vec![
+                line("The door is shut. Its lights blink once, twice, and settle back into their slow pattern."),
+            ],
+            ("irondoor", "iron_door") if self.has("door_watched") => vec![say("Pip", "Not now. The bush!")],
+            ("irondoor", "iron_door") => vec![
+                line("Grey metal, colder than stone, and not a mark on it. No handle. The door hums, low, like the stones, like Farmer Dunn's barn."),
+                say("Pip", "Don't touch it. I mean it. I'm trying very hard not to touch it myself."),
+                line("Something clunks inside the cliff. The lights go from slow to quick, and the door begins to grind."),
+                say("Pip", "Somebody's coming out. The bush. Now."),
+                Step::Set("door_watched"),
+                Step::Goal,
+            ],
+            ("irondoor", "hiding_bush") if self.has("ch7_done") => vec![
+                line("The bush is still bent where the two of you crouched. Its leaves smell of cold metal."),
+            ],
+            ("irondoor", "hiding_bush") if !self.has("door_watched") => vec![
+                line("A round bush as big as a cart. Two people could crouch behind it. You don't need to yet."),
+            ],
+            ("irondoor", "hiding_bush") => vec![
+                line("You and Pip crouch behind the bush, heads just over the leaves. The door grinds open."),
+                Step::Set("curators_out"),
+                Step::Recast,
+                line("Three figures walk out of it. Blue skin, red eyes, a white robe on one, grey armour on the other two. The guards carry rods that glow teal at the tip."),
+                say("Curator", "Report. Iteration thirty-eight is compromised. Proceed with purging."),
+                say("Curator Guard", "All of it, Curator? The count was sixty-four this morning."),
+                say("Curator", "Two units out of the count have crossed the forest. One reached the stones, and the Warden is down. Sixty-four is not sixty-four."),
+                say("Curator Guard", "Orders?"),
+                say("Curator", "At first light, by the south road. Nothing left standing. Nothing kept. Fire is quickest, and the smoke stays in the dome."),
+                say("Pip", "(whispering) Purging. They mean everyone. They mean Mum."),
+                line("They march past the bush, so close the cold comes off their armour. They file away down the trail towards the Wyrmwood. Towards Hearthvale."),
+                line("The door grinds shut behind them. Its lights go back to their slow blink, as if nothing had happened."),
+                Step::Set("ch7_done"),
+                Step::Recast,
+                say("Pip", "We have to get back before them. Now. Don't stop to think. I'll do the thinking later, loudly."),
+                Step::Goal,
             ],
             ("hearthvale", "warning_sign") => vec![
                 line("THE WYRMWOOD. DON'T. Underlined twice, in different hands. Under it, newest of all: Really, don't."),
@@ -1495,7 +1558,8 @@ impl Story {
                 line("The Thorn Warden sags, rattles, and crumples into a heap of dry thorns. The moss takes it down."),
                 line("The stones stop humming. The wood is very quiet."),
                 say("Pip", "Right. Good. We did that. Please never ask me to do it again."),
-                say("Pip", "It's getting dark, and that tangle's not going anywhere tonight. Home, a rest, and then we think."),
+                say("Pip", "Look. The thorns across the trail have gone grey. That's the way on, isn't it."),
+                say("Pip", "It's getting dark. We could go home, rest, and think about it first. We won't, will we."),
                 Step::Set("ch6_done"),
                 Step::Goal,
             ],
@@ -1841,6 +1905,11 @@ mod tests {
         ("and doesn't move", Shown::Said),
         ("Did anything out there... blink?", Shown::Said),
         ("goes out, comes back, and goes out again", Shown::Said),
+        ("settle back into their slow pattern", Shown::Drawn("textures/irondoor/iron_door.png")),
+        ("the door begins to grind", Shown::Drawn("textures/irondoor/iron_door.png")),
+        ("The door grinds shut behind them", Shown::Drawn("textures/irondoor/iron_door.png")),
+        ("Three figures walk out of it", Shown::Drawn("textures/irondoor/characters/curator_guard_south-east.png")),
+        ("You and Pip crouch behind the bush", Shown::Drawn("textures/irondoor/iron_door.png")),
     ];
 
     #[test]
@@ -1957,7 +2026,8 @@ mod tests {
         let who = [
             ("Bram", "bram"), ("Hilde", "hilde"), ("Elder Wenna", "wenna"), ("Mayor Gorrin", "gorrin"),
             ("Smith Harl", "smith"), ("Farmer Dunn", "farmer"), ("Guard", "guard_north"), ("Vet Hollis", "vet"),
-            ("Rook", "rook"), ("Oswin", "oswin"), ("Cobb", "cobb"), ("Pip", "pip"),
+            ("Rook", "rook"), ("Oswin", "oswin"), ("Cobb", "cobb"), ("Pip", "pip"), ("Curator", "curator"),
+            ("Curator Guard", "guard_1"),
         ];
         let source = include_str!("story.rs");
         for part in source.split("say(\"").skip(1).chain(source.split("Step::Say(\"").skip(1)) {
@@ -2119,7 +2189,7 @@ mod tests {
         };
         let pip = story.pip_gate();
         apply(&mut story, pip);
-        for _ in 0..40 {
+        for _ in 0..60 {
             let goal = story.objective.clone();
             if goal.starts_with("More of the story") {
                 return;
@@ -2184,6 +2254,13 @@ mod tests {
             } else if goal.contains("south road") {
                 assert!(story.road_closed("south").is_none(), "the south road is still shut");
                 story.arrive("wyrmwood", "south")
+            } else if goal.contains("east past the stones") {
+                assert!(story.road_closed("tangle").is_none(), "the thorns still hold the trail");
+                story.arrive("irondoor", "tangle")
+            } else if goal.contains("grey door") {
+                story.look("iron_door", "irondoor")
+            } else if goal.contains("Hide in the bush") {
+                story.look("hiding_bush", "irondoor")
             } else if goal.contains("Wyrmwood to its end") {
                 story.flags.extend(["wisps_edge", "wolves_trail", "thorns_hollow", "wolves_bog", "warden"].map(String::from));
                 story.won("warden")

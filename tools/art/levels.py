@@ -120,7 +120,10 @@ def layout_problems(level):
         lanes.append((verts, ends))
     lane_cells = {(x + i, y + j) for verts, _ in lanes for x, y in verts for i in (-1, 0) for j in (-1, 0)}
     # people and foes stand off the roads, a cell clear
+    staged = getattr(level, "staged", set())  # people only there for a scene, on the trail on purpose
     for n, _, x, y in level.people + level.foes:
+        if n in staged:
+            continue
         cx, cy = x // CELL, (y - 4) // CELL
         near = {(cx + i, cy + j) for i in (-1, 0, 1) for j in (-1, 0, 1)}
         if near & lane_cells:
@@ -576,12 +579,12 @@ def wyrm_circle_at(x, y):
 def wyrmwood():
     """The Wyrmwood: the trail in from Hearthvale (north edge) winds south and east through the forest, past bog and
     rot, to a ring of standing stones where the Thorn Warden waits. Beyond the circle the trail runs into a tangle of
-    roots (a later area replaces it with the way on). Wisps and rot wolves haunt the trail; a thorn beast sits in a
+    roots (thorns the Warden grew, shut until it falls; then the way on east to the Iron Door). Wisps and rot wolves haunt the trail; a thorn beast sits in a
     hollow; a mushroom ring is a place to rest."""
     s = Scene("wyrm_floor", path="trail", cols=WYRM_COLS, rows=WYRM_ROWS, w=WYRM_COLS * CELL, h=WYRM_ROWS * CELL)
     s.min_gap = 16
     s.routes = [([(8, 0), (8, 7), (22, 7), (22, 15), (12, 15), (12, 24), (30, 24), (30, 31), (44, 31), (44, 20),
-                  (48, 20)], 2)]
+                  (48, 20)], 2), ([(55, 20), (60, 20)], 2)]
     s.plazas = [CIRCLE]
     s.areas = [("rot", wyrm_rot_at), ("bog", wyrm_bog_at), ("trail", wyrm_circle_at)]
     wy = lambda n: f"wyrmwood/{n}.png"
@@ -599,13 +602,14 @@ def wyrmwood():
     # the stone circle round the Warden, and the tangle of roots where the trail ends
     for x, b in ((770, 292), (816, 276), (862, 292), (770, 392), (816, 404), (862, 392)):
         s.put("standing_stone", wy("standing_stone"), x, b)
-    s.put("wyrm_tree", wy("wyrm_tree"), 900, 338)
-    s.put("wyrm_tree", wy("wyrm_tree"), 908, 368)
-    s.put("roots", wy("roots"), 916, 308)
+    # past the stones the trail runs on east between two knots of thorns the Warden grew (the way on, shut by them
+    # until it falls; the Iron Door's area is through it)
+    s.put("thorns", wy("thorns"), 920, 292)
+    s.put("thorns", wy("thorns"), 920, 372)
     people = []
     things = [("signpost", 176, 100), ("carved_tree", 396, 190), ("mushroom_ring", 315, 460), ("mushroom_ring_east", 640, 376),
-              ("stone_circle", 790, 346), ("tangle", 886, 346)]
-    exits = [(9 * CELL, 4, "hearthvale", "south")]
+              ("stone_circle", 790, 346), ("tangle", 900, 330)]
+    exits = [(9 * CELL, 4, "hearthvale", "south"), (WYRM_COLS * CELL - 4, 20 * CELL, "irondoor", "tangle")]
     wisp, wolf, thorn = wy("wisp"), wy("rot_wolf"), wy("thorn_beast")
     foes = [("wisps_edge", wisp, 180, 200), ("wolves_trail", wolf, 270, 330), ("thorns_hollow", thorn, 570, 420),
             ("wolves_bog", wolf, 700, 590), ("warden", thorn, 816, 340)]
@@ -613,6 +617,49 @@ def wyrmwood():
                            for i in (-1, 0, 1, 2) for j in (-1, 0, 1, 2))
     _woods(s, foes, wet, clear=(24, 12, 36, 26), seed=61, kinds=("wyrm_tree", "twisted_tree", "twisted_tree", "eyes_bush"))
     return Level(s, people, spawn=(9 * CELL, 44), exits=exits, things=things, foes=foes)
+
+
+# ---------------------------------------------------------------------------------------------- the Iron Door
+
+DOOR_COLS, DOOR_ROWS = 40, 28
+
+
+def irondoor_hill_at(x, y):
+    """The cliff the door is set in (vertex coordinates): the whole north edge, a step higher round the door."""
+    return y <= 6 or (13 <= x <= 25 and y <= 7)
+
+
+def irondoor():
+    """The Iron Door: the trail from the Wyrmwood (west edge) comes into a night clearing and runs north to a grey
+    door set in a cliff, its lights blinking teal. A bush at the clearing's east side is big enough to hide behind. At
+    night only the door's lights and the glowing mushrooms along the trail light anything (the dark sheet, as in the
+    mine); Curators come out of the door, and stand where the trail meets it, in a scene."""
+    s = Scene("grass", cols=DOOR_COLS, rows=DOOR_ROWS, w=DOOR_COLS * CELL, h=DOOR_ROWS * CELL)
+    s.min_gap = 16
+    s.solid = {"hill"}
+    s.routes = [([(0, 21), (20, 21), (20, 9)], 2)]
+    s.plazas = []
+    s.areas = [("hill", irondoor_hill_at)]
+    s.dark = True
+    s.put("iron_door", "irondoor/iron_door.png", 298, 144)
+    s.put("hiding_bush", "irondoor/hiding_bush.png", 392, 250)
+    for x, b in ((128, 372), (258, 388), (452, 372), (456, 266)):
+        s.put("glow_mushrooms", "wyrmwood/glow_mushrooms.png", x, b)
+    s.put("standing_stone", "wyrmwood/standing_stone.png", 120, 230)
+    s.put("thorns", "wyrmwood/thorns.png", 168, 270)
+    s.put("roots", "wyrmwood/roots.png", 470, 300)
+    # the door's lights (the sprite's teal ones), the mushrooms by the trail
+    s.lights = [(328, 108), (328, 156), (236, 330), (366, 342), (466, 330), (136, 350), (462, 250)]
+    people = [("curator", "irondoor/characters/curator_south.png", 328, 184),
+              ("guard_1", "irondoor/characters/curator_guard_south-east.png", 296, 174),
+              ("guard_2", "irondoor/characters/curator_guard_south-west.png", 360, 174)]
+    things = [("iron_door", 328, 164), ("hiding_bush", 398, 246)]
+    exits = [(4, 21 * CELL, "wyrmwood", "tangle")]
+    wet = lambda x, y: irondoor_hill_at(x, y)
+    _woods(s, people, wet, clear=(0, 8, 28, 24), seed=71, kinds=("wyrm_tree", "twisted_tree", "twisted_tree", "eyes_bush"))
+    level = Level(s, people, spawn=(36, 21 * CELL), exits=exits, things=things)
+    level.staged = {n for n, *_ in people}
+    return level
 
 
 # ---------------------------------------------------------------------------------------------- rooms
@@ -856,5 +903,5 @@ def mill():
 
 
 LEVELS = {"hearthvale": hearthvale, "fields": fields, "woods": woods, "river": river, "mine_road": mine_road,
-          "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
+          "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "irondoor": irondoor, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
           "pips_house": pips_house, "smithy": smithy, "lodge": lodge, "mill": mill}
