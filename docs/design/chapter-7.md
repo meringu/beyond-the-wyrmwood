@@ -4,8 +4,8 @@ Area 7 in [brief §8](brief.md#8-world-map-and-areas), the second chapter of Act
 With the Thorn Warden down, the thorns that shut the trail east of the stone circle go grey and open. The trail runs
 on into a night clearing with a grey door set into a cliff, lights blinking teal. You look at it; it grinds open; you
 and Pip hide in a bush and hear three Curators say Hearthvale is "compromised" and will be purged, by fire, at first
-light. About 5 minutes. No fights. It ends with the door shut and the goal "More of the story is on its way";
-Hearthvale burning is the next area.
+light. About 5 minutes. No fights. It ends with the door shut and the goal "Hurry home through the Wyrmwood (the south trail)";
+Hearthvale burning is the next area ([chapter 8](chapter-8.md)).
 
 ![The Iron Door](../images/irondoor-map.png)
 

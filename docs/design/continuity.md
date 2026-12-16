@@ -101,3 +101,21 @@ to start "at first light".
 
 **Money and gear.** Rats 30 gold (Hilde). Shop items and prices live in `story.rs` (`shop`); sharper edge, vest,
 steel (needs the sword), plate (needs the vest).
+
+## Facts from chapter 8 (Hearthvale Burning)
+
+**What the purge left.** From the Curators' scene at the Iron Door on (`ch7_done`), Hearthvale's roads and doors lead
+to the burnt town (`Story::destination`); the old town, home, the inn and cellar, Pip's house, the smithy, the lodge,
+the Fields, the woods, the river, the mill and the mine are out of the game (`Story::lost`); a save in any of them wakes
+in the burnt street. What is left: the Wyrmwood, the Iron Door, the burnt street and the Mayor's hall.
+The burnt street: the same layout as the town (home and Pip's house black shells, the inn and smithy on fire, fire
+standing on four roofs, teepees and lodge rags and ash, an empty paddock, the dummy scorched, the well's rope burnt
+through, a purge drone over the square). The east, west and north roads are walls of smoke and fire; the south trail
+to the Wyrmwood is the only way. The Mayor's hall is whole and open: Gorrin is gone and his desk has the margin
+note (SUBJECT CROSSED THE WYRMWOOD. ITERATION 38 COMPROMISED. PURGE: 64).
+**Who is where.** Dad lies against the wall of what was home (west end of the street) and dies after his last words;
+he stays there. Mum was taken alive "for reset" by the guards (Captain Vess named). Pip is with you. Nobody else of
+Hearthvale (Harl, Dunn, Wenna, Gorrin, the guards, Hollis, Rook, Oswin, Cobb) is on any map you can reach.
+**Who knows what.** Dad: the guards were never guards; they took their faces off; Mum was taken through the grey door
+in the hill; he has stood in a street like this before ("some of me has been here every time"). Pip: his own house is gone.
+
