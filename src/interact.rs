@@ -161,8 +161,12 @@ fn arrive(
     if !route.points.is_empty() {
         return;
     }
-    route.goal = None;
     let feet = transform.translation.truncate() + FEET;
+    // a door the hero stands on is step_on's to open, and it needs the goal to know it was tapped
+    if matches!(goal.aim, Aim::Exit(_)) && feet.distance(goal.at) <= EXIT_RADIUS {
+        return;
+    }
+    route.goal = None;
     if feet.distance(goal.at) > REACH {
         return;
     }
@@ -186,10 +190,7 @@ fn arrive(
             }
         }
         Aim::Exit(e) => {
-            // a door the hero stands on is step_on's to open
-            if let Ok(x) = exits.get(e)
-                && Vec2::new(x.exit.x, x.exit.y).distance(feet) > EXIT_RADIUS
-            {
+            if let Ok(x) = exits.get(e) {
                 acts.go(x, feet, &mut talk);
             }
         }
@@ -245,7 +246,7 @@ fn heads_through(door: Vec2, end: Vec2) -> bool {
 /// Walking onto a door goes through it; walking into a foe starts a fight.
 fn step_on(
     player: Single<(&Transform, &mut Route), With<Player>>,
-    exits: Query<&ExitSpot>,
+    exits: Query<(Entity, &ExitSpot)>,
     foes: Query<&Foe>,
     mut inside: Local<Option<Vec2>>,
     mut talk: ResMut<StartTalk>,
@@ -261,13 +262,16 @@ fn step_on(
     }
     let here = exits
         .iter()
-        .find(|x| Vec2::new(x.exit.x, x.exit.y).distance(feet) <= EXIT_RADIUS);
-    let spot = here.map(|x| Vec2::new(x.exit.x, x.exit.y));
+        .find(|(_, x)| Vec2::new(x.exit.x, x.exit.y).distance(feet) <= EXIT_RADIUS);
+    let spot = here.map(|(_, x)| Vec2::new(x.exit.x, x.exit.y));
     // a tapped walk only goes through the door it was tapped to, not one it passes on the way
     let passing = |door: Vec2| route.points.last().is_some_and(|end| !heads_through(door, *end));
     // only on stepping in, so arriving next to a door (or being turned back) doesn't loop
-    if spot.is_some() && *inside != spot && !passing(spot.unwrap()) {
-        let x = here.unwrap();
+    // (or on tapping the door already stood on: a hatch that opened under the hero's feet)
+    let tapped = here.is_some_and(|(e, _)| route.points.is_empty() && route.goal.is_some_and(|g| g.aim == Aim::Exit(e)));
+    if let Some((_, x)) = here
+        && (tapped || *inside != spot && !passing(Vec2::new(x.exit.x, x.exit.y)))
+    {
         route.goal = None;
         route.points.clear();
         if let Some(back) = acts.go(x, feet, &mut talk) {
@@ -372,6 +376,81 @@ mod tests {
             }
         }
         assert!(wrong.is_empty(), "{}", wrong.into_iter().collect::<Vec<_>>().join("\n"));
+    }
+
+    /// Every open door, at every checkpoint, goes through when its picture is tapped, also by a hero already standing on
+    /// its spot (Henry 2026-12-16: the hatch opened under his feet, and taps on it did nothing).
+    #[test]
+    fn a_tap_on_an_open_door_goes_through() {
+        use crate::{runner::Run, story::Class};
+        use bevy::ecs::system::SystemState;
+        #[derive(Resource, Default)]
+        struct Went(Vec<String>);
+        let mut tried = std::collections::BTreeSet::new();
+        for c in &Run::whole_story(Class::Mage).checkpoints {
+            let (story, name) = (c.story.clone(), c.story.map.clone());
+            let map = crate::map::get(&name);
+            let mut app = App::new();
+            app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+                .init_asset::<Image>()
+                .insert_resource(story.clone())
+                .insert_resource(CurrentMap { name: name.clone(), size: Vec2::new(map.width, map.height) })
+                .init_resource::<StartTalk>()
+                .init_resource::<Went>()
+                .add_message::<GoTo>()
+                .add_message::<StartFight>()
+                .add_systems(Update, ((arrive, step_on).chain(), |mut m: MessageReader<GoTo>, mut w: ResMut<Went>| {
+                    w.0.extend(m.read().map(|g| g.map.clone()));
+                }).chain());
+            let world = app.world_mut();
+            let mut nav = NavGrid::for_size(Vec2::new(map.width, map.height));
+            let mut spawn = SystemState::<(Commands, Res<AssetServer>)>::new(world);
+            {
+                let (mut commands, assets) = spawn.get_mut(world).unwrap();
+                crate::map::objects::spawn(&mut commands, &assets, &mut nav, &name, map, &story);
+            }
+            spawn.apply(world);
+            world.insert_resource(nav);
+            // only the doors are on trial: a foe by one would start its fight
+            let foes: Vec<Entity> = world.query_filtered::<Entity, With<Foe>>().iter(world).collect();
+            foes.into_iter().for_each(|f| { world.despawn(f); });
+            let hero = world.spawn((Player, Transform::default(), Route::default())).id();
+            let doors: Vec<(Vec2, Vec2, String)> = world
+                .query::<&ExitSpot>()
+                .iter(world)
+                .filter(|x| x.exit.arrive.is_some() && story.road_closed(&x.exit.door).is_none())
+                .map(|x| {
+                    let spot = Vec2::new(x.exit.x, x.exit.y);
+                    (spot, x.rect.map_or(spot, |r| r.center()), x.exit.door.clone())
+                })
+                .collect();
+            for (spot, tap, door) in doors {
+                let stand = |app: &mut App, at: Vec2, goal| {
+                    let mut e = app.world_mut().entity_mut(hero);
+                    e.get_mut::<Transform>().unwrap().translation = (at - FEET).extend(0.0);
+                    let mut r = e.get_mut::<Route>().unwrap();
+                    r.points.clear();
+                    r.goal = goal;
+                    app.update();
+                    std::mem::take(&mut app.world_mut().resource_mut::<Went>().0)
+                };
+                // off every door, then onto this one, then tap it while standing there
+                stand(&mut app, Vec2::splat(-500.0), None);
+                assert_eq!(stand(&mut app, spot, None).len(), 1, "{name} at {}: stepping onto {door}", c.name);
+                assert_eq!(stand(&mut app, spot, None).len(), 0, "{name} at {}: {door} goes twice", c.name);
+                let goal = {
+                    let world = app.world_mut();
+                    let mut s = SystemState::<Targets>::new(world);
+                    s.get(world).unwrap().pick(tap)
+                };
+                assert!(matches!(goal.map(|g| g.aim), Some(Aim::Exit(_))), "{name} at {}: a tap on {door} gets {goal:?}", c.name);
+                assert_eq!(stand(&mut app, spot, goal).len(), 1, "{name} at {}: a tap on {door} from its spot", c.name);
+                tried.insert(door);
+            }
+        }
+        for door in ["grey_door", "ring_door", "under_hatch", "vats_ladder", "row_nine"] {
+            assert!(tried.contains(door), "never tried {door}");
+        }
     }
 
     /// Everything to look at can be tapped on its picture, not only on a small spot by it. These few are a place and not

@@ -58,7 +58,7 @@ fn play(r: &mut Run) {
     r.look("scanner").said("grind aside").has(&["door_open"]).present("irondoor", "door_open", true);
     r.goal("Go through the grey door (the Iron Door)").checkpoint("door-opened");
     r.talk("straggler_down").said("palm up");
-    r.look("scanner").said("The door has what it wanted").look("iron_door").said("isn't in any hurry");
+    r.look("scanner").said("The door has what it wanted");
     r.reload().on("irondoor").present("irondoor", "door_open", true).has(&["door_open"]);
 
     // the corridor
@@ -87,7 +87,6 @@ fn play(r: &mut Run) {
     r.look("sealed_door").said("end of a sentence").said("the dome").has(&["ch9_done"]);
     r.goal("Go through the sealed door (the east end)").checkpoint("corridor-end");
     r.reload().on("corridor").has(&["ch9_done"]);
-    r.look("sealed_door").said("walkway beyond it");
     // the road back is open both ways: the door, the trail, the burnt town (home is the burnt street now)
     r.go("grey_door").on("irondoor").go("grey_door").on("corridor");
     r.go("grey_door").on("irondoor");

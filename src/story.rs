@@ -1432,9 +1432,7 @@ impl Story {
                 Step::Set("ch9_done"),
                 Step::Goal,
             ],
-            _ => vec![
-                line("The door stands open on the dark, and the walkway beyond it. Far below, small and round and green, is home."),
-            ],
+            _ => vec![],
         }
     }
 
@@ -1494,9 +1492,6 @@ impl Story {
                 line("A planter of small, perfect shrubs, each exactly the height of the last. Not one leaf is out of place, and not one is dead."),
                 say("Pip", "Nothing real is this tidy. Even the weeds in Hearthvale were untidy on purpose."),
             ],
-            "hatch" if self.has("hatch_open") => vec![
-                line("The hatch stands open on a ladder, warm orange light and the smell of hay and hot metal. The way down is the hatch itself."),
-            ],
             "hatch" if self.has("sentry") => vec![
                 line("You get your fingers under the lip of the hatch and heave. It comes up on a ladder going down, warm orange light, a smell of hay and hot metal, and from a long way off, a cow."),
                 say("Pip", "That was a cow. Don't tell me it wasn't. Somebody down there keeps cows."),
@@ -1534,9 +1529,6 @@ impl Story {
             ],
             "hay" => vec![
                 line("Crates of hay, stencilled: COW, 4-EYED (40). Somebody up there ordered the feed and never asked who it was for."),
-            ],
-            "vats_hatch" if self.has("ch11_done") => vec![
-                line("The hatch stands open on cold teal light, and a smell like salt water."),
             ],
             "vats_hatch" if self.has("seven_met") => vec![
                 line("Seven lays his hand on the plate by the hatch. It reads him, and thinks, and the ring round the hatch goes from slate to teal."),
@@ -1604,7 +1596,6 @@ impl Story {
     /// The Vats: the spares asleep in their rows, the shutter to row nine and the two valves that let it up.
     fn vats(&self, thing: &str) -> Vec<Step> {
         match thing {
-            "shutter" if self.shutter_up() => vec![line("The shutter is up. Teal light lies on the floor beyond it.")],
             "shutter" => self.shutter(),
             "valve_west" | "valve_east" if self.has(thing) => vec![
                 line("The valve is shut, and the pipe under it is cold and quiet."),
@@ -2213,15 +2204,11 @@ impl Story {
             | "shutter_up" | "tank_drained" | "lift_open")
     }
 
+    /// Whether a tap on a thing's picture looks at it. A thing that is also a way through (a hatch, a shutter, the Iron
+    /// Door) is looked at while the way is shut, and is the door itself once it's open (Henry 2026-12-16: tapping the
+    /// open hatch read its words again and never went down).
     pub fn tappable(&self, thing: &str) -> bool {
-        match thing {
-            "iron_door" => !self.has("door_open"),
-            "sealed_door" => !self.has("ch9_done"),
-            "hatch" => !self.has("hatch_open"),
-            "vats_hatch" => !self.has("ch11_done"),
-            "shutter" => !self.shutter_up(),
-            _ => true,
-        }
+        crate::map::objects::door_of(thing).is_none_or(|door| self.road_closed(door).is_some())
     }
 
     pub fn look(&self, thing: &str, map: &str) -> Vec<Step> {
@@ -2232,9 +2219,6 @@ impl Story {
             ("undercroft", _) => self.undercroft(thing),
             ("vats", _) => self.vats(thing),
             ("row_nine", _) => self.row_nine(thing),
-            ("irondoor", "iron_door") if self.has("door_open") => vec![
-                line("The door stands open on a dark way in, and teal light lies along the floor of it. It isn't in any hurry."),
-            ],
             ("irondoor", "iron_door") if self.has("straggler") => vec![
                 line("The door is shut, and it doesn't know your hand. It was made for a hand like his."),
                 say("Pip", "The post. By the door. That plate's the size of a palm."),
@@ -3047,7 +3031,7 @@ mod tests {
                 for p in &here {
                     said(&story, story.talk(p), &mut lines);
                 }
-                for t in &map.things {
+                for t in map.things.iter().filter(|t| story.tappable(&t.name)) {
                     said(&story, story.look(&t.name, m), &mut lines);
                 }
                 for e in MAP_NAMES.iter().flat_map(|n| get(n).exits.iter()).filter(|e| story.destination(&e.to) == *m) {

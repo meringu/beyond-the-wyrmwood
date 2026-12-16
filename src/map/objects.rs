@@ -254,6 +254,14 @@ fn door_picture(door: &str) -> &'static [&'static str] {
     }
 }
 
+/// The roads whose way in has another picture (`door_picture`).
+const PICTURED: [&str; 5] = ["grey_door", "ring_door", "under_hatch", "vats_ladder", "row_nine"];
+
+/// The road a thing to look at is the way into, if it is one.
+pub(crate) fn door_of(thing: &str) -> Option<&'static str> {
+    PICTURED.into_iter().find(|door| door_picture(door).contains(&thing))
+}
+
 /// The picture of a thing to look at, where it goes by another name. Henry 2026-12-16: the ring's window is the dome
 /// seen through the glass, so only a spot 16 px wide in the middle of 800 px of window took a tap.
 fn is_picture_of(object: &str, thing: &str) -> bool {

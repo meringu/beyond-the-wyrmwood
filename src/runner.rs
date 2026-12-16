@@ -380,6 +380,9 @@ impl Run {
         let Some(t) = self.map().things.iter().find(|t| t.name == thing) else {
             self.fail(format!("nothing called {thing} to look at here"));
         };
+        if !self.story.tappable(thing) {
+            self.fail(format!("{thing} is an open way now: a tap goes through it"));
+        }
         self.walk(Vec2::new(t.x, t.y), crate::interact::NEAR, thing);
         let steps = self.story.look(thing, &self.story.map.clone());
         self.play(steps);

@@ -67,7 +67,6 @@ fn play(r: &mut Run) {
     r.look("hatch").said("a cow").has(&["hatch_open", "ch10_done"]).present("ring", "hatch_open", true);
     r.goal("Go down the hatch (the east end)").checkpoint("ring-end");
     r.reload().on("ring").present("ring", "hatch_open", true).present("ring", "sentry_down", true);
-    r.look("hatch").said("way down is the hatch");
     // the road back both ways
     r.go("ring_door").on("corridor").go("ring_door").on("ring");
     r.travel("irondoor").on("irondoor");
