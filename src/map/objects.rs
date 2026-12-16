@@ -356,8 +356,15 @@ fn thing_rect(map: &MapData, name: &str, at: Vec2) -> Option<Rect> {
         .iter()
         .filter(|o| o.name == name)
         .map(|o| Rect::new(o.x, o.y, o.x + o.w, o.y + o.h))
-        .filter(|r| r.center().distance(at) <= 48.0)
-        .min_by(|a, b| a.center().distance(at).total_cmp(&b.center().distance(at)))
+        .filter(|r| edge_distance(r, at) <= 48.0)
+        .min_by(|a, b| edge_distance(a, at).total_cmp(&edge_distance(b, at)))
+}
+
+/// How far a point is from a rectangle (0 inside it). A tall sprite's spot is at its foot, far from its middle: the
+/// Iron Door's spot is 56 px below its middle, so by the middle its picture wasn't tappable (Henry 2026-12-16).
+fn edge_distance(r: &Rect, p: Vec2) -> f32 {
+    let nearest = p.clamp(r.min, r.max);
+    nearest.distance(p)
 }
 
 /// The people and foes the story has on this map right now.
@@ -498,6 +505,18 @@ pub fn face_towards(npc: &Npc, at: Vec2) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    /// Henry 2026-12-16: tapping the grey door in the cliff did nothing, because its spot is at its foot, too far from
+    /// the picture's middle for the picture to count. Everything looked at that is drawn as an object of its own name
+    /// within reach of its spot is tappable on that object.
+    #[test]
+    fn a_tall_thing_is_tapped_on_its_picture() {
+        let map = crate::map::get("irondoor");
+        let t = map.things.iter().find(|t| t.name == "iron_door").unwrap();
+        let rect = thing_rect(map, "iron_door", Vec2::new(t.x, t.y)).expect("the door's picture is not tappable");
+        let o = map.objects.iter().find(|o| o.name == "iron_door").unwrap();
+        assert!(rect.contains(Vec2::new(o.x + o.w / 2.0, o.y + o.h / 2.0)));
+    }
+
     use super::*;
 
     /// A wandering foe stays within its patch and on open ground: it never walks onto a road's edge, a fence or
