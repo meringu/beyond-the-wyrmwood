@@ -103,9 +103,18 @@
                     return context;
                 },
             });
+            let played = false;
             for (const type of ["pointerdown", "keydown"]) {
-                document.addEventListener(type, () => contexts.forEach((c) => c.resume()));
+                document.addEventListener(type, () => {
+                    played = true;
+                    if (!document.hidden) contexts.forEach((c) => c.resume());
+                });
             }
+            // switching tab or app silences the game, and coming back resumes it
+            document.addEventListener("visibilitychange", () => {
+                if (document.hidden) contexts.forEach((c) => c.suspend());
+                else if (played) contexts.forEach((c) => c.resume());
+            });
         })();
         if ("serviceWorker" in navigator) {
             navigator.serviceWorker.register("sw.js");
