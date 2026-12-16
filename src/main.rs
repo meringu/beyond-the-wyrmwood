@@ -13,6 +13,8 @@ pub mod save;
 pub mod screen;
 pub mod story;
 #[cfg(test)]
+mod live;
+#[cfg(test)]
 mod runner;
 pub mod talk;
 pub mod title;
@@ -53,10 +55,18 @@ fn main() {
                 })
                 .set(ImagePlugin::default_nearest()),
         )
-        .add_plugins((
-            bevy_kira_audio::AudioPlugin,
+        .add_plugins((bevy_kira_audio::AudioPlugin, music::MusicPlugin, GamePlugins))
+        .run();
+}
+
+/// Everything the game does, apart from the window, the graphics and the sound (`main` adds those; the playthrough
+/// test in `cargo test` runs without them, src/live.rs).
+pub struct GamePlugins;
+
+impl Plugin for GamePlugins {
+    fn build(&self, app: &mut App) {
+        app.add_plugins((
             RapierPhysicsPlugin::<NoUserData>::pixels_per_meter(32.0),
-            music::MusicPlugin,
             screen::ScreenPlugin,
             save::SavePlugin,
             map::MapPlugin,
@@ -71,7 +81,8 @@ fn main() {
             battle::BattlePlugin,
             debug::DebugPlugin,
             follow::FollowPlugin,
-            credits::CreditsPlugin, title::TitlePlugin,
+            credits::CreditsPlugin,
+            title::TitlePlugin,
             preload::PreloadPlugin,
         ))
         .init_state::<Mode>()
@@ -80,6 +91,6 @@ fn main() {
             max_dt: 1.0 / 15.0,
             time_scale: 1.0,
             substeps: 2,
-        })
-        .run();
+        });
+    }
 }

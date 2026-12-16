@@ -19,6 +19,7 @@
 // A state may have "shots": [1, 3]: screenshots (both ways up) after the 1st and 3rd tap of its talk, for what shows
 // mid-talk (the corridor's flashes are a picture behind the words).
 //
+// (The whole game is played by taps in `cargo test by_taps`, in seconds: src/live.rs.)
 // FULL=1 plays the old way (about an hour): stages 1 to 5 from the title, tapping like a player. Only when shared
 // code (walking, the battle screen, Pip, the HUD, the camera) changed, and once at the very end.
 //   FULL=1 FROM=cellar node tools/playtest.cjs ...   starts from a save in the inn with the rats job taken

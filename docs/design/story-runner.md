@@ -1,18 +1,37 @@
 # The story runner and the smoke test
 
-How the game's story is tested, and what a new area adds. Two parts:
+How the game's story is tested, and what a new area adds. Three parts:
 
 1. **The story runner** (`src/runner.rs`, in `cargo test`, a few seconds): plays the whole story headlessly, as each
    class, from a new game to the end, with no renderer. It drives the same code the game runs (`Story::apply` for
    every step of a talk, `battle::rules::finish` for the end of every fight, the maps' doors and walking grid) and
    checks, on every step, what must always hold.
-2. **The smoke test** (`tools/playtest.cjs`, about 20 minutes for the 27 states of chapters 1–5, 34 with chapter 6 under the pod's
+2. **The game played by taps** (`src/live.rs`, also in `cargo test`, about 10 seconds each): the same scripts drive
+   the real app, every plugin but the window, the graphics card and the sound, from New game to the last ending.
+3. **The smoke test** (`tools/playtest.cjs`, about 20 minutes for the 27 states of chapters 1–5, 34 with chapter 6 under the pod's
    software GPU, about 45 s a state; `ONLY=` a few states for a new area's look): loads named saved states in a phone-sized browser,
    screenshots each sideways and upright, does one thing there (talk, look, fight), and fails on a crash, a page
    error or a view that doesn't fill the window. The saves come from the runner.
 
-The old browser playthrough (about an hour) is still there as `FULL=1`: run it only when shared code changed
-(walking, the battle screen, Pip, the HUD, the camera), and once from the title at the very end.
+The old browser playthrough (`FULL=1`, about an hour, chapters 1 to 5 only) is replaced by the second part; only
+`tools/fight-twice.cjs` still uses it.
+
+## The game played by taps
+
+`the_game_is_finished_by_taps_*` in `src/runner.rs`: the Fighter and the Rogue sideways, the Mage upright. Time is stepped
+by hand (20 frames a game second), so 40 minutes of play take about 10 seconds. A finger goes down at a point of the
+window on the picture of the person, thing, door or foe the script names; the hero walks there; the talk is tapped through
+line by line, choices and fight buttons are tapped where they are drawn, and `reload()` opens the app afresh on its save.
+It finds what the runner can't, because the runner only works the story out: pictures over pictures, a foe standing in the
+way, a tap that leaks from a talk into a walk.
+
+- **It can't hang.** An action has 240 seconds of game time and six taps on its target; a fight has 80 turns.
+- **A failure is two lines**: the area, class, what the script was doing, the map and goal, what went wrong, then where the
+  hero stood and what the last tap was taken for.
+- `cargo test by_taps` runs just these. `FROM=<checkpoint>` starts at a checkpoint (a second or so), `TRACE=1` with
+  `-- --nocapture` prints every action.
+- A foe in the way is walked round if there is room and fought if there isn't, so a script can't look at something behind a
+  foe before the fight: the real game wouldn't let a player do it either.
 
 ## What the runner checks by itself, on every step
 

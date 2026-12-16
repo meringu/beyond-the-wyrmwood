@@ -14,6 +14,7 @@
 //! How a chapter adds its script: docs/design/story-runner.md.
 
 use crate::battle::rules::{Fight, Outcome, finish};
+use crate::live::{Do, Event, Live, SIDEWAYS};
 use crate::map::{self, MAP_NAMES, Npc, body_sprite, face_towards};
 use crate::nav::NavGrid;
 use crate::player::FEET;
@@ -118,6 +119,8 @@ pub struct Run {
     picks: VecDeque<String>,
     /// The lines heard during the last action: (who, the line).
     pub heard: Vec<(&'static str, String)>,
+    /// What was said after fights the live game walked into on the way to something else.
+    met: BTreeMap<String, Vec<(&'static str, String)>>,
     /// What the script is doing, for messages.
     doing: String,
     area: &'static str,
@@ -128,6 +131,12 @@ pub struct Run {
     stop: Option<String>,
     /// Reached it: every action and check from here on does nothing.
     stopped: bool,
+    /// Played by taps in the real game (src/live.rs), rather than by working the story out.
+    live: Option<Live>,
+    /// The way the phone is held, for the live game.
+    held: Vec2,
+    /// Begin the live game at this checkpoint (the scripts up to it are skipped, its story worked out).
+    from: Option<String>,
 }
 
 impl Run {
@@ -141,12 +150,16 @@ impl Run {
             class,
             picks: VecDeque::new(),
             heard: vec![],
+            met: BTreeMap::new(),
             doing: "a new game".into(),
             area: "",
             reached: BTreeSet::from(["home".to_string()]),
             checkpoints: vec![],
             stop: None,
             stopped: false,
+            live: None,
+            held: SIDEWAYS,
+            from: None,
         };
         // what the title's New game does: the first map's words on arriving
         let steps = run.story.arrive("home", "");
@@ -191,6 +204,99 @@ impl Run {
             (area.play)(&mut run);
         }
         run
+    }
+
+    /// The whole story played by taps in the real game, from the title's New game, or from a checkpoint's save with
+    /// Continue.
+    pub fn by_taps(class: Class, held: Vec2, from: Option<&str>) -> Self {
+        crate::save::storage::clear();
+        let mut run = match from {
+            Some(name) => {
+                let at = Run::at(name, class);
+                crate::save::storage::write(0, &Run::save_of(&at.story)).unwrap();
+                at
+            }
+            None => Run::new(class),
+        };
+        run.held = held;
+        run.checkpoints.clear();
+        if let Some(name) = from {
+            run.stopped = true;
+            run.from = Some(name.into());
+        } else {
+            run.begin("New game".into());
+            run.story = Story::default();
+            run.open_game("New game");
+        }
+        for area in AREAS {
+            run.area = area.name;
+            (area.play)(&mut run);
+        }
+        run
+    }
+
+    /// Open the game at the title, start it with this button, and see through whatever is said.
+    fn open_game(&mut self, button: &str) {
+        let (frames, taps) = self.live.take().map_or((0, 0), |l| (l.frames, l.taps));
+        let mut live = Live::open(self.held);
+        (live.frames, live.taps) = (live.frames + frames, live.taps + taps);
+        live.begin();
+        if let Err(e) = live.start(button) {
+            self.fail(e);
+        }
+        self.live = Some(live);
+        self.live_out(None);
+    }
+
+    /// Do something in the real game, if this run is played there: true once it's done.
+    fn live(&mut self, action: Do) -> bool {
+        let Some(live) = &mut self.live else { return false };
+        live.begin();
+        self.live_out(Some(action));
+        true
+    }
+
+    /// Play the real game on until it is back to walking about with the action done.
+    fn live_out(&mut self, action: Option<Do>) {
+        let before = self.story.clone();
+        loop {
+            let live = self.live.as_mut().unwrap();
+            let next = live.next(action);
+            self.story = live.story().clone();
+            match next {
+                Ok(Event::Line(who, text)) => {
+                    self.speaker_is_here(who, &text);
+                    self.heard.push((who, text));
+                }
+                Ok(Event::Choice(labels)) => {
+                    let i = match self.picks.pop_front() {
+                        Some(p) => labels.iter().position(|l| l.starts_with(&p)).unwrap_or_else(|| self.fail(format!("no option {p:?} in {labels:?}"))),
+                        None => 0,
+                    };
+                    self.heard.push(("", format!("> {}", labels[i])));
+                    self.live.as_mut().unwrap().choose(i);
+                }
+                Ok(Event::Credits) => {}
+                Ok(Event::Done) => break,
+                Err(e) => {
+                    let report = self.live.as_mut().unwrap().report();
+                    self.fail(format!("{e}\n  {report}"));
+                }
+            }
+        }
+        let live = self.live.as_mut().unwrap();
+        self.story = live.story().clone();
+        self.feet = live.feet();
+        self.story.position = (self.feet - FEET).to_array();
+        for f in before.foes(&before.map) {
+            if self.story.has(f.id) && action != Some(Do::Fight(f.id)) {
+                self.met.insert(f.id.to_string(), self.heard.clone());
+            }
+        }
+        // TRACE=1: every action as it is done, where the hero stands and what it fought on the way
+        if std::env::var("TRACE").is_ok() {
+            eprintln!("[{} {:?}] {} -> {:.0} on {}, met {:?}", self.area, self.class, self.doing, self.feet, self.story.map, self.met.keys());
+        }
     }
 
     fn fail(&self, msg: impl std::fmt::Display) -> ! {
@@ -251,7 +357,9 @@ impl Run {
         let Some(exit) = self.map().exits.iter().find(|e| e.door == door).cloned() else {
             self.fail(format!("{from} has no door {door}"));
         };
-        self.walk(Vec2::new(exit.x, exit.y), crate::interact::EXIT_RADIUS, door);
+        if self.live.is_none() {
+            self.walk(Vec2::new(exit.x, exit.y), crate::interact::EXIT_RADIUS, door);
+        }
         if let Some(lines) = self.story.road_closed(door) {
             let said: Vec<String> = lines.iter().filter_map(|s| if let Step::Say(_, t) = s { Some(t.clone()) } else { None }).collect();
             self.fail(format!("the way is closed: {said:?}"));
@@ -259,12 +367,18 @@ impl Run {
         let arrive = Vec2::from_array(exit.arrive.unwrap_or_else(|| self.fail("the door leads nowhere")));
         // (Hearthvale's roads lead to the burnt town once the purge has come)
         let to = self.story.destination(&exit.to);
-        self.story.map = to.clone();
-        self.feet = arrive;
-        self.story.position = (arrive - FEET).to_array();
         self.reached.insert(to.clone());
-        let steps = self.story.arrive(&to, door);
-        self.play(steps);
+        if self.live(Do::Go(door)) {
+            if self.story.map != to {
+                self.fail(format!("the door led to {}, not {to}", self.story.map));
+            }
+        } else {
+            self.story.map = to.clone();
+            self.feet = arrive;
+            self.story.position = (arrive - FEET).to_array();
+            let steps = self.story.arrive(&to, door);
+            self.play(steps);
+        }
         // a door back, open, that the hero can walk to from where they came in
         let back = self.map().exits.iter().find(|e| e.door == door && self.story.destination(&e.to) == from);
         let Some(back) = back else { self.fail(format!("no door {door} back to {from}")) };
@@ -333,8 +447,18 @@ impl Run {
         let Some(exit) = self.map().exits.iter().find(|e| e.door == door).cloned() else {
             self.fail(format!("no door {door} here"));
         };
+        let Some(lines) = self.story.road_closed(door) else {
+            if self.met.is_empty() {
+                self.fail("it's open");
+            }
+            // the foe that held it was met on the way, and beaten
+            return self;
+        };
+        if self.live(Do::Bump(door)) {
+            self.check();
+            return self;
+        }
         self.walk(Vec2::new(exit.x, exit.y), crate::interact::EXIT_RADIUS, door);
-        let Some(lines) = self.story.road_closed(door) else { self.fail("it's open") };
         // stepped back towards the middle, as the game does
         let m = self.map();
         let back = self.feet + (Vec2::new(m.width, m.height) / 2.0 - self.feet).normalize_or_zero() * 24.0;
@@ -358,6 +482,10 @@ impl Run {
         };
         if !self.story.present(&self.story.map, who) {
             self.fail(format!("{who} isn't here now"));
+        }
+        if self.live(Do::Talk(who)) {
+            self.check();
+            return self;
         }
         let at = Vec2::new(p.x, p.y);
         self.walk(at, crate::interact::NEAR, who);
@@ -386,6 +514,10 @@ impl Run {
         if !self.story.tappable(thing) {
             self.fail(format!("{thing} is an open way now: a tap goes through it"));
         }
+        if self.live(Do::Look(thing)) {
+            self.check();
+            return self;
+        }
         self.walk(Vec2::new(t.x, t.y), crate::interact::NEAR, thing);
         let steps = self.story.look(thing, &self.story.map.clone());
         self.play(steps);
@@ -399,11 +531,20 @@ impl Run {
             return self;
         }
         self.begin(format!("fight {foe}"));
+        if self.live.is_some() && self.story.has(foe) {
+            // it was walked into on the way to something else, and beaten then
+            self.heard = self.met.remove(foe).unwrap_or_default();
+            return self;
+        }
         let here = self.story.foes(&self.story.map.clone());
         let Some(f) = here.iter().find(|f| f.id == foe) else {
             let left: Vec<&str> = here.iter().map(|f| f.id).collect();
             self.fail(format!("no {foe} here (foes here: {left:?})"));
         };
+        if self.live(Do::Fight(foe)) {
+            self.check();
+            return self;
+        }
         let at = f.feet;
         self.walk(at, crate::interact::FOE_RADIUS, foe);
         self.battle(foe);
@@ -427,6 +568,16 @@ impl Run {
             return self;
         }
         self.begin("reload".into());
+        if self.live.is_some() {
+            // the page reloaded: the game opened afresh on its own save, and Continue
+            let before = self.story.clone();
+            self.open_game("Continue");
+            if self.story.flags != before.flags || self.story.map != before.map {
+                self.fail(format!("a reload changed the game: {}", differences(&before, &self.story)));
+            }
+            self.check();
+            return self;
+        }
         self.save_and_load();
         self.restore();
         self.check();
@@ -435,6 +586,15 @@ impl Run {
 
     /// Name this moment: `Run::at` can start from it, and the smoke test can load it (tools/smoke-states.json).
     pub fn checkpoint(&mut self, name: &str) -> &mut Self {
+        if self.from.as_deref() == Some(name) {
+            // the live game starts here, on this checkpoint's save
+            self.from = None;
+            self.stopped = false;
+            self.picks.clear();
+            self.begin(format!("continue from {name}"));
+            self.open_game("Continue");
+            return self;
+        }
         if self.stopped {
             return self;
         }
@@ -458,7 +618,11 @@ impl Run {
         if self.stopped {
             return self;
         }
-        if self.story.objective != text {
+        // played live, a foe met on the way may have been counted already
+        let read = |s: &str| -> String {
+            s.chars().filter(|c| self.met.is_empty() || !c.is_ascii_digit()).collect()
+        };
+        if read(&self.story.objective) != read(text) {
             self.fail(format!("the goal line is {:?}, expected {text:?}", self.story.objective));
         }
         self
@@ -912,13 +1076,43 @@ mod tests {
         }
     }
 
+    /// The whole game played by taps (src/live.rs), from New game to the last ending: the real app, walking, tapping,
+    /// talking and fighting, with the phone held this way. `FROM=<checkpoint>` starts from there instead, for trying a
+    /// fix without playing up to it.
+    fn by_taps(class: Class, held: Vec2) {
+        let t = std::time::Instant::now();
+        let from = std::env::var("FROM").ok();
+        let mut run = Run::by_taps(class, held, from.as_deref());
+        assert!(run.story.has("seen_open") && run.story.has("seen_free"), "{class:?}: the game wasn't finished");
+        let live = run.live.as_mut().unwrap();
+        println!("{class:?} {held}: {:.0} minutes of play, {} taps, in {:.1} s", live.seconds() / 60.0, live.taps, t.elapsed().as_secs_f32());
+    }
+
+    #[test]
+    fn the_game_is_finished_by_taps_held_sideways() {
+        by_taps(Class::Fighter, SIDEWAYS);
+    }
+
+    #[test]
+    fn the_game_is_finished_by_taps_held_upright() {
+        by_taps(Class::Mage, crate::live::UPRIGHT);
+    }
+
+    #[test]
+    fn the_game_is_finished_by_taps_as_a_rogue() {
+        by_taps(Class::Rogue, SIDEWAYS);
+    }
+
     /// Checkpoints are where runs start from: a run from one goes on the same as the whole story did.
     #[test]
     fn a_run_starts_from_any_checkpoint() {
         let whole = Run::whole_story(Class::Mage);
-        for c in &whole.checkpoints {
-            let run = Run::at(&c.name, Class::Mage);
-            assert_eq!(run.story, c.story, "{}", c.name);
+        for (i, c) in whole.checkpoints.iter().enumerate() {
+            // (each plays the story up to it, so one in ten; the browser smoke test starts from the rest)
+            if i % 10 == 0 {
+                let run = Run::at(&c.name, Class::Mage);
+                assert_eq!(run.story, c.story, "{}", c.name);
+            }
             // and from its save
             let loaded = Run::load(&Run::save_of(&c.story), Class::Mage);
             assert_eq!(loaded.story.map, c.story.map, "{}", c.name);

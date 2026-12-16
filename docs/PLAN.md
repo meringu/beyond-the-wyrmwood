@@ -13,13 +13,14 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
 what, what is where, running oddities), so that whatever a line mentions exists where it says (Henry 2026-12-15).
 
 **Testing (from 2026-12-15):** the story is played headlessly by the story runner in `cargo test` (`src/runner.rs`,
-seconds): one script per area (`src/runner/ch1.rs` to `ch9.rs`, converted from the old browser playthrough) walks
+seconds): one script per area (`src/runner/ch1.rs` to `ch15.rs`) walks
 doors, talks, looks and fights as each class and asserts each beat, while the runner checks on every step that the
 goal line names something there and reachable, whoever speaks is there, every name a line uses exists, every road
 goes both ways, nobody on screen vanishes when turned, beaten bosses stay or are said to leave, and a save anywhere
 loads back the same. The browser test is a smoke test (`tools/playtest.cjs`, about 20 minutes for 27 states, 34 from chapter 6, was an hour per orientation): it loads named states
-(`tools/smoke-states.json`, saves written by the runner) and screenshots each upright and sideways. The old
-hour-long playthrough stays as `FULL=1`, for changes to shared code and one final run. A new area adds one script
+(`tools/smoke-states.json`, saves written by the runner) and screenshots each upright and sideways. The
+whole game is also played by taps in `cargo test` (`src/live.rs`: the real app without a window, 40 minutes of play in about
+10 seconds, each class, both ways up), which replaces the old hour-long browser playthrough. A new area adds one script
 and its smoke states: [`design/story-runner.md`](design/story-runner.md).
 
 | Track | Status |

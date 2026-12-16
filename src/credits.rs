@@ -85,6 +85,12 @@ pub fn words(story: &Story, ending: &str) -> Vec<(String, Color)> {
     out
 }
 
+/// The middle of the button back to the title, for the playthrough test.
+#[cfg(test)]
+pub fn button(v: &View) -> Vec2 {
+    Vec2::new(0.0, v.bottom() + BUTTON.y / 2.0 + 10.0)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn draw(
     mut commands: Commands,
@@ -116,7 +122,7 @@ fn draw(
         ChildOf(holder),
     ));
     // dimmed, so the words read
-    commands.spawn((Sprite::from_color(ui::INK.with_alpha(0.62), full), ChildOf(holder)));
+    commands.spawn((Sprite::from_color(ui::INK.with_alpha(0.76), full), ChildOf(holder)));
     let list = commands.spawn((Words, Transform::from_xyz(0.0, roll.up.round(), 0.5), Visibility::default(), ChildOf(holder))).id();
     let wide = (v.w - 24.0).min(300.0);
     // the first line starts in the middle of the screen, so the ending's own words are read straight away

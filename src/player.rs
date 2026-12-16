@@ -37,6 +37,7 @@ impl Plugin for PlayerPlugin {
         app.init_resource::<LastTap>().add_systems(Startup, setup.after(MapBuilt)).add_systems(
             Update,
             (
+                let_go.run_if(not(in_state(Mode::Explore))),
                 pointer.run_if(in_state(Mode::Explore)),
                 walk,
                 animate,
@@ -62,6 +63,9 @@ pub struct Route {
     /// What the walk is for: someone to talk to, a door...
     pub goal: Option<Goal>,
     stuck: f32,
+    /// The finger that is down went down on the map, so holding it leads the hero. One that went down on a talk or a
+    /// fight and is still there when it closes doesn't.
+    led: bool,
 }
 
 /// Where the last tap landed in the world and what it was taken for (a person, a foe, the ground...): the test
@@ -175,6 +179,11 @@ impl PointerInput<'_, '_> {
     }
 }
 
+/// Away from the map (a talk, a fight), no finger leads the hero.
+fn let_go(mut player: Single<&mut Route, With<Player>>) {
+    player.led = false;
+}
+
 /// Tap, click or hold somewhere to walk there. A tap on someone or something walks up to it.
 #[allow(clippy::too_many_arguments)]
 fn pointer(
@@ -198,13 +207,18 @@ fn pointer(
     let Some(target) = screen::window_to_world(camera, cam_transform, point) else {
         return;
     };
+    let (transform, mut route) = player.into_inner();
+    if just {
+        route.led = true;
+    } else if !route.led {
+        return;
+    }
     let cell = nav.cell_at(target);
     if !just && (*since < REROUTE_SECONDS || *last_target == Some(cell)) {
         return;
     }
     *since = 0.0;
     *last_target = Some(cell);
-    let (transform, mut route) = player.into_inner();
     let feet = transform.translation.truncate() + FEET;
     route.goal = if just { targets.pick(target) } else { route.goal };
     if just {

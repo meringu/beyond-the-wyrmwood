@@ -59,6 +59,31 @@ struct Typing;
 #[derive(Component)]
 struct More;
 
+/// What the talk shows now, for the playthrough test.
+#[cfg(test)]
+pub enum Showing {
+    Line { who: &'static str, text: String, typed: bool },
+    Choice(Vec<String>),
+}
+
+#[cfg(test)]
+impl Talk {
+    pub fn showing(&self) -> Option<Showing> {
+        Some(match self.shown.as_ref()? {
+            Shown::Line { who, text, glyphs, typed } => Showing::Line { who, text: text.clone(), typed: *typed as usize >= *glyphs },
+            Shown::Choice { options, .. } => Showing::Choice(options.iter().map(|(l, _)| l.clone()).collect()),
+        })
+    }
+
+    /// The middle of the nth answer's button.
+    pub fn choice_at(&self, i: usize) -> Vec2 {
+        match &self.shown {
+            Some(Shown::Choice { hits, .. }) => hits[i].at + Vec2::new(hits[i].size.x, -hits[i].size.y) / 2.0,
+            _ => Vec2::ZERO,
+        }
+    }
+}
+
 impl Talk {
     /// Whether choices are on screen.
     pub fn choosing(&self) -> bool {

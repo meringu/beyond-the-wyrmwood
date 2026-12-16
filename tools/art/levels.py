@@ -1048,8 +1048,6 @@ def spire():
     for b in (220, 320, 420, 520, 620):
         for x in (96, W - 120):
             s.put("pillar", "spire/pillar.png", x, b)
-    for i, b in enumerate((200, 344, 488)):
-        s.put("floor_plate", "corridor/floor_plate.png", W // 2 - 16, b)
     s.put("schedule", "spire/schedule.png", 160, 560)
     s.put("boots_case", "spire/boots_case.png", 288, 430)
     things = [("schedule", 176, 572), ("boots_case", 304, 442)]

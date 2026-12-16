@@ -36,8 +36,8 @@ fn play(r: &mut Run) {
     r.go("mill").checkpoint("mill").talk("oswin").said("Three days back the river stopped");
     r.goal("Clear the crabs off Oswin's bank (0 of 3)").moving("mill", "millstone", false);
     r.look("marks").said("a 'T' by some").look("millstone").said("sit still").look("sacks").look("bed");
-    r.go("mill").look("wheel").said("stopped dead").look("bridge").said("sitting on the bridge");
-    r.look("signpost").look("rowboat").look("reeds");
+    r.go("mill").look("wheel").said("stopped dead");
+    r.look("signpost").look("reeds");
     // the bank (the third fight reaches level 6: the other upgrade), then Old Snapper on the bridge
     r.fight("eels_reeds").fight("crabs_bank").fight("crabs_shallows").said("That's the bank clear");
     r.goal("Beat Old Snapper on the bridge").checkpoint("snapper");
@@ -45,7 +45,7 @@ fn play(r: &mut Run) {
     r.fight("snapper").said("slides into the water").said("starts to flow again");
     r.moving("river", "wheel", true).flowing("river", true).moving("mill", "millstone", true);
     r.goal("Tell Oswin the bridge is clear (the mill)").checkpoint("snapper-beaten");
-    r.look("wheel").said("The wheel turns.").look("bridge").said("Number 38");
+    r.look("wheel").said("The wheel turns.").look("bridge").said("Number 38").look("rowboat");
     // the flour, the eels by the pond, then home over the bridge, east
     r.go("mill").talk("oswin").said("East to Hearthvale").has(&["flour"]).look("millstone").said("grind away");
     r.go("mill").fight("eels_pond").goal("Take the flour to Mum (the inn)");

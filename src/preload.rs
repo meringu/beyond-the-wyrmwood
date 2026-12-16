@@ -35,6 +35,10 @@ impl Plugin for PreloadPlugin {
 }
 
 fn start(assets: Res<AssetServer>, mut preload: ResMut<Preload>) {
+    // the playthrough test has no loaders for pictures and sound (src/live.rs), and nothing to wait for
+    if cfg!(test) {
+        return;
+    }
     preload.0 = PRELOAD
         .iter()
         .map(|p| {

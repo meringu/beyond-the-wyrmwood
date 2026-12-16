@@ -98,6 +98,55 @@ impl Battle {
     }
 }
 
+#[cfg(test)]
+impl Battle {
+    /// Where the playthrough test taps next (the interface's space): anywhere to hurry a beat, a foe to aim at, the
+    /// button of the move it has settled on (as `Fight::sensible`, and Rewrite on a foe that is winding up). `Err` for a
+    /// lost fight, or a button that isn't there or can't be hit.
+    pub fn next_tap(&self, soaked: &mut bool) -> Result<Option<Vec2>, String> {
+        let Some(fight) = &self.fight else { return Ok(None) };
+        let who = &fight.id;
+        match self.phase {
+            Phase::Playing(_) => {
+                if fight.turn <= 1 {
+                    *soaked = false;
+                }
+                return Ok(Some(Vec2::ZERO));
+            }
+            Phase::Over if fight.outcome() == Outcome::Lost && who != "pip_duel" => {
+                return Err(format!("lost to {who} in turn {} with {} potions left", fight.turn, fight.potions));
+            }
+            Phase::Over => return Ok(Some(Vec2::ZERO)),
+            Phase::Choosing => {}
+        }
+        if fight.turn > 80 {
+            return Err(format!("the fight with {who} never ends"));
+        }
+        let mut then = *soaked;
+        let winding = fight.foes().find(|(_, f)| matches!(f.intent(), Some(rules::Move::Charge(_)))).map(|(i, _)| i);
+        let (action, target) = match winding {
+            Some(i) if fight.can(Action::Rewrite) => (Action::Rewrite, i),
+            _ => fight.sensible(&mut then),
+        };
+        let aims = matches!(action, Action::Attack | Action::Skill(_) | Action::Rewrite);
+        if aims && target != self.target {
+            // any point of the foe that isn't another's
+            let &(hit, _) = self.foe_hits.iter().find(|(_, i)| *i == target).ok_or("the foe isn't on the screen")?;
+            let free = |p: &Vec2| self.foe_hits.iter().find(|(h, _)| h.contains(*p)).is_some_and(|(_, i)| *i == target);
+            let point = |x: f32, y: f32| hit.at + Vec2::new(hit.size.x * x, -hit.size.y * y);
+            return [(0.5, 0.5), (0.2, 0.5), (0.8, 0.5), (0.5, 0.1), (0.5, 0.9), (0.1, 0.9), (0.9, 0.9), (0.1, 0.1), (0.9, 0.1)]
+                .map(|(x, y)| point(x, y))
+                .into_iter()
+                .find(free)
+                .map(Some)
+                .ok_or_else(|| format!("{who}: no part of foe {target} takes a tap"));
+        }
+        *soaked = then;
+        let (hit, _) = self.buttons.iter().find(|(_, a)| *a == action).ok_or_else(|| format!("{who}: no button for {action:?}"))?;
+        Ok(Some(hit.at + Vec2::new(hit.size.x, -hit.size.y) / 2.0))
+    }
+}
+
 pub struct BattlePlugin;
 
 impl Plugin for BattlePlugin {
@@ -370,7 +419,7 @@ fn scale(f: &rules::Fighter) -> f32 {
         rules::CROW_SPRITE => SCALE * 0.75,
         // already drawn big: at twice its size it would fill a phone held sideways
         rules::CHIEF_SPRITE | rules::SNAPPER_SPRITE | rules::GOLEM_SPRITE | rules::MASS_SPRITE | rules::VESS_SPRITE | rules::DIRECTOR_SPRITE => SCALE * 0.8,
-        rules::FROST_SPRITE if f.name == "Big frost thing" => SCALE * 1.5,
+        rules::FROST_BIG_SPRITE => SCALE * 1.5,
         // a young crab is half grown
         rules::CRAB_SPRITE if f.name == "Young crab" => SCALE * 0.75,
         _ => SCALE,

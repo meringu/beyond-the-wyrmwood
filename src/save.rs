@@ -140,6 +140,7 @@ fn write(
     }
 }
 
+#[cfg(not(test))]
 fn key(slot: usize) -> String {
     format!("beyond-the-wyrmwood/slot{slot}")
 }
@@ -162,7 +163,28 @@ mod storage {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+/// In tests the slots are in memory, each test thread its own: playthroughs side by side don't share a save.
+#[cfg(test)]
+pub mod storage {
+    use std::{cell::RefCell, collections::HashMap};
+
+    thread_local!(static SLOTS: RefCell<HashMap<usize, String>> = RefCell::default());
+
+    pub fn read(slot: usize) -> Option<String> {
+        SLOTS.with_borrow(|s| s.get(&slot).cloned())
+    }
+
+    pub fn write(slot: usize, text: &str) -> Result<(), String> {
+        SLOTS.with_borrow_mut(|s| s.insert(slot, text.to_string()));
+        Ok(())
+    }
+
+    pub fn clear() {
+        SLOTS.with_borrow_mut(HashMap::clear);
+    }
+}
+
+#[cfg(all(not(target_arch = "wasm32"), not(test)))]
 mod storage {
     use std::path::PathBuf;
 

@@ -45,6 +45,14 @@ impl Title {
         self.loaded.0 >= self.loaded.1
     }
 
+    /// The middle of the button that says `label`, if it is on screen (the playthrough test taps it).
+    #[cfg(test)]
+    pub fn button(&self, label: &str) -> Option<Vec2> {
+        let choice = self.choices().into_iter().find(|(_, l)| *l == label)?.0;
+        let (hit, _) = self.buttons.iter().find(|(_, c)| *c == choice)?;
+        Some(hit.at + Vec2::new(hit.size.x, -hit.size.y) / 2.0)
+    }
+
     /// The choices on screen, first is what Enter picks.
     fn choices(&self) -> Vec<(Choice, &'static str)> {
         if !self.ready() {

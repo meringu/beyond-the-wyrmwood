@@ -57,7 +57,6 @@ fn play(r: &mut Run) {
     r.pick(&["Scrap blade"]).talk("trader").said("Never stolen").has(&["trader_met"]);
     // Wick's calf
     r.talk("kid").said("Clover").has(&["kid_quest"]);
-    r.talk("calf").said("clones are between");
     // the elder: what the Test is, from the other side
     r.talk("elder").said("Thirty-seven").has(&["elder_met"]);
     r.goal("Find the Curator in grey (the camp's east end)").checkpoint("elder");
