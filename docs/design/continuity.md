@@ -128,10 +128,10 @@ to lock up (a rod, a grey cuirass, red eyes; not one of the three who marched ou
 until you beat him, and lies against the cliff where he falls (`straggler_down`, present from the win on). Beside the door
 stands a grey post with a smooth teal plate the size of a hand (the scanner); laying his hand on it opens the door, drawn
 open over the shut one (`door_open`). Level 9, two upgrades each; no level-8 pair yet.
-**The corridor.** One long white hall, no shadows, a sealed door at its east end and three paler squares in the floor.
-Each square is a flash of your making, shown as a full-screen cut-in: waking in a tank (38 on the glass); the templates
+**The corridor.** One long white hall, no shadows, a sealed door at its east end and three pale squares in the floor, each ringed and numbered 1, 2, 3; the next one to step on pulses teal, the rest lie dim.
+Each square brings back a memory of your making ("it comes back to you"), shown as a full-screen cut-in: waking in a tank (38 on the glass); the templates
 (Template B, Template H: Dad's shoulders, Mum's hands) and sixteen years of memories loaded; the thirty-seven tanks before,
-and "Threshold Test failed. Subject crossed the forest. Reset pending". The squares must be visited in order. The
+and "Threshold Test failed. Subject crossed the forest. Reset pending". The squares must be visited in order (out of order, the line points back to the bright one). The
 sealed door opens on the dark when you reach it; far below, small, round and green: the dome. Pip names it.
 **Who knows what now.** You and Pip know you were grown, as iteration 38, from two templates, with a made-up past; that
 there were thirty-seven before you; that the Curators call this the Threshold Test. Not yet known: why they run it (the

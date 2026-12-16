@@ -169,6 +169,11 @@ def export(name, level, levels):
             fw, fh = _Image.open(os.path.join(ROOT, "assets", "textures", frames[0])).size
             anims.append({"name": what, "x": x + ox, "y": H - (b - spr.height + oy + fh), "base": H - b,
                           "frames": ["textures/" + f for f in frames]})
+    # the corridor's numbered squares: a marker laid over each floor_plate, pulsing while it is the next to step on
+    plates = sorted((x, b) for n, spr, x, b in s.objects if n == "floor_plate")
+    for i, (x, b) in enumerate(plates, 1):
+        anims.append({"name": f"plate_{i}", "x": x, "y": H - b, "base": 200,
+                      "frames": [f"textures/corridor/plate_{i}_{k}.png" for k in (0, 1, 2, 3, 4, 3, 2, 1)]})
     if anims:
         data["animations"] = anims
     if getattr(s, "stream", None):  # a river's channel, where ripples run while it flows (Story::flowing)

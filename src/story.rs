@@ -291,11 +291,11 @@ impl Story {
             "Go through the sealed door (the east end)"
         } else if has("corridor_seen") {
             if !has("flash_1") {
-                "Walk down the corridor (the first pale square)"
+                "Step on the pale squares, one at a time (start with the 1)"
             } else if !has("flash_2") {
-                "Walk on (the second pale square)"
+                "Step on the next square (the 2)"
             } else if !has("flash_3") {
-                "Walk on (the last pale square)"
+                "Step on the last square (the 3)"
             } else {
                 "Go to the sealed door (the east end)"
             }
@@ -619,6 +619,10 @@ impl Story {
     pub fn animated(&self, map: &str, what: &str) -> bool {
         match (map, what) {
             ("river", "wheel") | ("mill", "millstone") => self.has("snapper"),
+            // the numbered squares: the next one to step on shines, the ones done (or not yet due) lie dim
+            ("corridor", "plate_1") => !self.has("flash_1"),
+            ("corridor", "plate_2") => self.has("flash_1") && !self.has("flash_2"),
+            ("corridor", "plate_3") => self.has("flash_2") && !self.has("flash_3"),
             _ => true,
         }
     }
@@ -788,7 +792,8 @@ impl Story {
                 line("You go in under the grey door, and the cold of the stone is gone at once. Here the air smells of nothing at all."),
                 line("It is one long white hall, and the light comes from everywhere, so nothing in it has a shadow. It runs away east, to a door at its far end."),
                 say("Pip", "It's clean. Nobody's ever been dirty in here. I feel like I should take my boots off."),
-                line("Three squares in the floor are paler than the rest, a long way apart."),
+                line("Three pale squares are set in the floor, a long way apart, each with a ring and a number: 1, 2, 3. The 1 is brighter than the others."),
+                say("Pip", "Numbered squares. Somebody wants us to step on them, in order. It's always the numbered ones."),
                 Step::Goal,
             ],
             // the long dark walkway beyond the sealed door
@@ -1307,22 +1312,22 @@ impl Story {
     fn corridor(&self, thing: &str) -> Vec<Step> {
         match thing {
             "plate_1" if !self.has("flash_1") => vec![
-                line("You step onto the pale square, and the hall goes white."),
+                line("You step onto the 1, and the hall goes white. It comes back to you, all at once, like a memory you didn't know you had. This is how you were made."),
                 Step::Flash("textures/corridor/flash_1.png"),
                 line("Water, and cold, and a light from above. Something presses on all of you from the outside, softly, like a hand."),
                 line("A voice, flat and polite, from nowhere: \"Subject thirty-eight. Waking. Eyes open on day one, as expected.\""),
                 line("You are very small, and then you are not. Tubes. A number on the glass, backwards from the inside: 38."),
                 Step::Flash(""),
                 line("The hall comes back. White floor, white wall, and your own breath."),
-                say("Pip", "That was you, in the tank. I saw it. Don't look at me. I'm busy counting something else."),
+                say("Pip", "That was you, in the tank. I saw it too. Don't look at me. I'm busy counting something else."),
                 Step::Set("flash_1"),
                 Step::Goal,
             ],
             "plate_2" if !self.has("flash_1") => vec![
-                line("The second square is only a square. The first one hasn't finished with you."),
+                line("The 2 is only a square, for now. The bright one is the 1, back along the hall."),
             ],
             "plate_2" if !self.has("flash_2") => vec![
-                line("The second square. The hall goes white again."),
+                line("You step onto the 2, and the hall goes white again. Another memory comes back, further on."),
                 Step::Flash("textures/corridor/flash_2.png"),
                 line("Three tanks in a row, and you are the one in the middle. The other two are older. A man with Dad's shoulders. A woman with Mum's hands."),
                 line("The voice: \"Template B. Template H. Combined, with the usual allowances. Subject to be named at sixteen. Sixteen years of memories loaded.\""),
@@ -1334,10 +1339,14 @@ impl Story {
                 Step::Goal,
             ],
             "plate_3" if !self.has("flash_2") => vec![
-                line("The last square is only a square. The second one comes first."),
+                line(if self.has("flash_1") {
+                    "The 3 is only a square, for now. The bright one is the 2, back along the hall."
+                } else {
+                    "The 3 is only a square, for now. The bright one is the 1, back along the hall."
+                }),
             ],
             "plate_3" if !self.has("flash_3") => vec![
-                line("The last square. White, and then dark, rows and rows of it."),
+                line("You step onto the 3. White, and then dark, and the last of it comes back: rows and rows."),
                 Step::Flash("textures/corridor/flash_3.png"),
                 line("Tanks, in rows, going back and back. Most are empty and some are broken. Each has a number on its glass: one, two, three."),
                 line("The voice: \"Iterations one to thirty-seven: compromised, purged, reset. Iteration thirty-eight: Threshold Test failed. Subject crossed the forest. Reset pending.\""),
@@ -1349,10 +1358,10 @@ impl Story {
                 Step::Goal,
             ],
             "plate_1" | "plate_2" | "plate_3" => vec![
-                line("The square is just a square now. Whatever it had to show you, it showed."),
+                line("The square is just a square now. You have remembered what it had to show."),
             ],
             "sealed_door" if !self.has("flash_3") => vec![
-                line("A tall white door in the white wall, shut flush, with no handle and no seam. It isn't for you yet. The pale squares come first."),
+                line("A tall white door in the white wall, shut flush, with no handle and no seam. It isn't for you yet. Step on the pale squares first."),
             ],
             "sealed_door" if !self.has("ch9_done") => vec![
                 line("You walk the length of the hall. The sealed door is white too, with one thin teal seam down the middle. It doesn't look like a door. It looks like the end of a sentence."),
@@ -3041,11 +3050,11 @@ mod tests {
             } else if goal.starts_with("Go through the grey door") {
                 assert!(story.road_closed("grey_door").is_none(), "the grey door is shut");
                 story.arrive("corridor", "grey_door")
-            } else if goal.starts_with("Walk down the corridor") {
+            } else if goal.starts_with("Step on the pale squares") {
                 story.look("plate_1", "corridor")
-            } else if goal.starts_with("Walk on (the second") {
+            } else if goal.starts_with("Step on the next square") {
                 story.look("plate_2", "corridor")
-            } else if goal.starts_with("Walk on (the last") {
+            } else if goal.starts_with("Step on the last square") {
                 story.look("plate_3", "corridor")
             } else if goal.starts_with("Go to the sealed door") {
                 story.look("sealed_door", "corridor")

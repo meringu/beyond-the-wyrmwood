@@ -6,7 +6,10 @@ Does not touch any other texture (build.py's `corridor` area would ask PixelLab 
 - straggler_down: the Curator foe turned on his side, lying where he fell (as Dad lies in the burnt town).
 - iron_door_open: the door's middle, drawn open (a dark way in, teal light spilling out), laid over the closed door.
 - scanner: a waist-high grey post with a smooth teal plate, by the door.
-- floor_plate: a paler square in the corridor's floor, where a flash of the hero's birth comes back.
+- floor_plate: a paler square in the corridor's floor, where a flash of the hero's birth comes back (baked into the
+  ground; the marker below is laid over it).
+- plate_N_K: the numbered marker laid over each square (a map animation, `Story::animated`): frame 0 is dim (done, or
+  not its turn yet); 1..4 swell from a faint ring to a bright teal one, stepped through while it is the next square.
 - flash_1..3: full-screen cut-ins (480x270) built from the vats' sprites: waking in the vat, the templates, the
   thirty-seven before.
 """
@@ -79,6 +82,29 @@ def floor_plate():
     d.rectangle((3, 3, 28, 12), outline=px("bone"))
     d.line((4, 7, 27, 7), fill=px("ice"))
     save(im, "corridor/floor_plate.png")
+
+
+def plate_marker(n, k):
+    """32x16 square with a ring and its number; k 0 (dim) to 4 (bright)."""
+    ring = [px("ice"), px("vat"), px("vat"), px("vat"), px("glow")][k]
+    fill = [None, None, None, px("mist"), px("vat")][k]
+    digit = [px("stone"), px("stone"), px("slate"), px("slate"), px("bone")][k]
+    im = Image.new("RGBA", (32, 16), px("mist"))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, 31, 15), outline=px("ice"))
+    d.ellipse((3, 1, 28, 14), fill=fill, outline=ring)
+    if k >= 2:
+        d.ellipse((5, 3, 26, 12), outline=ring)
+    if k == 4:
+        d.ellipse((7, 4, 24, 11), fill=px("vat"))
+    number(d, str(n), 14, 5, 1, digit)
+    return im
+
+
+def plate_markers():
+    for n in (1, 2, 3):
+        for k in range(5):
+            save(plate_marker(n, k), f"corridor/plate_{n}_{k}.png")
 
 
 def vignette(im, strength):
@@ -164,6 +190,7 @@ if __name__ == "__main__":
     door_open()
     scanner()
     floor_plate()
+    plate_markers()
     for n in (1, 2, 3):
         flash(n)
     print("drawn")

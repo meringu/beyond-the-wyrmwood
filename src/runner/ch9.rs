@@ -13,9 +13,9 @@ pub const AREA: Area = Area {
         ("Get past the Curator at the door", Target::Fight("irondoor", &["straggler"])),
         ("Open the grey door", Target::Look("irondoor", "scanner")),
         ("Go through the grey door", Target::Door("irondoor", "grey_door")),
-        ("Walk down the corridor", Target::Look("corridor", "plate_1")),
-        ("Walk on (the second", Target::Look("corridor", "plate_2")),
-        ("Walk on (the last", Target::Look("corridor", "plate_3")),
+        ("Step on the pale squares", Target::Look("corridor", "plate_1")),
+        ("Step on the next square", Target::Look("corridor", "plate_2")),
+        ("Step on the last square", Target::Look("corridor", "plate_3")),
         ("Go to the sealed door", Target::Look("corridor", "sealed_door")),
     ],
     // the Curator stays where he fell, by the post, until the end
@@ -63,18 +63,26 @@ fn play(r: &mut Run) {
 
     // the corridor
     r.go("grey_door").on("corridor").said("smells of nothing").has(&["corridor_seen"]).pip(true);
-    r.goal("Walk down the corridor (the first pale square)").checkpoint("corridor");
-    r.reload().on("corridor").goal("Walk down the corridor (the first pale square)");
-    // nothing out of order: the squares and the door wait their turn
-    r.look("plate_2").said("hasn't finished with you");
-    r.look("sealed_door").said("pale squares come first");
-    r.look("plate_1").said("Subject thirty-eight").said("38").has(&["flash_1"]).lacks(&["flash_2"]);
-    r.goal("Walk on (the second pale square)").checkpoint("flash-one");
+    r.said("numbered").said("step on them, in order");
+    r.goal("Step on the pale squares, one at a time (start with the 1)").checkpoint("corridor");
+    r.reload().on("corridor").goal("Step on the pale squares, one at a time (start with the 1)");
+    // the next square shines (its marker pulses); the ones done, or not yet due, lie dim
+    r.moving("corridor", "plate_1", true).moving("corridor", "plate_2", false).moving("corridor", "plate_3", false);
+    // nothing out of order: the squares and the door wait their turn, and point to the bright one
+    r.look("plate_2").said("The bright one is the 1");
+    r.look("plate_3").said("The bright one is the 1");
+    r.look("sealed_door").said("Step on the pale squares first");
+    r.look("plate_1").said("comes back to you").said("how you were made").said("Subject thirty-eight").said("38").has(&["flash_1"]).lacks(&["flash_2"]);
+    r.moving("corridor", "plate_1", false).moving("corridor", "plate_2", true).moving("corridor", "plate_3", false);
+    r.goal("Step on the next square (the 2)").checkpoint("flash-one");
     r.reload().on("corridor");
+    r.moving("corridor", "plate_2", true);
     r.look("plate_1").said("just a square");
-    r.look("plate_3").said("second one comes first");
-    r.look("plate_2").said("Template").has(&["flash_2"]).goal("Walk on (the last pale square)").checkpoint("flash-two");
+    r.look("plate_3").said("The bright one is the 2");
+    r.look("plate_2").said("Template").has(&["flash_2"]).goal("Step on the last square (the 3)").checkpoint("flash-two");
+    r.moving("corridor", "plate_2", false).moving("corridor", "plate_3", true);
     r.look("plate_3").said("Threshold Test").has(&["flash_3"]).lacks(&["ch9_done"]);
+    r.moving("corridor", "plate_3", false).moving("corridor", "plate_1", false);
     r.goal("Go to the sealed door (the east end)").checkpoint("flash-three");
     r.look("sealed_door").said("end of a sentence").said("the dome").has(&["ch9_done"]);
     r.goal("Go through the sealed door (the east end)").checkpoint("corridor-end");
