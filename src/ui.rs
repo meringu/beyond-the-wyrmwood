@@ -302,6 +302,7 @@ fn hud_lines(objective: Option<&str>, purse: Option<&str>, view: &View) -> (Vec<
 fn notes(
     mut commands: Commands,
     mut show: MessageReader<ShowNote>,
+    mut waiting: Local<std::collections::VecDeque<String>>,
     time: Res<Time>,
     font: Res<Font>,
     view: Res<View>,
@@ -311,23 +312,30 @@ fn notes(
 ) {
     // each note keeps its slot under the HUD, which can grow when a new goal wraps onto more lines
     let top = view.top() - depth.0;
+    let mut showing = 0;
     for (e, mut note, mut t) in &mut q {
         note.left -= time.delta_secs();
         if note.left <= 0.0 {
             commands.entity(e).despawn();
             continue;
         }
+        showing += 1;
         if note.left < 0.4 {
             note.rise += 1.0;
         }
         t.translation.y = top - note.slot * 18.0 + note.rise;
     }
-    for (i, ShowNote(text)) in show.read().enumerate() {
-        let w = font::width(text) + 12.0;
-        let slot = i as f32;
-        let p = panel(&mut commands, *root, Vec2::new(-(w / 2.0).floor(), top - slot * 18.0), Vec2::new(w, 15.0), 5.0);
-        commands.entity(p).insert(Note { left: 2.2, slot, rise: 0.0 });
-        font.spawn(&mut commands, p, text, Vec2::new(6.0, -4.0), GOLD, None);
+    // notes queue up (Henry 2026-12-16: gold and a new goal overlapped): one is shown at a time, the next when it
+    // has gone, each a little shorter when several are waiting
+    waiting.extend(show.read().map(|ShowNote(text)| text.clone()));
+    if showing == 0
+        && let Some(text) = waiting.pop_front()
+    {
+        let w = font::width(&text) + 12.0;
+        let p = panel(&mut commands, *root, Vec2::new(-(w / 2.0).floor(), top), Vec2::new(w, 15.0), 5.0);
+        let left = if waiting.is_empty() { 2.2 } else { 1.4 };
+        commands.entity(p).insert(Note { left, slot: 0.0, rise: 0.0 });
+        font.spawn(&mut commands, p, &text, Vec2::new(6.0, -4.0), GOLD, None);
     }
 }
 
