@@ -110,7 +110,16 @@ impl Plugin for BattlePlugin {
                 (input, play, draw, anim, particles, float)
                     .chain()
                     .run_if(in_state(Mode::Battle)),
-            );
+            )
+            .add_systems(OnExit(Mode::Battle), clear);
+    }
+}
+
+/// Leaving the fight screen leaves nothing of it behind (a fight is over by then, or the browser test left it).
+fn clear(mut commands: Commands, mut battle: ResMut<Battle>, old: Query<Entity, With<BattleView>>) {
+    battle.fight = None;
+    for e in &old {
+        commands.entity(e).despawn();
     }
 }
 

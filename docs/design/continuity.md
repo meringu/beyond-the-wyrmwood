@@ -21,6 +21,9 @@ trapdoor was behind the bar when it is across the room.
 | A game saved on any map (at each arrival, the spawn, even on a door) loads back onto that map, on free ground, off every door | `map.rs` test `a_game_saved_on_any_map_loads_back_there`; the playtest reloads in the mine (same map, same flags) |
 | A game saved at any point in the story loads back into the same world: every road open or shut, who stands where, foes left, the wheel and the river, Pip, what each door says, the goal line | `story.rs` test `a_saved_world_loads_back_the_same` (every stage of the story, round-tripped through the save); the playtest reloads after Snapper and walks the west road to the Millrun and back |
 | A look spot never sits on a door | `map.rs` test `no_look_spot_sits_on_a_door` |
+| The story played through (each area's script, each class): the goal line names someone present, a thing, a foe left or a door on a map you can reach; whoever speaks is on the map; every road walked has a walkable, open door back; saves round-trip on every map arrived on | the story runner, `src/runner.rs` ([`story-runner.md`](story-runner.md)) |
+| Every capitalised name in a line is a person on a map, a map, a thing, a fight, a flag, or absent on purpose with the reason | `runner.rs` test `every_name_a_line_uses_exists` (each area's `mentions`) |
+| A beaten boss stays where it fell, looking beaten, through talking to it and a reload, or the win's words say where it went; nobody on screen vanishes when turned to face you | the story runner (each area's `bosses`); `runner.rs` tests `every_boss_stays_or_goes`, `nobody_vanishes_when_turned` |
 
 What no test can catch, check by hand when writing: who is in the room when a line is spoken, the time of day, and
 what each person can know.

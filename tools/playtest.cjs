@@ -1,19 +1,36 @@
-// Plays the story (stages 1 to 5, our build order) in a phone-sized browser, tapping like a player, and saves screenshots on the way.
+// The browser test. By default a SMOKE test (minutes): it loads named saved states (tools/smoke-states.json: each
+// area, each boss, key scenes), screenshots each sideways and upright, does the state's "do" (talk to someone, look
+// at something, start a fight) and screenshots that, and fails on a crash, a page error or a view that doesn't fill
+// the window. The story itself is played headlessly by the story runner in `cargo test` (src/runner.rs), which also
+// writes the saves this loads.
 //
-//   trunk build --release --dist /tmp/bw-dist
-//   node tools/playtest.cjs /tmp/bw-dist [out-dir] [class 1-3]
-//   FROM=cellar node tools/playtest.cjs ...   starts from a save in the inn with the rats job taken
-//   FROM=fields node tools/playtest.cjs ...   starts from a save at the east gate, Pip just joined (chapter 2)
-//   FROM=woods node tools/playtest.cjs ...    starts from a save in the Fields by the road east, chapter 2 done
-//   FROM=den node tools/playtest.cjs ...      starts in the Boar Chief's den, every boar beaten: the walk home
-//   FROM=river node tools/playtest.cjs ...    starts in the inn at the start of chapter 4, the letter for the mill given
-//   FROM=mine node tools/playtest.cjs ...     starts in the inn at the end of chapter 4 (level 6, both upgrades): chapter 5
-//   UPRIGHT=1 node tools/playtest.cjs ...     plays with the phone held upright
+//   heavy cargo test runner                    writes target/smoke-saves/<Class>/<state>.json
+//   heavy trunk build --release --dist /tmp/bw-dist
+//   heavy node tools/playtest.cjs /tmp/bw-dist [out-dir] [class 1-3]
+//   ONLY=golem-beaten,feast node tools/playtest.cjs ...   just these states
+//   SAVES=dir node tools/playtest.cjs ...                 saves from elsewhere (default target/smoke-saves/<Class>)
+//   DSF=3 node tools/playtest.cjs ...                     a 3x phone screen (the smoke test's default is 2x, a phone
+//                                                         too, and about three times quicker under a software GPU)
+//   TIMES=1 node tools/playtest.cjs ...                   log how long each turn and screenshot takes
+//   RELOAD=1 node tools/playtest.cjs ...                  reload the page for every state (slower; normally only the
+//                                                         first state reloads, the rest load in place through the
+//                                                         #test "load" order)
+//
+// FULL=1 plays the old way (about an hour): stages 1 to 5 from the title, tapping like a player. Only when shared
+// code (walking, the battle screen, Pip, the HUD, the camera) changed, and once at the very end.
+//   FULL=1 FROM=cellar node tools/playtest.cjs ...   starts from a save in the inn with the rats job taken
+//   FULL=1 FROM=fields node tools/playtest.cjs ...   starts from a save at the east gate, Pip just joined (chapter 2)
+//   FULL=1 FROM=woods node tools/playtest.cjs ...    starts from a save in the Fields by the road east, chapter 2 done
+//   FULL=1 FROM=den node tools/playtest.cjs ...      starts in the Boar Chief's den, every boar beaten: the walk home
+//   FULL=1 FROM=river node tools/playtest.cjs ...    starts in the inn at the start of chapter 4, the letter for the mill given
+//   FULL=1 FROM=mine node tools/playtest.cjs ...     starts in the inn at the end of chapter 4 (level 6, both upgrades): chapter 5
+//   FULL=1 UPRIGHT=1 node tools/playtest.cjs ...     plays with the phone held upright
 //
 // A tap that doesn't start what it should (a talk, a fight) is tried again, as a player would, and logged.
 //
-// The game is opened with #test, which makes it write where the camera and hero are to local storage
-// (src/debug.rs); taps are aimed from that. Exits non-zero if the chapter can't be finished.
+// The game is opened with #test, which makes it write where the camera and hero are to local storage, and take
+// orders from it (src/debug.rs); taps are aimed from that. Exits non-zero if a state breaks or the story can't be
+// finished.
 const { chromium } = require("playwright");
 const http = require("http");
 const fs = require("fs");
@@ -37,13 +54,106 @@ const server = http.createServer((req, res) => {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Load each named state and look at it, sideways and upright.
+async function smoke({ page, state, until, key, talkThrough, cls }) {
+  const t0 = Date.now();
+  const states = JSON.parse(fs.readFileSync(path.join(__dirname, "smoke-states.json")));
+  const saves = process.env.SAVES || path.join(__dirname, "../target/smoke-saves", cls);
+  const only = process.env.ONLY ? process.env.ONLY.split(",") : null;
+  const sideways = { width: 844, height: 390 };
+  const upright = { width: 390, height: 844 };
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error" && /panic/i.test(m.text())) errors.push(m.text()); });
+  // a screenshot each way up, and the game's view must fill the window both ways
+  const both = async (name) => {
+    for (const [label, vp] of [["sideways", sideways], ["upright", upright]]) {
+      const tv = Date.now();
+      await page.setViewportSize(vp);
+      // the game's view fills the window, once it has caught up with the turn
+      const fills = (s) => {
+        const [x0, y0, x1, y1] = s.rect;
+        return x1 - x0 >= vp.width * 0.95 && y1 - y0 >= vp.height * 0.95 && x0 >= -1 && y0 >= -1 && x1 <= vp.width + 1 && y1 <= vp.height + 1;
+      };
+      try {
+        await until(`the view to fill ${label}`, fills, 15);
+      } catch (e) {
+        throw new Error(`${name} ${label}: the game's view doesn't fill the ${vp.width}x${vp.height} window (${e.message})`);
+      }
+      await sleep(400);
+      const ts = Date.now();
+      await page.screenshot({ path: `${out}/${name}-${label}.png`});
+      if (process.env.TIMES) console.log(`  ${name} ${label}: turn ${ts - tv} ms, shot ${Date.now() - ts} ms`);
+    }
+    await page.setViewportSize(sideways);
+    await sleep(300);
+  };
+  let n = 0;
+  for (const st of states) {
+    if (only && !only.includes(st.name)) continue;
+    const t = Date.now();
+    const name = `${String(++n).padStart(2, "0")}-${st.name}`;
+    const file = path.join(saves, st.name + ".json");
+    if (!fs.existsSync(file)) throw new Error(`no save ${file}: run \`cargo test runner\` first`);
+    const save = fs.readFileSync(file, "utf8");
+    const want = JSON.parse(save).story;
+    const before = await state();
+    await page.evaluate((text) => {
+      localStorage.setItem("beyond-the-wyrmwood/slot0", text);
+      localStorage.removeItem("beyond-the-wyrmwood/do");
+    }, save);
+    if (before && (before.mode === "Explore" || before.mode === "Battle") && !process.env.RELOAD) {
+      // the save loaded in place (src/debug.rs), as Continue would load it: far quicker than reloading the page
+      await page.evaluate(() => localStorage.setItem("beyond-the-wyrmwood/do", "load"));
+      // it goes home first for a moment, then to the save
+      await until("the load to start", (s) => s.map === "home", 30);
+      if (want.map === "home") await sleep(2500);
+      await until("the save to load", (s) => s.map === want.map && JSON.stringify([...s.flags].sort()) === JSON.stringify([...want.flags].sort()), 30);
+    } else {
+      // the first state: reload the page and Continue, the way a player comes back
+      await page.evaluate(() => localStorage.removeItem("beyond-the-wyrmwood/test"));
+      await page.reload();
+      await until("the title", (s) => s.mode === "Title", 90);
+      for (let i = 0; i < 240 && (await state()).mode === "Title"; i++) { await key("Enter"); await sleep(250); }
+    }
+    await sleep(300);
+    await talkThrough();
+    let s = await until("walking about", (s) => s.mode === "Explore", 30);
+    if (s.map !== want.map) throw new Error(`${st.name}: loaded on ${s.map}, saved on ${want.map}`);
+    if (JSON.stringify([...s.flags].sort()) !== JSON.stringify([...want.flags].sort())) throw new Error(`${st.name}: the flags loaded differ`);
+    await both(name);
+    if (st.do) {
+      const what = st.do.replace(":", "-");
+      await page.evaluate((o) => localStorage.setItem("beyond-the-wyrmwood/do", o), st.do);
+      s = await until(st.do, (s) => s.mode !== "Explore", 20);
+      if (s.mode === "Talk") {
+        await sleep(600);
+        await both(`${name}-${what}`);
+        s = await talkThrough();
+      }
+      if (s.mode === "Battle") {
+        // the fight's opening, then leave it: the next state reloads
+        await sleep(2500);
+        await both(`${name}-${what}-fight`);
+      } else {
+        // after talking: everyone still there (Henry 2026-12-15: the golem's wreck vanished when talked to)
+        await until("walking about again", (s) => s.mode === "Explore", 20);
+        await both(`${name}-${what}-after`);
+      }
+    }
+    if (errors.length) throw new Error(`${st.name}: ${errors.join("; ")}`);
+    console.log(`${st.name}: ${((Date.now() - t) / 1000).toFixed(1)} s`);
+  }
+  console.log(`smoke: ${n} states, sideways and upright, in ${((Date.now() - t0) / 1000).toFixed(0)} s; screenshots in ${out}`);
+}
+
 (async () => {
   await new Promise((r) => server.listen(0, r));
   const port = server.address().port;
   const browser = await chromium.launch();
   // UPRIGHT=1 holds the phone upright
   const viewport = process.env.UPRIGHT ? { width: 390, height: 844 } : { width: 844, height: 390 };
-  const context = await browser.newContext({ viewport, deviceScaleFactor: 3, hasTouch: true });
+  const context = await browser.newContext({ viewport, deviceScaleFactor: Number(process.env.DSF || (process.env.FULL ? 3 : 2)), hasTouch: true });
   await context.addInitScript(() => { delete ResizeObserverEntry.prototype.devicePixelContentBoxSize; });
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("page error:", e.message));
@@ -327,6 +437,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     throw new Error("fight never ended");
   };
+
+  if (!process.env.FULL) {
+    await smoke({ page, state, until, key, talkThrough, cls });
+    await browser.close();
+    server.close();
+    return;
+  }
 
   // 0. the title screen: Enter picks the first button (Continue with a save, else New game)
   await until("the title", (s) => s.mode === "Title", 90);

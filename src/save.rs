@@ -57,6 +57,11 @@ impl SaveData {
     }
 }
 
+/// The game saved in a slot, if there is one that loads.
+pub fn read(slot: usize) -> Option<SaveData> {
+    storage::read(slot).and_then(|t| SaveData::from_json(&t))
+}
+
 /// Whether there's a game to continue: a save that has got anywhere.
 pub fn has_save() -> bool {
     storage::read(0)

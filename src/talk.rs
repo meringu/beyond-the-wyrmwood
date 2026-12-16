@@ -32,7 +32,7 @@ pub struct Talk {
 }
 
 enum Shown {
-    Line { glyphs: usize, typed: f32 },
+    Line { who: &'static str, text: String, glyphs: usize, typed: f32 },
     Choice { options: Vec<(String, Vec<Step>)>, hits: Vec<Hit> },
 }
 
@@ -62,6 +62,7 @@ impl Plugin for TalkPlugin {
         app.init_resource::<Talk>()
             .init_resource::<StartTalk>()
             .add_systems(Update, start)
+            .add_systems(Update, relayout.before(input))
             .add_systems(Update, (input, typing).chain().run_if(in_state(Mode::Talk)));
     }
 }
@@ -107,7 +108,7 @@ fn advance(talk: &mut Talk, story: &mut Story, mode: &mut NextState<Mode>, ctx: 
             Step::Say(who, text) => {
                 let text = story.fill(&text);
                 let glyphs = show_line(ctx, who, &text);
-                talk.shown = Some(Shown::Line { glyphs, typed: 0.0 });
+                talk.shown = Some(Shown::Line { who, text, glyphs, typed: 0.0 });
                 return;
             }
             Step::Choose(options) => {
@@ -224,7 +225,7 @@ fn input(
     }
     let talk = &mut *talk;
     match &mut talk.shown {
-        Some(Shown::Line { glyphs, typed }) => {
+        Some(Shown::Line { glyphs, typed, .. }) => {
             if !key && tap.is_none() {
                 return;
             }
@@ -250,6 +251,25 @@ fn input(
     advance(talk, &mut story, &mut mode, &mut ctx);
 }
 
+/// The phone turned (or the window changed size): lay the box out again for the new screen, keeping the line as far
+/// as it has been typed (the smoke test caught a box laid out sideways, cut off once the phone was upright).
+fn relayout(mut seen: Local<Option<View>>, mut talk: ResMut<Talk>, mut ctx: Ctx) {
+    let view = *ctx.view;
+    let turned = seen.is_some_and(|v| v != view);
+    *seen = Some(view);
+    if !turned || talk.shown.is_none() {
+        return;
+    }
+    for e in &ctx.old {
+        ctx.commands.entity(e).despawn();
+    }
+    match &mut talk.shown {
+        Some(Shown::Line { who, text, glyphs, .. }) => *glyphs = show_line(&mut ctx, who, text),
+        Some(Shown::Choice { options, hits }) => *hits = show_choice(&mut ctx, options),
+        None => {}
+    }
+}
+
 fn typing(
     time: Res<Time>,
     mut talk: ResMut<Talk>,
@@ -257,7 +277,7 @@ fn typing(
     mut glyphs: Query<(&Glyph, &mut Visibility), Without<More>>,
     mut more: Query<&mut Visibility, With<More>>,
 ) {
-    let Some(Shown::Line { glyphs: total, typed }) = &mut talk.shown else {
+    let Some(Shown::Line { glyphs: total, typed, .. }) = &mut talk.shown else {
         return;
     };
     *typed = (*typed + time.delta_secs() * CHARS_PER_SECOND).min(*total as f32);

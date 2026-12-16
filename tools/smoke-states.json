@@ -1,6 +1,6 @@
 [
   {"name": "home-morning", "checkpoint": "start"},
-  {"name": "lodge", "checkpoint": "lodge", "do": "talk:wenna"},
+  {"name": "lodge", "checkpoint": "lodge", "do": "look:herb_rack"},
   {"name": "town", "checkpoint": "named"},
   {"name": "dummy-fight", "checkpoint": "named", "do": "look:training_dummy"},
   {"name": "inn", "checkpoint": "rats-job"},
