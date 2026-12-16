@@ -25,5 +25,12 @@
   {"name": "golem-beaten", "checkpoint": "golem-beaten", "do": "talk:drone"},
   {"name": "feast", "checkpoint": "feast", "do": "talk:feast_table"},
   {"name": "duel", "checkpoint": "duel", "do": "look:training_dummy"},
-  {"name": "dad", "checkpoint": "dad", "do": "talk:bram"}
+  {"name": "dad", "checkpoint": "dad", "do": "talk:bram"},
+  {"name": "south-road", "checkpoint": "south-gate", "do": "look:warning_sign"},
+  {"name": "wyrmwood", "checkpoint": "wyrmwood"},
+  {"name": "wisps-fight", "checkpoint": "wyrmwood", "do": "fight:wisps_edge"},
+  {"name": "mushroom-ring", "checkpoint": "mushroom-ring", "do": "look:mushroom_ring"},
+  {"name": "warden-fight", "checkpoint": "warden", "do": "fight:warden"},
+  {"name": "warden-beaten", "checkpoint": "warden-beaten", "do": "look:stone_circle"},
+  {"name": "tangle", "checkpoint": "warden-beaten", "do": "look:tangle"}
 ]

@@ -6,7 +6,7 @@ How the game's story is tested, and what a new area adds. Two parts:
    class, from a new game to the end, with no renderer. It drives the same code the game runs (`Story::apply` for
    every step of a talk, `battle::rules::finish` for the end of every fight, the maps' doors and walking grid) and
    checks, on every step, what must always hold.
-2. **The smoke test** (`tools/playtest.cjs`, about 20 minutes for the 27 states of chapters 1–5 under the pod's
+2. **The smoke test** (`tools/playtest.cjs`, about 20 minutes for the 27 states of chapters 1–5, 34 with chapter 6 under the pod's
    software GPU, about 45 s a state; `ONLY=` a few states for a new area's look): loads named saved states in a phone-sized browser,
    screenshots each sideways and upright, does one thing there (talk, look, fight), and fails on a crash, a page
    error or a view that doesn't fill the window. The saves come from the runner.

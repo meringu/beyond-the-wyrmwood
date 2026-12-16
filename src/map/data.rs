@@ -121,6 +121,7 @@ maps!(
     "mine_road",
     "mine",
     "mine_deep",
+    "wyrmwood",
     "home",
     "inn",
     "cellar",

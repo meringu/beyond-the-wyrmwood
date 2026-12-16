@@ -13,11 +13,11 @@ reworked whenever playing shows it needs it. Every piece of feedback becomes a c
 what, what is where, running oddities), so that whatever a line mentions exists where it says (Henry 2026-12-15).
 
 **Testing (from 2026-12-15):** the story is played headlessly by the story runner in `cargo test` (`src/runner.rs`,
-seconds): one script per area (`src/runner/ch1.rs` to `ch5.rs`, converted from the old browser playthrough) walks
+seconds): one script per area (`src/runner/ch1.rs` to `ch6.rs`, converted from the old browser playthrough) walks
 doors, talks, looks and fights as each class and asserts each beat, while the runner checks on every step that the
 goal line names something there and reachable, whoever speaks is there, every name a line uses exists, every road
 goes both ways, nobody on screen vanishes when turned, beaten bosses stay or are said to leave, and a save anywhere
-loads back the same. The browser test is a smoke test (`tools/playtest.cjs`, about 20 minutes for 27 states, was an hour per orientation): it loads named states
+loads back the same. The browser test is a smoke test (`tools/playtest.cjs`, about 20 minutes for 27 states, 34 from chapter 6, was an hour per orientation): it loads named states
 (`tools/smoke-states.json`, saves written by the runner) and screenshots each upright and sideways. The old
 hour-long playthrough stays as `FULL=1`, for changes to shared code and one final run. A new area adds one script
 and its smoke states: [`design/story-runner.md`](design/story-runner.md).
@@ -33,7 +33,8 @@ and its smoke states: [`design/story-runner.md`](design/story-runner.md).
 | Chapter 3: Boarback Woods | Playable 2026-12-14 (playtest passes upright and sideways): [`design/chapter-3.md`](design/chapter-3.md). The woods map, Rook's camp, Ten Boar Rumps, boars you can see, the Boar Chief, the first skill upgrade at level 4 |
 | Chapter 4: Millrun River | Playable 2026-12-15 (playtest passes upright and sideways): [`design/chapter-4.md`](design/chapter-4.md). The river map and the mill, Oswin, the letter for Tamsin, crabs and eels, Old Snapper on the bridge, level 6 and the second upgrade, the road home east into town from the west |
 | Chapter 5: The Old Mine | Built 2026-12-15: [`design/chapter-5.md`](design/chapter-5.md). The mine road, the mine and the deep mine (dark over everyone but round the lanterns), the north-road guard who reads the permit, Cobb and his pick, slimes and bats, the rust golem that is a maintenance drone (a foe that repairs itself), the grey wall, the feast, the duel with Pip, Bram's request: the end of Act 1. Open calls: level 8 (early chapter 6) has no third upgrade pair yet; the duel can be lost and the story goes on; the hero carries no light in the mine. Continuity pass over chapters 1–5 the same day (the trapdoor's place, the guard, the feast's crowd and bard, Pip at Dad's private talk); Henry's mine round the same day: saves load where made, the west road opens once the Millrun is seen, the feast staged in the inn, the golem a machine once beaten and the grey wall a door, bosses stay or leave in words, the mill wheel turns and the river ripples after Snapper (each with a check); a saved game loads back into the same world at every stage (test), the playtest reloads after Snapper and walks west. Playtested sideways (mine and river segments pass); upright only to the golem (the run hit a playtest-route bug, since fixed, not re-run). More open calls: the grey door hints at the dome's edge already in Act 1; the feast brings its guests into the inn. PixelLab: about $0.04 (Cobb, the pick); about $6.68 left |
-| Chapters 6–15 | One area each, in order |
+| Chapter 6: The Wyrmwood | Built 2026-12-16: [`design/chapter-6.md`](design/chapter-6.md). Act 2 begins: a south road out of Hearthvale (shut with a sign before Dad's request), the Wyrmwood map (a trail through bog and rot, wisps, rot wolves, a thorn beast, a tree with a B cut in it, two mushroom rings to rest in, the stone circle and the Thorn Warden, a tangle of roots where the trail ends with a teal light far off beyond it), five fights and the hardest boss so far, Gorrin and Dad's new lines. Story-runner script `src/runner/ch6.rs` (every class plays it through, saves round-trip), 7 smoke states. Open calls: level 8 still has no upgrade (a battle-system job); the trail ends in a tangle, not a door (the Iron Door's chapter opens it); the B in the tree hints at earlier Brams. PixelLab: $0 spent (every sprite was drawn on 2026-12-12); about $6.68 left |
+| Chapters 7–15 | One area each, in order |
 
 ## Phone base (chapter 1, done 2026-12-13)
 

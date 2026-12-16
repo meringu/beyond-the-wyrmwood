@@ -46,7 +46,7 @@ pub const AREA: Area = Area {
         ("Bess", Is::Thing("hearthvale", "cow")),
         ("Rat King", Is::Foe("rat_king")),
         ("Ordinary Human Customs", Is::Thing("hall", "bookshelf")),
-        ("Wyrmwood", Is::Absent("south of town, past the teepees: the signpost points there; no road yet")),
+        ("Wyrmwood", Is::Map("wyrmwood")),
         ("Test", Is::Word),
         ("Destiny", Is::Word),
         ("Day", Is::Word),

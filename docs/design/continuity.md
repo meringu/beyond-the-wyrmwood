@@ -48,16 +48,21 @@ what each person can know.
 - What the story says moves, moves on screen, and what it says is still, is still: the mill wheel and millstones
   stand still and the Millrun shows no ripples until Snapper is beaten (`Story::animated`, `Story::flowing`).
 
-## Facts so far (chapters 1–5)
+## Facts so far (chapters 1–6)
 
 **Places.** Hearthvale: home (west end of the street), inn with cellar (trapdoor across the room from the bar, past the fire),
 Mayor's hall, Pip's cottage, smithy, Elder Wenna's lodge (south-east, by the teepees), the training yard west of
 Bess's paddock, the well, the quest board. Roads: east to the Fields (guarded until Pip joins), north to the Old Mine
 (guarded; the guard reads Gorrin's permit), west to the Millrun (its bridge "is out"; the road opens once you come
-home that way). South: the Wyrmwood (the signpost says DON'T; no road yet). Fields east of town, Boarback Woods east of
+home that way). South: the Wyrmwood (the signpost says DON'T; a road runs south between the pond and the training yard, shut with a sign at its start (THE WYRMWOOD. DON'T.) until Dad's request, open after). Fields east of town, Boarback Woods east of
 the Fields, the Millrun east of the woods and west of Hearthvale: going east, east, east brings you home from the west.
 The mine road north, the Old Mine (west gallery, east gallery, old shaft at the north end), the deep mine (ladder,
 bedroll, the big cave south with the huge grey door standing open a crack).
+
+The Wyrmwood: the road from town gives out at the first trunk and a trail winds south and east (bog and rot either
+side, wisps, rot wolves, a thorn beast), past a dead tree with a B cut in it and two rings of mushrooms to rest in, to a
+ring of six standing stones with the Thorn Warden in it. East of the circle the trail ends in a tangle of roots between
+two huge trees; a teal light blinks far off beyond it (the next area's door; nothing is there yet).
 
 **People and where they stand.** Bram (home), Hilde (inn, between the bar and the fire), Mayor Gorrin (hall),
 Smith Harl (smithy), Farmer Dunn (by the paddock), two guards (east road, north road), Elder Wenna (lodge), Pip (Pip's
@@ -69,7 +74,10 @@ past the Wyrmwood, can't go himself (his feet walk him home), has told no one, n
 golem had a plate: MAINTENANCE UNIT M-4, PROPERTY OF THE ARCHIVE, ITERATION 38. Gorrin writes in a small black book and
 asked to hear about "anything that blinks". The vet knows the cows' four eyes aren't normal and says otherwise.
 
-**Running oddities (keep them consistent).** The number 38 (bridge plank, flour sacks, Cobb's pick, the golem's
+**Running oddities (keep them consistent).** *(Chapter 6 adds: a TURN BACK sign nailed up by someone already in the wood,
+pointing back at town; wisps that drift in exactly the same loop; a B cut deep in a dead tree, older than you, at Dad's
+shoulder height (Dad says he has never been); moss on every side of the standing stones; stones that hum like Dunn's
+barn; wolves in matching pairs with no paw prints; a teal light that keeps time; Gorrin knowing where you have been.)* The number 38 (bridge plank, flour sacks, Cobb's pick, the golem's
 plate). Sixty-four people in Hearthvale, always. Painted-on things (the rowboat's knot, the mine cart's ore). Four
 eyes on Dunn's cows, four ears on Whiskers. Things that happen the same way every year (Pip's duel, Cobb's "everything's
 new, every year", Rook's notch-stick). Humming (Bess, the barn, the grey door). The sun sets in the north (Wenna's
@@ -79,7 +87,8 @@ The Boar Chief lies switched off in its den; the drone kneels in the deep mine, 
 
 **Time.** Days are never counted exactly: Hilde at the feast says "not bad for a week"; the trip to the mill and
 home from the west is one day ("You set out east this morning"); the feast is the evening the spit is mended (Harl:
-"the feast is tonight"). Pip's duel is "always the same day" every year.
+"the feast is tonight"). Pip's duel is "always the same day" every year. The Wyrmwood walk fills the afternoon: by the
+tangle "it's getting dark", so you go home.
 
 **Money and gear.** Rats 30 gold (Hilde). Shop items and prices live in `story.rs` (`shop`); sharper edge, vest,
 steel (needs the sword), plate (needs the vest).

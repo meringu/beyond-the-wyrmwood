@@ -361,6 +361,41 @@ const PIP_DUEL: &[Move] = &[
     Move::Charge("Says 'watch this'"),
     Move::Big("SHOW-OFF SPIN", 18),
 ];
+const WISP: &[Move] = &[
+    Move::Hit("Zaps", 10),
+    Move::Guard("Flickers out of reach"),
+    Move::Charge("Glows brighter"),
+    Move::All("FLASH", 11),
+];
+const WOLF: &[Move] = &[
+    Move::Hit("Bites", 12),
+    Move::Guard("Circles"),
+    Move::Charge("Crouches"),
+    Move::Big("POUNCE", 18),
+];
+const THORN_BEAST: &[Move] = &[
+    Move::Hit("Gores", 17),
+    Move::Charge("Rattles its thorns"),
+    Move::All("THORN VOLLEY", 14),
+    Move::Hit("Gores", 17),
+    Move::Guard("Curls up"),
+];
+const WARDEN: &[Move] = &[
+    Move::Hit("Lashes", 12),
+    Move::Guard("Roots itself"),
+    Move::Hit("Lashes", 12),
+    Move::Charge("Its roots sink into the moss: REGROW"),
+    Move::Repair("REGROW", 24),
+    Move::Hit("Lashes", 12),
+    Move::Charge("Its thorns bristle"),
+    Move::All("THORN STORM", 11),
+    Move::Hit("Lashes", 12),
+    Move::Charge("Rears up"),
+    Move::Big("ROOT CRUSH", 22),
+];
+pub const WISP_SPRITE: &str = "textures/wyrmwood/wisp.png";
+pub const WOLF_SPRITE: &str = "textures/wyrmwood/rot_wolf.png";
+pub const THORN_SPRITE: &str = "textures/wyrmwood/thorn_beast.png";
 pub const SLIME_SPRITE: &str = "textures/mine/slime.png";
 pub const BAT_SPRITE: &str = "textures/mine/bat.png";
 pub const GOLEM_SPRITE: &str = "textures/mine/rust_golem.png";
@@ -433,6 +468,27 @@ fn bat(n: usize) -> Fighter {
     b
 }
 
+/// A wisp of the Wyrmwood: a cold light that zaps, flickers out of reach and flashes. Water douses it.
+fn wisp(n: usize) -> Fighter {
+    let mut w = foe("Wisp", WISP_SPRITE, 34, 6, Some(Kind::Water), WISP);
+    w.step = n;
+    w
+}
+
+/// A rot wolf: hunts in pairs, circles, crouches, then pounces. Lightning sets it twitching.
+fn wolf(n: usize) -> Fighter {
+    let mut w = foe("Rot wolf", WOLF_SPRITE, 46, 8, Some(Kind::Shock), WOLF);
+    w.step = n;
+    w
+}
+
+/// A thorn beast: heavy, spiked, and weak to water (it is mostly plant).
+fn thorn_beast() -> Fighter {
+    let mut t = foe("Thorn beast", THORN_SPRITE, 130, 12, Some(Kind::Water), THORN_BEAST);
+    t.def = 2;
+    t
+}
+
 fn crow(n: usize) -> Fighter {
     let mut c = foe("Crow", CROW_SPRITE, 15, 5, Some(Kind::Shock), CROW);
     c.step = n;
@@ -495,6 +551,11 @@ pub fn reward(id: &str) -> (i32, i32) {
         "bats_deep" => (14, 32),
         "golem" => (50, 60),
         "pip_duel" => (25, 0),
+        "wisps_edge" => (12, 34),
+        "wolves_trail" => (14, 40),
+        "thorns_hollow" => (16, 44),
+        "wolves_bog" => (16, 46),
+        "warden" => (60, 90),
         _ => (3, 3),
     }
 }
@@ -555,7 +616,7 @@ pub fn finish(fight: &Fight, story: &mut Story) -> Finished {
 }
 
 /// Every fight there is, in the order a player meets them.
-pub const FIGHTS: [&str; 25] = [
+pub const FIGHTS: [&str; 30] = [
     "dummy",
     "rats_1",
     "rats_2",
@@ -581,6 +642,11 @@ pub const FIGHTS: [&str; 25] = [
     "bats_deep",
     "golem",
     "pip_duel",
+    "wisps_edge",
+    "wolves_trail",
+    "thorns_hollow",
+    "wolves_bog",
+    "warden",
 ];
 
 impl Fight {
@@ -634,6 +700,15 @@ impl Fight {
                 boss.def = 3;
                 fighters.push(boss);
             }
+            "wisps_edge" => fighters.extend([wisp(0), wisp(2)]),
+            "wolves_trail" => fighters.extend([wolf(0), wolf(2)]),
+            "thorns_hollow" => fighters.push(thorn_beast()),
+            "wolves_bog" => fighters.extend([wolf(0), wisp(1), wolf(2)]),
+            "warden" => {
+                let mut boss = foe("Thorn Warden", THORN_SPRITE, 270, 16, Some(Kind::Water), WARDEN);
+                boss.def = 3;
+                fighters.push(boss);
+            }
             "pip_duel" => {
                 let mut pip = foe("Pip", PIP_FOE_SPRITE, story.pip_max_hp(), 12, None, PIP_DUEL);
                 pip.def = 1;
@@ -674,6 +749,10 @@ impl Fight {
             "slimes_road" | "slimes_east" => "Cave slimes! They wobble towards you, in step.".into(),
             id if id.starts_with("bats") => "Cave bats! They drop off the roof, squeaking.".into(),
             "golem" => "The rust golem turns. Its one teal eye finds you. CLANK.".into(),
+            "wisps_edge" => "Wisps! Cold lights drifting in a loop. They turn, all at once, towards you.".into(),
+            "wolves_trail" | "wolves_bog" => "Rot wolves! Grey, patchy, and silent until the very last moment.".into(),
+            "thorns_hollow" => "The thorn beast unrolls. Every spike on it points at you.".into(),
+            "warden" => "The Thorn Warden rises out of the moss. The stones round it hum, very low.".into(),
             "pip_duel" => "The Harvest Tournament! Pip bows, very low, and nearly falls over.".into(),
             _ => "Rats! They look hungry, and slightly offended.".into(),
         }
@@ -1494,6 +1573,54 @@ mod tests {
         }
     }
 
+    /// Every Wyrmwood fight is winnable at the level a player has by then (8, 9 after the Warden), the Warden
+    /// coming in hurt from the trail with two potions, played sensibly or the way the playtest plays; and a player
+    /// who skipped every fight on the way (level 7) can still win it from the mushroom ring.
+    #[test]
+    fn the_wyrmwood_is_winnable() {
+        for class in Class::ALL {
+            for id in ["wisps_edge", "wolves_trail", "thorns_hollow", "wolves_bog", "warden"] {
+                let mut s = story_for(class, id);
+                if id == "warden" {
+                    s.hp = s.max_hp() * 2 / 3;
+                    s.pip_hp = s.pip_max_hp() * 2 / 3;
+                    s.potions = 2;
+                }
+                for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+                    let (out, turns, hp, _) = play(&s, id);
+                    assert_eq!(out, Outcome::Won, "{class:?} L{} lost {id} playing {how}", s.level());
+                    if id == "warden" {
+                        println!("{class:?} L{} {how}: {turns} turns, {hp} hp left", s.level());
+                    }
+                }
+            }
+            let s = story_for(class, "wisps_edge");
+            let (out, turns, hp, _) = sensible(&s, "warden");
+            println!("{class:?} L{} warden with no trail fights: {out:?} in {turns} turns, {hp} hp left", s.level());
+            assert_eq!(out, Outcome::Won, "{class:?} L{} lost to the Warden without the trail fights", s.level());
+        }
+    }
+
+    /// Staggering the Warden while its roots sink stops the regrowth; left alone, it mends.
+    #[test]
+    fn staggering_the_warden_stops_its_regrowth() {
+        for stagger in [false, true] {
+            let mut f = Fight::new("warden", &story_for(Class::Fighter, "warden"));
+            let w = f.party;
+            f.fighters[w].step = 3; // its roots are sinking: REGROW next
+            f.fighters[w].hp = 200;
+            f.fighters[w].staggered = stagger;
+            for _ in 0..f.party {
+                f.play(Action::Guard, w);
+            }
+            assert_eq!(f.fighters[w].hp, 200, "staggered: {stagger}: it mended while getting ready");
+            for _ in 0..f.party {
+                f.play(Action::Guard, w);
+            }
+            assert_eq!(f.fighters[w].hp > 200, !stagger, "staggered: {stagger}, hp {}", f.fighters[w].hp);
+        }
+    }
+
     /// Every upgrade changes what its skill does, and Pip has one from level 4.
     #[test]
     fn every_upgrade_does_something() {
@@ -1666,7 +1793,7 @@ mod tests {
     #[test]
     fn bosses_punish_button_mashing() {
         for class in Class::ALL {
-            for id in ["rat_king", "scarecrow", "boar_chief", "snapper", "golem"] {
+            for id in ["rat_king", "scarecrow", "boar_chief", "snapper", "golem", "warden"] {
                 let mut f = Fight::new(id, &story_for(class, id));
                 while f.outcome() == Outcome::Going {
                     let t = f.foes().next().unwrap().0;

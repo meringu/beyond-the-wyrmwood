@@ -1,7 +1,7 @@
 """Fight backdrops, drawn from the area's own tiles and sprites: the training yard, the inn's cellar and the Fields.
 
 python3 tools/art/backdrops.py [name ...]  -> assets/textures/ui/battle_yard.png, battle_cellar.png, battle_fields.png,
-                                   battle_woods.png, battle_river.png, battle_hill.png, battle_mine.png
+                                   battle_woods.png, battle_river.png, battle_hill.png, battle_mine.png, battle_wyrm.png
 (800 x 400, centred on screen)
 
 The fighters stand on the lower two thirds; the top third is scenery (a tree line, a cellar wall).
@@ -193,6 +193,34 @@ def mine():
     im.save(os.path.join(OUT, "battle_mine.png"))
 
 
+def wyrm():
+    # the Wyrmwood: dead red trees and leafy wyrm trees in rows across the top (down to where a phone held sideways
+    # starts showing them), a rot patch and a stone circle behind the foes, mushrooms and eyes in the bushes; the
+    # fight is on the moss floor in front
+    s = Scene("wyrm_floor", cols=W // 16, rows=H // 16, w=W, h=H)
+    s.areas = [("rot", lambda x, y: 9 <= y <= 12 and (4 <= x <= 12 or 36 <= x <= 44))]
+    im, _ = s.ground()
+    rng = random.Random(21)
+    for row, base in enumerate([40, 62, 84, 106, 128, 150]):
+        x = -20 + row * 11
+        while x < W:  # rows of trees, the back ones first
+            spr = T(rng.choice(["wyrmwood/wyrm_tree.png", "wyrmwood/twisted_tree.png", "wyrmwood/twisted_tree.png"]))
+            im.alpha_composite(spr, (x, base + rng.randrange(-5, 5) - spr.height))
+            x += spr.width - 10 + rng.randrange(0, 14)
+    for x, b in [(-6, 214), (30, 238), (716, 222), (756, 244)]:  # a few closer, at the sides
+        spr = T("wyrmwood/twisted_tree.png")
+        im.alpha_composite(spr, (x, b - spr.height))
+    for n, x, b in [("wyrmwood/standing_stone.png", 330, 190), ("wyrmwood/standing_stone.png", 410, 176),
+                    ("wyrmwood/standing_stone.png", 490, 176), ("wyrmwood/standing_stone.png", 570, 190),
+                    ("wyrmwood/glow_mushrooms.png", 150, 232), ("wyrmwood/glow_mushrooms.png", 640, 236),
+                    ("wyrmwood/eyes_bush.png", 250, 214), ("wyrmwood/eyes_bush.png", 690, 204),
+                    ("wyrmwood/thorns.png", 110, 200), ("wyrmwood/roots.png", 520, 244),
+                    ("wyrmwood/glow_mushrooms.png", 60, 262)]:
+        spr = T(n)
+        im.alpha_composite(spr, (x, b - spr.height))
+    im.save(os.path.join(OUT, "battle_wyrm.png"))
+
+
 # The rows of a backdrop a phone held sideways shows behind the fighters' heads. Scenery has to be there, not above
 # it (the first woods backdrop put its trees above, and its fights looked like an empty lawn).
 SHOWN = (90, 170)
@@ -205,7 +233,7 @@ def check(name):
     return None if plain < 0.8 else f"battle_{name}.png: the part a phone shows is {plain:.0%} bare ground"
 
 
-ALL = {"yard": yard, "cellar": cellar, "fields": fields, "woods": woods, "river": river, "hill": hill, "mine": mine}
+ALL = {"yard": yard, "cellar": cellar, "fields": fields, "woods": woods, "river": river, "hill": hill, "mine": mine, "wyrm": wyrm}
 
 if __name__ == "__main__":
     import sys

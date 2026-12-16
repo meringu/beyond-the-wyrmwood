@@ -19,7 +19,6 @@ pub const AREA: Area = Area {
         ("Go to the Harvest Feast", Target::Map("inn")),
         ("Meet Pip at the training dummy", Target::Look("hearthvale", "training_dummy")),
         ("Talk to Dad, in private", Target::Talk("home", &["bram"])),
-        ("More of the story is on its way", Target::Done),
     ],
     // the golem kneels where it fell, a maintenance drone with its hatch open
     bosses: &[Boss { fight: "golem", map: "mine_deep", remains: Some("drone"), leaves: "" }],
@@ -38,7 +37,7 @@ fn play(r: &mut Run) {
     // Harl (iron in the mine), the closed road, the Mayor (a permit)
     r.go("inn").go("smithy").checkpoint("smithy").talk("smith").said("no iron left in the valley");
     r.goal("Ask Mayor Gorrin to open the mine (the hall)").look("forge").look("weapon_rack").look("anvil");
-    r.go("smithy").bump("north").said("Unless you have a permit");
+    r.go("smithy").bump("south").said("Underlined twice").bump("north").said("Unless you have a permit");
     r.go("mayors_hall").checkpoint("hall").talk("gorrin").said("a permit").has(&["permit"]);
     r.goal("Show the guard your permit (the north road)").look("bookshelf").look("desk");
     // the guard reads the permit, then up the north road
@@ -77,5 +76,5 @@ fn play(r: &mut Run) {
     r.present("inn", "feast_table", false).present("hearthvale", "farmer", true);
     r.goal("Talk to Dad, in private (home)");
     r.go("cottage_blue").pip(false).checkpoint("dad").talk("bram").said("Go past the Wyrmwood").has(&["ch5_done"]);
-    r.goal("More of the story is on its way").checkpoint("act-one-end");
+    r.goal("Take the south road to the Wyrmwood (past the pond)").checkpoint("act-one-end");
 }

@@ -353,6 +353,8 @@ const SCALE: f32 = 2.0;
 fn scale(f: &rules::Fighter) -> f32 {
     match f.sprite {
         _ if f.name == "Rat King" => SCALE * 1.5,
+        // the Warden is the Wyrmwood's boss: a thorn beast, but huge
+        _ if f.name == "Thorn Warden" => SCALE * 1.25,
         // a crow is a bird, not a man in a hat: smaller than the scarecrow
         rules::CROW_SPRITE => SCALE * 0.75,
         // already drawn big: at twice its size it would fill a phone held sideways
@@ -380,6 +382,9 @@ fn height(f: &rules::Fighter) -> f32 {
             rules::BAT_SPRITE => 17.0,
             rules::GOLEM_SPRITE => 44.0,
             rules::PIP_FOE_SPRITE => 26.0,
+            rules::WISP_SPRITE => 14.0,
+            rules::WOLF_SPRITE => 24.0,
+            rules::THORN_SPRITE => 28.0,
             _ if f.hero => 26.0,
             _ => 30.0,
         }
@@ -431,6 +436,7 @@ fn draw(
         "river" => "textures/ui/battle_river.png",
         "mine_road" => "textures/ui/battle_hill.png",
         "mine" | "mine_deep" => "textures/ui/battle_mine.png",
+        "wyrmwood" => "textures/ui/battle_wyrm.png",
         "hearthvale" => "textures/ui/battle_yard.png",
         _ => "textures/ui/battle_cellar.png",
     };

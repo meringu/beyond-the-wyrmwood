@@ -16,7 +16,7 @@ from scenes import Scene, char, route_vertices, BLOCKED, ENTRANCES
 from scale_sheet import T
 from palette import NAMED as P
 
-TREES = {"oak_tree", "pine_tree", "bush"}
+TREES = {"oak_tree", "pine_tree", "bush", "wyrm_tree", "twisted_tree", "eyes_bush"}
 CELL = 16
 WANDER = 12  # how far a foe strays from its spot: the same as src/map/objects.rs
 # where a door leads: building -> room
@@ -194,7 +194,8 @@ def hearthvale():
                 ([(12, st + 1), (12, 24)], 1),          # down to the jetty
                 ([(21, st + 1), (21, 23)], 1),          # the training yard
                 ([(30, st + 1), (30, 22)], 2),          # the paddock gate
-                ([(46, st + 1), (46, 31)], 1)]          # the elder's camp and her lodge
+                ([(46, st + 1), (46, 31)], 1),          # the elder's camp and her lodge
+                ([(17, st + 1), (17, TOWN_ROWS)], 2)]   # south, between the pond and the training yard: the Wyrmwood
     s.plazas = [(28, 14, 39, st + 1), (19, 23, 25, 27)]  # the square; the training yard
     pond = lambda x, y: ((x - 8) / 7.5) ** 2 + ((y - 30) / 4.6) ** 2 <= 1
     plaza = lambda x, y: any(a[0] <= x <= a[2] and a[1] <= y <= a[3] for a in s.plazas)
@@ -211,6 +212,7 @@ def hearthvale():
     for n, x, b in [("well", 464, 272), ("quest_board", 584, 260), ("lamp_post", 504, 232), ("lamp_post", 560, 232),
                     ("signpost", 568, 340)]:
         s.put(n, hv(n), x, b)
+    s.put("warning_sign", hv("signpost"), 232, 352)  # at the start of the south road
     # south of the street: the jetty, the training yard, the paddock and its four-eyed cow
     s.put("wharf", hv("wharf"), 177, 486)  # tools/art/wharf.py
     s.decks = [(176, 384, 208, 480)]  # walkable over the water
@@ -232,12 +234,13 @@ def hearthvale():
               ("pip_gate", char("pip", "east"), 896, 244),
               ("guard_north", char("guard", "south"), 576, 136)]
     things = [("quest_board", 600, 268), ("well", 480, 280), ("training_dummy", 352, 424),
-              ("signpost", 576, 348), ("cow", 504, 436), ("market_stall", 384, 284), ("fire_pit", 680, 428)]
+              ("signpost", 576, 348), ("cow", 504, 436), ("market_stall", 384, 284), ("fire_pit", 680, 428),
+              ("warning_sign", 244, 360)]
     exits = [(x + ex, b - ey, DOORS[n], n) for n, spr, x, b in s.objects if n in DOORS for ex, ey in ENTRANCES[n]]
     # the roads out of town: east to the Fields (open once Pip is with you); the others are closed for now, and
     # walking to their ends says why
     exits += [(4, st * CELL + 8, "river", "west"), (TOWN_COLS * CELL - 4, st * CELL + 8, "fields", "east_road"),
-              (33 * CELL + 8, 4, "mine_road", "north")]
+              (33 * CELL + 8, 4, "mine_road", "north"), (18 * CELL, TOWN_ROWS * CELL - 4, "wyrmwood", "south")]
     _woods(s, people, pond)
     return Level(s, people, spawn=(128, 260), exits=exits, things=things)
 
@@ -246,7 +249,9 @@ def _woods(s, people, pond, clear=(3, 8, 57, 33), seed=7, kinds=("oak_tree", "oa
     """Trees thicken towards the map's edge; the town and its roads stay clear. `clear` is the rectangle of tiles
     kept free of trees, besides the roads' own margins; `pond(x, y)` is true on tiles to keep clear too."""
     rng = random.Random(seed)
-    sprites = {"oak_tree": "oak_tree.png", "pine_tree": "woods/pine_tree.png", "bush": "hearthvale/bush.png"}
+    sprites = {"oak_tree": "oak_tree.png", "pine_tree": "woods/pine_tree.png", "bush": "hearthvale/bush.png",
+               "wyrm_tree": "wyrmwood/wyrm_tree.png", "twisted_tree": "wyrmwood/twisted_tree.png",
+               "eyes_bush": "wyrmwood/eyes_bush.png"}
     clear = [clear]
     road = {v for r, w in s.routes for v in route_vertices(r, w)}
     road |= {(x, y) for a in s.plazas for x in range(a[0], a[2] + 1) for y in range(a[1], a[3] + 1)}
@@ -545,6 +550,71 @@ def mine_deep():
     return level
 
 
+# ---------------------------------------------------------------------------------------------- the Wyrmwood
+
+WYRM_COLS, WYRM_ROWS = 60, 40
+CIRCLE = (47, 15, 55, 26)  # the stone circle's clearing, in vertex coordinates (the trail's end)
+
+
+def wyrm_bog_at(x, y):
+    """Still violet bog (vertex coordinates): north-east of the first bend, south-west, and the big one in the
+    south-east. Nothing walks in it."""
+    return ((x - 32) / 6.5) ** 2 + ((y - 6) / 4) ** 2 <= 1 or ((x - 10) / 7) ** 2 + ((y - 34.5) / 4) ** 2 <= 1 or \
+        ((x - 54) / 7) ** 2 + ((y - 33) / 5) ** 2 <= 1
+
+
+def wyrm_rot_at(x, y):
+    """Purple rot patches (walkable)."""
+    return ((x - 1) / 5.5) ** 2 + ((y - 7) / 5.5) ** 2 <= 1 or ((x - 31) / 5) ** 2 + ((y - 19) / 2.6) ** 2 <= 1 or \
+        ((x - 45) / 3.5) ** 2 + ((y - 6) / 3.5) ** 2 <= 1 or ((x - 23.5) / 3) ** 2 + ((y - 30.5) / 3) ** 2 <= 1
+
+
+def wyrm_circle_at(x, y):
+    return CIRCLE[0] <= x <= CIRCLE[2] and CIRCLE[1] <= y <= CIRCLE[3]
+
+
+def wyrmwood():
+    """The Wyrmwood: the trail in from Hearthvale (north edge) winds south and east through the forest, past bog and
+    rot, to a ring of standing stones where the Thorn Warden waits. Beyond the circle the trail runs into a tangle of
+    roots (a later area replaces it with the way on). Wisps and rot wolves haunt the trail; a thorn beast sits in a
+    hollow; a mushroom ring is a place to rest."""
+    s = Scene("wyrm_floor", path="trail", cols=WYRM_COLS, rows=WYRM_ROWS, w=WYRM_COLS * CELL, h=WYRM_ROWS * CELL)
+    s.min_gap = 16
+    s.routes = [([(8, 0), (8, 7), (22, 7), (22, 15), (12, 15), (12, 24), (30, 24), (30, 31), (44, 31), (44, 20),
+                  (48, 20)], 2)]
+    s.plazas = [CIRCLE]
+    s.areas = [("rot", wyrm_rot_at), ("bog", wyrm_bog_at), ("trail", wyrm_circle_at)]
+    wy = lambda n: f"wyrmwood/{n}.png"
+    # the edge: a warning, glowing mushrooms
+    s.put("signpost", "hearthvale/signpost.png", 184, 76)
+    # the tree with the letter cut in it, at the trail's second bend
+    s.put("carved_tree", wy("twisted_tree"), 408, 176)
+    # two rings of glowing mushrooms: places to rest (west on the trail, and east before the stone circle)
+    for x, b in ((300, 450), (336, 440), (330, 470), (292, 474), (624, 360), (660, 350), (654, 380), (616, 384)):
+        s.put("glow_mushrooms", wy("glow_mushrooms"), x, b)
+    for n, x, b in (("eyes_bush", 232, 150), ("eyes_bush", 464, 340), ("eyes_bush", 620, 560), ("roots", 108, 300),
+                    ("thorns", 420, 432), ("thorns", 140, 420), ("glow_mushrooms", 200, 110),
+                    ("glow_mushrooms", 560, 470), ("glow_mushrooms", 490, 262), ("roots", 590, 214)):
+        s.put(n, wy(n), x, b)
+    # the stone circle round the Warden, and the tangle of roots where the trail ends
+    for x, b in ((770, 292), (816, 276), (862, 292), (770, 392), (816, 404), (862, 392)):
+        s.put("standing_stone", wy("standing_stone"), x, b)
+    s.put("wyrm_tree", wy("wyrm_tree"), 900, 338)
+    s.put("wyrm_tree", wy("wyrm_tree"), 908, 368)
+    s.put("roots", wy("roots"), 916, 308)
+    people = []
+    things = [("signpost", 176, 100), ("carved_tree", 396, 190), ("mushroom_ring", 315, 460), ("mushroom_ring_east", 640, 376),
+              ("stone_circle", 790, 346), ("tangle", 886, 346)]
+    exits = [(9 * CELL, 4, "hearthvale", "south")]
+    wisp, wolf, thorn = wy("wisp"), wy("rot_wolf"), wy("thorn_beast")
+    foes = [("wisps_edge", wisp, 180, 200), ("wolves_trail", wolf, 270, 330), ("thorns_hollow", thorn, 570, 420),
+            ("wolves_bog", wolf, 700, 590), ("warden", thorn, 816, 340)]
+    wet = lambda x, y: any(wyrm_bog_at(x + i, y + j) or wyrm_rot_at(x + i, y + j) or wyrm_circle_at(x + i, y + j)
+                           for i in (-1, 0, 1, 2) for j in (-1, 0, 1, 2))
+    _woods(s, foes, wet, clear=(24, 12, 36, 26), seed=61, kinds=("wyrm_tree", "twisted_tree", "twisted_tree", "eyes_bush"))
+    return Level(s, people, spawn=(9 * CELL, 44), exits=exits, things=things, foes=foes)
+
+
 # ---------------------------------------------------------------------------------------------- rooms
 
 WALL_TOP, WALL_FACE = 8, 40  # the back wall: a dark top edge, then its face
@@ -786,5 +856,5 @@ def mill():
 
 
 LEVELS = {"hearthvale": hearthvale, "fields": fields, "woods": woods, "river": river, "mine_road": mine_road,
-          "mine": mine, "mine_deep": mine_deep, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
+          "mine": mine, "mine_deep": mine_deep, "wyrmwood": wyrmwood, "home": home, "inn": inn, "cellar": cellar, "hall": hall,
           "pips_house": pips_house, "smithy": smithy, "lodge": lodge, "mill": mill}
