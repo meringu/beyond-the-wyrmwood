@@ -499,25 +499,27 @@ def spire():
     """The Spire's foot: four white legs round a dark shaft with a light in it, steps up to a tall door."""
     im = pick("spire_base_4").crop((4, 0, 124, 122))
     save(im, "surface/spire_base")
-    for open_, extra in ((False, 18), (True, 20)):     # it stands at the top of the steps, 18 px up
+    # the door fills the shaft between the two front legs, at the top of the steps, so the legs frame it (Henry
+    # 2026-12-17: it was a panel laid over them). The shaft is x 51 to 64 of the foot; the door's picture starts at x 40
+    for open_, extra in ((False, 22), (True, 24)):
         door = Image.new("RGBA", (32, 48 + extra))
         d = ImageDraw.Draw(door)
-        d.polygon([(2, 47), (2, 12), (9, 3), (22, 3), (29, 12), (29, 47)], fill=px("bone"), outline=px("ink"))
-        d.line((3, 46, 3, 13), fill=px("mist")); d.line((28, 13, 28, 46), fill=px("ash"))
-        d.polygon([(6, 47), (6, 14), (11, 7), (20, 7), (25, 14), (25, 47)], fill=px("ink"))
+        d.rectangle((10, 2, 25, 46), fill=px("ink"))
+        d.rectangle((11, 3, 24, 6), fill=px("ash")); d.line((11, 3, 24, 3), fill=px("mist")); d.line((13, 5, 22, 5), fill=px("glow"))   # lintel
+        d.line((11, 7, 24, 7), fill=px("ink"))
         if open_:
-            d.polygon([(8, 47), (8, 15), (12, 9), (19, 9), (23, 15), (23, 47)], fill=px("bone"))
-            d.polygon([(8, 47), (12, 38), (19, 38), (23, 47)], fill=px("ash"))
-            d.rectangle((12, 16, 19, 37), fill=px("mist"))
-            d.rectangle((14, 24, 17, 37), fill=px("night")); d.rectangle((15, 22, 16, 23), fill=px("night"))
+            d.rectangle((11, 8, 24, 46), fill=px("bone"))
+            d.rectangle((11, 8, 12, 46), fill=px("ash")); d.rectangle((23, 8, 24, 46), fill=px("stone"))     # the leaves, slid aside
+            d.line((13, 8, 13, 46), fill=px("slate")); d.line((22, 8, 22, 46), fill=px("slate"))
+            d.rectangle((16, 14, 19, 38), fill=px("mist"))                                                   # a white hall beyond
+            d.polygon([(14, 46), (16, 38), (19, 38), (21, 46)], fill=px("mist"))
         else:
-            d.polygon([(7, 47), (7, 15), (12, 8), (19, 8), (24, 15), (24, 47)], fill=px("stone"))
-            d.polygon([(8, 47), (8, 16), (12, 10), (15, 10), (15, 47)], fill=px("ash"))
-            d.polygon([(16, 47), (16, 10), (19, 10), (23, 16), (23, 47)], fill=px("stone"))
-            d.line((15, 9, 15, 47), fill=px("slate"))
-            d.line((8, 22, 23, 22), fill=px("slate")); d.line((8, 40, 23, 40), fill=px("slate"))
-            d.rectangle((18, 28, 22, 34), fill=px("ink")); d.rectangle((19, 29, 21, 33), fill=px("glow"))
-        d.line((10, 5, 21, 5), fill=px("glow"))
+            d.rectangle((11, 8, 17, 46), fill=px("ash")); d.rectangle((18, 8, 24, 46), fill=px("stone"))
+            d.line((11, 8, 11, 46), fill=px("mist")); d.line((24, 8, 24, 46), fill=px("slate"))
+            d.line((17, 8, 17, 46), fill=px("ink"))
+            for y in (18, 40):
+                d.line((11, y, 24, y), fill=px("slate"))
+            d.rectangle((19, 26, 23, 32), fill=px("ink")); d.rectangle((20, 27, 22, 31), fill=px("glow"))
         door.save(os.path.join(OUT, "surface", ("spire_door_open" if open_ else "spire_door") + ".png"))
 
 

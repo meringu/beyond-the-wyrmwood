@@ -203,3 +203,4 @@ Run `python3 tools/art/review.py /tmp/rv` and look at every sheet; then look at 
 - Whatever shuts a road (fire, rubble, thorns) stops you, and tapping it says why. Smoke and flying things are drawn over
   everyone.
 - Anything to read waits for a tap: a line that goes by on a timer is only for a blow being struck.
+- A door sits in the opening its building was drawn with, behind what stands in front of it. Never a panel laid on top.
