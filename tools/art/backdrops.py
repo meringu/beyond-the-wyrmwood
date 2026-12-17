@@ -210,8 +210,8 @@ def wyrm():
     for x, b in [(-6, 214), (30, 238), (716, 222), (756, 244)]:  # a few closer, at the sides
         spr = T("wyrmwood/twisted_tree.png")
         im.alpha_composite(spr, (x, b - spr.height))
-    for n, x, b in [("wyrmwood/standing_stone.png", 330, 190), ("wyrmwood/standing_stone.png", 410, 176),
-                    ("wyrmwood/standing_stone.png", 490, 176), ("wyrmwood/standing_stone.png", 570, 190),
+    for n, x, b in [("wyrmwood/standing_stone.png", 310, 190), ("wyrmwood/standing_stone.png", 385, 176),
+                    ("wyrmwood/standing_stone.png", 460, 176), ("wyrmwood/standing_stone.png", 535, 190),
                     ("wyrmwood/glow_mushrooms.png", 150, 232), ("wyrmwood/glow_mushrooms.png", 640, 236),
                     ("wyrmwood/eyes_bush.png", 250, 214), ("wyrmwood/eyes_bush.png", 690, 204),
                     ("wyrmwood/thorns.png", 110, 200), ("wyrmwood/roots.png", 520, 244),

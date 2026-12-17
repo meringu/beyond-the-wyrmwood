@@ -270,3 +270,6 @@ TOWN BURNED too. The standing stones are as tall as you. The burnt pond's water 
 there. The spares in the Vats' hall are Dunn, Harl and Wenna; the only spare Dad is in row nine. The shutter doesn't move until
 both valves are shut. The mine's notice hangs on the left lantern at its mouth. Dad's B is on a bare patch of the dead tree.
 `carved_seen` and `viewer_seen` remember whether you looked at the B and the telescope.
+
+**From the seventh look.** Ten rumps a season come out of the woods, from nine boars: the Chief's counts as two. Captain Vess is
+first in line in the hidden ending. Pip's house is east of the square, not next door to yours.

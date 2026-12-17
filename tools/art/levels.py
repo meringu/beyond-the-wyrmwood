@@ -647,7 +647,7 @@ def wyrmwood():
     # two rings of glowing mushrooms: places to rest (west on the trail, and east before the stone circle)
     s.put("mushroom_ring", wy("mushroom_ring"), 258, 476)
     s.put("mushroom_ring_east", wy("mushroom_ring"), 606, 388)
-    for n, x, b in (("eyes_bush", 232, 150), ("eyes_bush", 464, 340), ("eyes_bush", 620, 560), ("roots", 108, 300),
+    for n, x, b in (("eyes_bush", 232, 150), ("eyes_bush", 464, 372), ("eyes_bush", 620, 560), ("roots", 108, 300),
                     ("thorns", 420, 432), ("thorns", 140, 420), ("glow_mushrooms", 200, 110),
                     ("glow_mushrooms", 560, 470), ("glow_mushrooms", 490, 262), ("roots", 590, 214)):
         s.put(n, wy(n), x, b)
@@ -1259,7 +1259,7 @@ def inn():
               ("feast_table", "interiors/feast_table.png", 100, 146), ("spit_roast", "interiors/spit_roast.png", 216, 88),
               ("gorrin_feast", char("gorrin", "south"), 66, 130), ("farmer_feast", char("farmer", "south"), 100, 130),
               ("smith_feast", "interiors/characters/smith_east.png", 42, 148),
-              ("bram_feast", char("bram", "west"), 135, 147)]
+              ("bram_feast", char("bram", "west"), 141, 141)]
     level = Level(r, people, spawn=(144, 150), exits=[room_exit(r, "hearthvale", "inn"), (256, 92, "cellar", "cellar_ladder")],
                   things=[("fireplace", 208, 66)])
     level.together = {"feast_table", "gorrin_feast", "farmer_feast", "smith_feast", "bram_feast"}  # sat round it

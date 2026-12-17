@@ -168,6 +168,14 @@ A fifth fresh reviewer: three serious findings (two of them in the story) and ni
 - Elder Nine has a chin and a scarf. The spares in the Vats' hall are Dunn, Harl and Wenna: the first Dad is in row nine.
 - Pip only mentions the telescope and the tree if you looked at them, and remembers who won the tournament.
 
+## The seventh look
+
+A sixth fresh reviewer: nothing serious, eleven small things. All fixed.
+
+- Ten rumps a season, not ten boars: there are nine boars, and the Chief's rump counts as two.
+- Captain Vess leads the walk in the hidden ending, with the blue head he had under the helmet.
+- The Director's schedule shows the four lines it reads out. The big drone comes down in front of the hatch, not on it.
+
 ## The list to check (new art, and all of it before a release)
 
 Run `python3 tools/art/review.py /tmp/rv` and look at every sheet; then look at every `docs/images/<level>-map.png`.

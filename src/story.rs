@@ -1466,8 +1466,8 @@ impl Story {
             return vec![
                 Step::Set("rook_met"),
                 say("Rook", "Hilde's kid. And Pip. Rumps for the feast? Course it is. Ten, is it?"),
-                say("Rook", "It's always ten. Ten boars a season come out of these woods. Every season."),
-                say("Rook", "Same ten, I'd swear. Same scar on the big one. Don't ask me how."),
+                say("Rook", "It's always ten. Ten rumps a season come out of these woods. Every season."),
+                say("Rook", "Same boars, I'd swear. Same scar on the big one. Don't ask me how."),
                 say("Rook", "Boars are easy, if you guard when one paws the ground. Or knock it off its feet first."),
                 say("Rook", "Four herds of two in the clearings. Each one you beat, that's a rump. The Chief's in its den, north-east. Its rump counts double."),
                 Step::Goal,
@@ -1710,7 +1710,7 @@ impl Story {
                 line("You have read this one."),
             ],
             "console_1" => vec![
-                line("A timetable for Hearthvale. DAWN: THE BRIDGE IS OUT. NOON: THE MAYOR COUNTS (SIXTY-FOUR). DUSK: TEN BOARS, AS USUAL. Every line is ticked but one: SUBJECT 38 LEFT THE SCHEDULE."),
+                line("A timetable for Hearthvale. DAWN: THE BRIDGE IS OUT. NOON: THE MAYOR COUNTS (SIXTY-FOUR). DUSK: TEN RUMPS, AS USUAL. Every line is ticked but one: SUBJECT 38 LEFT THE SCHEDULE."),
                 line("Subject 38 is you. Beside the number somebody has typed a name: {name}. It is the only name on the screen."),
                 say("Pip", "Somebody up here knows your name. And they wrote it down, instead of the number. Why would they do that?"),
                 Step::Set("console_1"),
@@ -1920,7 +1920,7 @@ impl Story {
                 line("The water in Mum's tank is going down, slowly. You can't stand here and wait for it. The Thirty-Seven is right behind you."),
             ],
             "vat_hilde" => vec![
-                line("Mum. Asleep in teal water, in her apron, with her hair come loose. The card says SUBJECT H, RESET IN PROGRESS."),
+                line("Mum. Asleep in teal water, in her apron. The card says SUBJECT H, RESET IN PROGRESS."),
                 say("Seven", "There, I've stopped the reset. Now I'm letting the water out. It all goes down that drain in the floor, and then... oh. Oh no."),
                 line("Hands come up through the grate. Too many hands. What climbs out is made of people, all stuck together, and it has Dad's hair, and Pip's, and yours."),
                 say("Seven", "Those are the ones who were poured away. All thirty-seven towns. I didn't know they were still alive down there."),
@@ -2324,8 +2324,8 @@ impl Story {
         }
         vec![
             line("The console chimes, politely. SUBJECT AT TERMINAL. The teal light along the wall goes red."),
-            line("At the east end a panel slides back in the ceiling, and a big drone lets itself down over the hatch, turning its lens slowly towards you."),
-            say("Pip", "A polite alarm. I hate that more. And now that thing's sitting on our hatch."),
+            line("At the east end a panel slides back in the ceiling, and a big drone lets itself down in front of the hatch, turning its lens slowly towards you."),
+            say("Pip", "A polite alarm. I hate that more. And now that thing's in front of our hatch."),
             Step::Set("alarm"),
             Step::Recast,
             Step::Goal,
@@ -2546,7 +2546,7 @@ impl Story {
                 return s;
             }
             s.extend([
-                say("Hilde", "Ten rumps! Each one exactly the same size. Isn't that handy."),
+                say("Hilde", "Ten rumps! And nearly all exactly the same size. Isn't that handy."),
                 say("Hilde", "That's the feast sorted. Here, for your trouble. And sit down, you're having dinner."),
                 Step::Gold(30),
                 Step::Rest,
@@ -2933,7 +2933,7 @@ impl Story {
                 line(if self.named() {
                     "Pip's diary. 'Day 1 of being {name}'s rival. They don't know yet.' Underneath it, 10 gold."
                 } else {
-                    "Pip's diary. 'Day 1 of being next door's rival. They don't know yet.' Underneath it, 10 gold."
+                    "Pip's diary. 'Day 1 of having a rival. They don't know yet.' Underneath it, 10 gold."
                 }),
                 Step::Gold(10),
             ],

@@ -162,10 +162,16 @@ def flash_free():
     sky(im, d, 130, 12); land(im, d, 130)
     far_spire(d, 424, 140, 9, 30)   # right of the stones, as on the map: the arrow points past it
     stand(im, "surface/cairn.png", 92, 222, 2)
-    line = ["irondoor/characters/curator_north-east.png", "undercroft/characters/discard_elder_north-east.png", "archive/characters/vess_north-east.png",
-            "undercroft/characters/discard_trader_north-east.png", "irondoor/characters/curator_north-east.png", "hearthvale/characters/bram_north-east.png"]
+    line = ["irondoor/characters/curator_north-east.png", "undercroft/characters/discard_elder_north-east.png", "undercroft/characters/discard_trader_north-east.png",
+            "hearthvale/characters/bram_north-east.png", "irondoor/characters/curator_north-east.png"]
     for i, p in enumerate(line):
         stand(im, p, 210 + i * 34, 196 - i * 5, 1)
+    # Captain Vess goes first: his red coat, and the blue head he had under the helmet
+    vess, curator = T("archive/characters/vess_north-east.png").convert("RGBA"), T("irondoor/characters/curator_north-east.png").convert("RGBA")
+    top, neck = curator.getchannel("A").getbbox()[1], 16
+    vess.paste((0, 0, 0, 0), (0, 0, 32, neck))
+    vess.alpha_composite(curator.crop((0, top, 32, top + 10)), (0, neck - 9))
+    im.alpha_composite(vess, (380 - 16, 171 - 29))
     for p, x, y in ((HILDE, 180, 250), (HERO, 236, 252), (PIP, 284, 246), (SEVEN, 340, 250)):
         stand(im, p.replace("_north", "_north-east"), x, y)
     save(im, "spire/flash_free")
@@ -224,9 +230,9 @@ def schedule():
     d.rectangle((1, 3, 30, 36), fill=px("ash"), outline=px("ink")); d.line((2, 4, 29, 4), fill=px("bone"))
     d.line((2, 35, 29, 35), fill=px("stone")); d.line((29, 5, 29, 35), fill=px("stone"))
     d.rectangle((4, 6, 27, 33), fill=px("night"), outline=px("ink")); d.line((5, 7, 26, 7), fill=px("dusk"))
-    for i, w in enumerate((14, 11, 15, 9, 13)):
-        y = 11 + i * 4
-        c = "glow" if i == 4 else "vat"
+    for i, w in enumerate((14, 11, 15)):
+        y = 12 + i * 5
+        c = "vat"
         d.rectangle((7, y, 8, y + 1), fill=px(c)); d.line((11, y, 10 + w, y), fill=px(c))
     d.rectangle((6, 26, 25, 29), outline=px("dusk")); d.rectangle((7, 27, 8, 28), fill=px("glow")); d.line((11, 27, 23, 27), fill=px("glow"))
     save(im, "spire/schedule")
