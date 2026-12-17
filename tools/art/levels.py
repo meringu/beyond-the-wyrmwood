@@ -1256,10 +1256,10 @@ def inn():
     # the Harvest Feast (from the mended spit to the duel): the laid table, the spit before the fire, and the people
     # the feast's lines name, sat where they sat last year (Story::present shows them only then)
     people = [("hilde", char("hilde", "south"), 120, 96),
-              ("feast_table", "interiors/feast_table.png", 100, 146), ("spit_roast", "interiors/spit_roast.png", 216, 88),
+              ("feast_table", "interiors/feast_table.png", 94, 146), ("spit_roast", "interiors/spit_roast.png", 216, 88),
               ("gorrin_feast", char("gorrin", "south"), 66, 130), ("farmer_feast", char("farmer", "south"), 100, 130),
               ("smith_feast", "interiors/characters/smith_east.png", 42, 148),
-              ("bram_feast", char("bram", "west"), 141, 141)]
+              ("bram_feast", char("bram", "west"), 135, 147)]
     level = Level(r, people, spawn=(144, 150), exits=[room_exit(r, "hearthvale", "inn"), (256, 92, "cellar", "cellar_ladder")],
                   things=[("fireplace", 208, 66)])
     level.together = {"feast_table", "gorrin_feast", "farmer_feast", "smith_feast", "bram_feast"}  # sat round it
