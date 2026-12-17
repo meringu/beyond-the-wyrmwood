@@ -160,6 +160,11 @@ pub struct PointerInput<'w, 's> {
 }
 
 impl PointerInput<'_, '_> {
+    /// Where the mouse is over the window.
+    pub fn over(&self) -> Option<Vec2> {
+        self.window.cursor_position()
+    }
+
     /// Where the first finger or the held mouse button is (logical window pixels), and whether it went
     /// down this frame.
     pub fn held(&self) -> Option<(Vec2, bool)> {

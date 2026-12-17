@@ -1,14 +1,14 @@
 //! What a tap is aimed at: a person to talk to, something to look at, a door or a foe. The hero walks there
 //! and acts on arrival. Doors and foes also work by walking into them. On a keyboard, the person, thing or foe in reach
-//! that the hero faces is marked, and the action key does what a tap on it does.
+//! that the hero faces is marked with an arrow, and the action key does what a tap on it does. A mouse marks what it is over.
 
 use crate::Mode;
 use crate::battle::StartFight;
-use crate::font::{self, Font};
 use crate::keys::{Keys, Using};
 use crate::map::{CurrentMap, ExitSpot, Foe, GoTo, Npc, ThingSpot, face_towards};
 use crate::nav::NavGrid;
-use crate::player::{FEET, Player, Route};
+use crate::player::{FEET, Player, PointerInput, Route};
+use crate::screen::GameCamera;
 use crate::story::Story;
 use crate::talk::StartTalk;
 use crate::ui;
@@ -191,42 +191,46 @@ impl Plugin for InteractPlugin {
     }
 }
 
-/// The action key: as if what is marked had been tapped and walked up to.
+/// The action key: as if what is marked had been tapped and walked up to. With a mouse, what it is over is marked.
+#[allow(clippy::too_many_arguments)]
 fn act(
     keys: Keys,
     using: Res<Using>,
     targets: Targets,
+    pointer: PointerInput,
+    camera: Single<(&Camera, &GlobalTransform), With<GameCamera>>,
     player: Single<(&Transform, &mut Route), With<Player>>,
     mut nearby: ResMut<Nearby>,
 ) {
     let (transform, mut route) = player.into_inner();
     let feet = transform.translation.truncate() + FEET;
-    nearby.0 = using.keys().then(|| targets.near(feet, route.facing)).flatten();
-    if keys.act() && nearby.0.is_some() {
+    let (camera, at) = *camera;
+    nearby.0 = match *using {
+        Using::Keys => targets.near(feet, route.facing),
+        Using::Mouse => pointer.over().and_then(|p| crate::screen::window_to_world(camera, at, p)).and_then(|p| targets.pick(p)),
+        Using::Finger => None,
+    };
+    if keys.act() && using.keys() && nearby.0.is_some() {
         route.points.clear();
         route.goal = nearby.0;
     }
 }
 
-/// Keep the mark over what the action key is for: the key's name, bobbing.
-#[allow(clippy::too_many_arguments)]
+/// Keep the mark over what the action key (or a click) is for: a small gold arrow, bobbing, as over the hero whose
+/// move it is in a fight.
 fn mark(
     mut commands: Commands,
     time: Res<Time>,
-    font: Res<Font>,
     mode: Res<State<Mode>>,
-    using: Res<Using>,
     nearby: Res<Nearby>,
     targets: Targets,
     mut marks: Query<(Entity, &Mark, &mut Transform)>,
 ) {
-    let goal = nearby.0.filter(|_| *mode.get() == Mode::Explore && using.keys());
-    let label = "Space";
-    let size = Vec2::new(font::width(label) + 8.0, 13.0);
+    let goal = nearby.0.filter(|_| *mode.get() == Mode::Explore);
     let at = goal.map(|g| {
         let bob = ((time.elapsed_secs() * 2.0) as i32 % 2) as f32;
         // over the map, under the interface
-        (targets.over(g) + Vec2::new(-size.x / 2.0, size.y + bob)).round().extend(400.0)
+        (targets.over(g) + Vec2::new(0.0, 6.0 + bob)).round().extend(400.0)
     });
     let mut there = false;
     for (e, m, mut t) in &mut marks {
@@ -240,8 +244,10 @@ fn mark(
     }
     if let (Some(goal), Some(at), false) = (goal, at, there) {
         let holder = commands.spawn((Mark(goal.aim), Transform::from_translation(at), Visibility::default())).id();
-        let p = ui::panel_edged(&mut commands, holder, Vec2::ZERO, size, 0.0, ui::GOLD);
-        font.spawn(&mut commands, p, label, Vec2::new(4.0, -3.0), ui::GOLD, None);
+        // an arrow pointing down, its tip at the holder
+        for (dy, w) in [(6.0, 7.0), (4.0, 5.0), (2.0, 3.0), (0.0, 1.0)] {
+            commands.spawn((Sprite::from_color(ui::GOLD, Vec2::new(w, 2.0)), Transform::from_xyz(0.0, dy, 0.0), ChildOf(holder)));
+        }
     }
 }
 

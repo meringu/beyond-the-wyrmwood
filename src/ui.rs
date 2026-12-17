@@ -2,6 +2,7 @@
 //! notes. Everything hangs off one entity that follows the camera, laid out from the visible area's edges.
 
 use crate::font::{self, Font};
+use crate::keys::Using;
 use crate::player::PointerInput;
 use crate::screen::GameCamera;
 use crate::story::Story;
@@ -156,6 +157,19 @@ pub fn tapped(input: &PointerInput, camera: &Camera, view: &View) -> Option<Vec2
     if !just {
         return None;
     }
+    to_view(point, camera, view)
+}
+
+/// Where the mouse is, in the interface's space, while a mouse is what is being used.
+pub fn hovered(input: &PointerInput, using: Using, camera: &Camera, view: &View) -> Option<Vec2> {
+    if using != Using::Mouse {
+        return None;
+    }
+    to_view(input.over()?, camera, view)
+}
+
+/// A point of the window (logical pixels) in the interface's space.
+fn to_view(point: Vec2, camera: &Camera, view: &View) -> Option<Vec2> {
     let rect = camera.logical_viewport_rect()?;
     let frac = (point - rect.min) / rect.size();
     Some(Vec2::new(
@@ -198,7 +212,7 @@ pub fn button(
     p
 }
 
-/// The keyboard's cursor: a gold frame round what the action key picks.
+/// The keyboard's cursor, and what the mouse is over: a gold frame round what the action key or a click picks.
 pub fn cursor(commands: &mut Commands, parent: Entity, hit: Hit, z: f32) {
     const THICK: f32 = 2.0;
     let (at, size) = (hit.at.round() + Vec2::new(-THICK, THICK), hit.size.round() + 2.0 * THICK);

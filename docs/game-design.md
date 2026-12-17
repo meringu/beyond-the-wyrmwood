@@ -47,10 +47,12 @@ hold them in balance.
 | Tab | | | Swap hero | |
 | H | | | Help | |
 
-- The nearest person, thing or foe in reach has a **Space** mark over it. What the hero faces goes before what is a little nearer.
+- The nearest person, thing or foe in reach has a small gold arrow over it, like the one over the hero whose move it is in a fight. What the hero faces goes before what is a little nearer.
 - **Talking and looking take the key**, so walking past somebody starts nothing. Doors and foes work by walking into them.
 - A gold frame shows what the key would pick. It passes over actions that can't be used.
-- The marks come with the first key and go with the next tap or click. Fight prompts say tap, click or the key to press. Story lines name none
+- **A mouse highlights too:** the button, foe or card it is over gets the same gold frame, and what it is over on the map the arrow.
+  A phone has no hovering, so a finger shows none of it.
+- The keyboard's marks come with the first key and go with the next tap or click. Fight prompts say tap, click or the key to press. Story lines name none
   of them.
 - Just after a choice or a hero's move comes up the action key does nothing for a moment, so hurrying along never picks by accident. New game over
   a saved one starts on Back.

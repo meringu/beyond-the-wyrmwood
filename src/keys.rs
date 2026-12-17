@@ -1,6 +1,7 @@
 //! Playing on a keyboard: the keys the game takes, and which of finger, mouse and keyboard the player used last. The
 //! marks that only a keyboard needs (what the action key is for, the gold frame round what it would pick) show from the
-//! first key to the next tap or click, and the prompts name what the player has in hand.
+//! first key to the next tap or click, and the prompts name what the player has in hand. A mouse that moves highlights
+//! what it is over in the same way: a phone has no such thing as hovering.
 
 use bevy::{ecs::system::SystemParam, input::InputSystems, prelude::*};
 
@@ -79,10 +80,18 @@ impl Plugin for KeysPlugin {
     }
 }
 
-fn notice(keys: Keys, mouse: Res<ButtonInput<MouseButton>>, touches: Res<Touches>, mut using: ResMut<Using>) {
+fn notice(
+    keys: Keys,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut moved: MessageReader<CursorMoved>,
+    touches: Res<Touches>,
+    mut using: ResMut<Using>,
+) {
+    // a nudge of the desk isn't picking up the mouse (on a phone a finger never moves it: that is a touch)
+    let moved = moved.read().filter_map(|m| m.delta).map(Vec2::length).sum::<f32>() > 4.0;
     let now = if touches.iter_just_pressed().next().is_some() {
         Using::Finger
-    } else if mouse.just_pressed(MouseButton::Left) {
+    } else if mouse.just_pressed(MouseButton::Left) || moved {
         Using::Mouse
     } else if keys.act() || keys.step() != IVec2::ZERO || keys.digit().is_some() || keys.just(KeyCode::Tab) {
         Using::Keys

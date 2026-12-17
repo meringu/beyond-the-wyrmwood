@@ -27,7 +27,9 @@ struct Roll {
     /// How far they go: the last line in the middle of the screen.
     end: f32,
     /// What it was drawn for.
-    seen: Option<(View, bool)>,
+    seen: Option<(View, bool, bool)>,
+    /// The mouse is over the button.
+    hover: bool,
     button: Option<Hit>,
 }
 
@@ -106,7 +108,7 @@ fn draw(
     root: Single<Entity, With<UiRoot>>,
     old: Query<Entity, With<CreditsView>>,
 ) {
-    let now = Some((*view, using.keys()));
+    let now = Some((*view, using.keys(), roll.hover));
     if roll.seen == now {
         return;
     }
@@ -143,7 +145,7 @@ fn draw(
     roll.button = Some(hit);
     if roll.up >= roll.end {
         ui::button(&mut commands, &font, holder, hit, "Back to the title", ui::BONE);
-        if using.keys() {
+        if using.keys() || roll.hover {
             ui::cursor(&mut commands, holder, hit, 3.0);
         }
     }
@@ -167,11 +169,14 @@ fn input(
     pointer: PointerInput,
     camera: Single<&Camera, With<GameCamera>>,
     keys: Keys,
+    using: Res<Using>,
     view: Res<View>,
     mut roll: ResMut<Roll>,
     mut mode: ResMut<NextState<Mode>>,
 ) {
     let tap = ui::tapped(&pointer, &camera, &view);
+    let over = ui::hovered(&pointer, *using, &camera, &view).is_some_and(|p| roll.button.is_some_and(|b| b.contains(p)));
+    roll.hover = over;
     let key = keys.act();
     if tap.is_none() && !key {
         return;

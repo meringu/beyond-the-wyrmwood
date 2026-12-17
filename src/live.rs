@@ -249,8 +249,25 @@ impl Live {
 
     /// Tap a point of the interface (its middle is 0, 0).
     fn tap_ui(&mut self, p: Vec2) {
+        let at = self.window_point(p);
+        self.tap(at);
+    }
+
+    /// A point of the interface (its middle is 0, 0) in the window.
+    fn window_point(&mut self, p: Vec2) -> Vec2 {
         let (rect, v) = (self.camera().0, self.view());
-        self.tap(rect.min + Vec2::new((p.x - v.left()) / v.w, (v.top() - p.y) / v.h) * rect.size());
+        rect.min + Vec2::new((p.x - v.left()) / v.w, (v.top() - p.y) / v.h) * rect.size()
+    }
+
+    /// Move the mouse to a point of the interface, and a frame on.
+    fn hover_ui(&mut self, p: Vec2) {
+        let at = self.window_point(p);
+        let w = self.app.world_mut();
+        let (window, mut win) = w.query_filtered::<(Entity, &mut Window), With<PrimaryWindow>>().single_mut(w).unwrap();
+        let from = win.cursor_position().unwrap_or(Vec2::ZERO);
+        win.set_cursor_position(Some(at));
+        w.write_message(bevy::window::CursorMoved { window, position: at, delta: Some(at - from) });
+        self.step(2);
     }
 
     /// Whether a point of the world is on the screen, clear of its edges, the goal line and the full-screen button.
@@ -783,6 +800,34 @@ fn the_marks_follow_what_is_in_hand() {
     live.step(1);
     live.steer(IVec2::ZERO);
     assert_eq!(using(&live), Using::Keys);
+}
+
+/// A mouse frames the button it is over and marks what on the map it is over, and only a mouse does.
+#[test]
+fn the_mouse_highlights_what_it_is_over() {
+    use crate::keys::Using;
+    crate::save::storage::clear();
+    let mut live = Live::open(DESKTOP, false);
+    while live.app.world().resource::<Title>().button("New game").is_none() {
+        live.step(1);
+    }
+    let button = live.app.world().resource::<Title>().button("New game").unwrap();
+    live.hover_ui(button);
+    assert_eq!(*live.app.world().resource::<Using>(), Using::Mouse);
+    assert_eq!(live.app.world().resource::<Title>().hovered(), Some(0), "the button under the mouse");
+    live.start("New game").unwrap();
+    while live.mode() != Mode::Explore {
+        live.tap_ui(Vec2::ZERO);
+    }
+    live.step(5);
+    let w = live.app.world_mut();
+    let (e, feet) = w.query::<(Entity, &Npc)>().iter(w).map(|(e, n)| (e, n.feet)).next().expect("somebody at home");
+    let mid = live.camera().1;
+    live.hover_ui(feet + Vec2::new(0.0, 12.0) - mid);
+    assert_eq!(live.app.world().resource::<Nearby>().0.map(|g| g.aim), Some(Aim::Person(e)), "the person under the mouse");
+    live.hover_ui(feet + Vec2::new(0.0, 160.0) - mid);
+    live.tap_ui(Vec2::new(0.0, -300.0));
+    assert!(live.app.world().resource::<Nearby>().0.is_none(), "a finger marks nothing");
 }
 
 /// A new game over a saved one: the cursor starts on Back, so pressing the key twice loses nothing.

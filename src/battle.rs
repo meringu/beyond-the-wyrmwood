@@ -47,6 +47,8 @@ pub struct Battle {
     /// The button the action key presses, and the seconds it has been up.
     cursor: usize,
     up: f32,
+    /// What the mouse is over: a button, a foe, a hero's card.
+    hover: Hover,
     /// The buttons on screen and what they do.
     buttons: Vec<(Hit, Action)>,
     foe_hits: Vec<(Hit, usize)>,
@@ -59,6 +61,16 @@ pub struct Battle {
     area: String,
     /// The party's XP when the fight began.
     xp: i32,
+}
+
+/// What the mouse is over in a fight, to frame it as the keyboard's cursor is framed.
+#[derive(Default, Clone, Copy, PartialEq)]
+enum Hover {
+    #[default]
+    Nothing,
+    Button(usize),
+    Foe(usize),
+    Card(usize),
 }
 
 #[derive(Component)]
@@ -240,6 +252,7 @@ fn input(
     pointer: PointerInput,
     camera: Single<&Camera, With<GameCamera>>,
     keys: Keys,
+    using: Res<Using>,
     view: Res<View>,
     mut battle: ResMut<Battle>,
     mut story: ResMut<Story>,
@@ -249,6 +262,17 @@ fn input(
     let key = keys.act();
     let for_help = keys.just(KeyCode::KeyH);
     let b = &mut *battle;
+    let over = ui::hovered(&pointer, *using, &camera, &view).filter(|_| b.phase == Phase::Choosing && !b.help);
+    let hover = over.map_or(Hover::Nothing, |p| {
+        let button = b.buttons.iter().position(|(h, _)| h.contains(p)).map(Hover::Button);
+        let foe = || b.foe_hits.iter().find(|(h, _)| h.contains(p)).map(|&(_, i)| Hover::Foe(i));
+        let card = || b.hero_hits.iter().find(|(h, _)| h.contains(p)).map(|&(_, i)| Hover::Card(i));
+        button.or_else(foe).or_else(card).unwrap_or(Hover::Nothing)
+    });
+    if hover != b.hover {
+        b.hover = hover;
+        b.dirty = true;
+    }
     let Some(fight) = b.fight.as_mut() else {
         return;
     };
@@ -689,7 +713,8 @@ fn draw(
                 }
             }
             let hit = Hit { at: Vec2::new(feet.x - 22.0, feet.y + tall + 4.0), size: Vec2::new(44.0, tall + 12.0) };
-            if using.keys() && i == b.target && b.phase == Phase::Choosing && !b.help && fight.foes().count() > 1 {
+            let picked = using.keys() && i == b.target || b.hover == Hover::Foe(i);
+            if picked && b.phase == Phase::Choosing && !b.help && fight.foes().count() > 1 {
                 ui::cursor(&mut commands, holder, hit, 2.5);
             }
             b.foe_hits.push((hit, i));
@@ -783,7 +808,12 @@ fn draw(
             format!("Lv {}", level_for(b.xp))
         };
         font.spawn(&mut commands, card, &note, Vec2::new(37.0, -19.0), ui::ASH, None);
-        b.hero_hits.push((Hit { at, size: Vec2::new(card_w, 30.0) }, i));
+        let hit = Hit { at, size: Vec2::new(card_w, 30.0) };
+        // another hero's card: a click lets them go first
+        if b.hover == Hover::Card(i) && i != fight.active && fight.party > 1 && !fight.acted.get(i).copied().unwrap_or(true) {
+            ui::cursor(&mut commands, holder, hit, 3.0);
+        }
+        b.hero_hits.push((hit, i));
     }
 
     // actions, along the bottom
@@ -800,7 +830,7 @@ fn draw(
             let hit = Hit { at, size: Vec2::new(bw, 24.0) };
             let color = if fight.can(a) { ui::BONE } else { ui::SLATE };
             ui::button(&mut commands, &font, holder, hit, &label, color);
-            if using.keys() && k == b.cursor {
+            if using.keys() && k == b.cursor || b.hover == Hover::Button(k) && fight.can(a) {
                 ui::cursor(&mut commands, holder, hit, 3.0);
             }
             b.buttons.push((hit, a));

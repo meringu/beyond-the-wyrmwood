@@ -37,6 +37,8 @@ pub struct Title {
     confirming: bool,
     /// The button the action key presses.
     cursor: usize,
+    /// The button the mouse is over.
+    hover: Option<usize>,
     buttons: Vec<(Hit, Choice)>,
     dirty: bool,
     /// Files preloaded so far, of how many (src/preload.rs); the buttons wait for all of them.
@@ -61,6 +63,12 @@ impl Title {
     pub fn steps_to(&self, label: &str) -> Option<i32> {
         self.button(label)?;
         Some(self.choices().iter().position(|(_, l)| *l == label)? as i32 - self.cursor as i32)
+    }
+
+    /// The button the mouse is over.
+    #[cfg(test)]
+    pub fn hovered(&self) -> Option<usize> {
+        self.hover
     }
 
     /// The choices on screen.
@@ -227,7 +235,7 @@ fn draw(
     for (i, (choice, label)) in title.choices().into_iter().enumerate() {
         let hit = Hit { at: Vec2::new(-BUTTON.x / 2.0, y), size: BUTTON };
         ui::button(&mut commands, &font, holder, hit, label, ui::BONE);
-        if using.keys() && i == title.cursor {
+        if using.keys() && i == title.cursor || title.hover == Some(i) {
             ui::cursor(&mut commands, holder, hit, 3.0);
         }
         title.buttons.push((hit, choice));
@@ -240,6 +248,7 @@ fn input(
     pointer: PointerInput,
     camera: Single<&Camera, With<GameCamera>>,
     keys: Keys,
+    using: Res<Using>,
     view: Res<View>,
     mut title: ResMut<Title>,
     mut story: ResMut<Story>,
@@ -250,6 +259,11 @@ fn input(
 ) {
     let tapped = ui::tapped(&pointer, &camera, &view)
         .and_then(|p| title.buttons.iter().find(|(h, _)| h.contains(p)).map(|(_, c)| *c));
+    let over = ui::hovered(&pointer, *using, &camera, &view).and_then(|p| title.buttons.iter().position(|(h, _)| h.contains(p)));
+    if over != title.hover {
+        title.hover = over;
+        title.dirty = true;
+    }
     let choices = title.choices();
     let step = keys.step();
     if !choices.is_empty() && step != IVec2::ZERO {

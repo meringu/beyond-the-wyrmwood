@@ -36,6 +36,8 @@ pub struct Talk {
     flash: &'static str,
     /// The answer the action key picks.
     cursor: usize,
+    /// The answer the mouse is over.
+    hover: Option<usize>,
 }
 
 enum Shown {
@@ -158,7 +160,8 @@ fn advance(talk: &mut Talk, story: &mut Story, mode: &mut NextState<Mode>, ctx: 
             }
             Step::Choose(options) => {
                 talk.cursor = 0;
-                let hits = show_choice(ctx, &options, 0);
+                talk.hover = None;
+                let hits = show_choice(ctx, &options, 0, None);
                 talk.shown = Some(Shown::Choice { options, hits, up: 0.0 });
                 return;
             }
@@ -271,7 +274,7 @@ fn show_line(ctx: &mut Ctx, who: &str, text: &str) -> usize {
     n
 }
 
-fn show_choice(ctx: &mut Ctx, options: &[(String, Vec<Step>)], cursor: usize) -> Vec<Hit> {
+fn show_choice(ctx: &mut Ctx, options: &[(String, Vec<Step>)], cursor: usize, hover: Option<usize>) -> Vec<Hit> {
     let view = *ctx.view;
     let holder = ctx
         .commands
@@ -289,7 +292,7 @@ fn show_choice(ctx: &mut Ctx, options: &[(String, Vec<Step>)], cursor: usize) ->
             size: Vec2::new(CHOICE_WIDTH, h),
         };
         ui::button(&mut ctx.commands, &ctx.font, holder, hit, label, ui::BONE);
-        if ctx.using.keys() && i == cursor {
+        if ctx.using.keys() && i == cursor || hover == Some(i) {
             ui::cursor(&mut ctx.commands, holder, hit, 3.0);
         }
         hits.push(hit);
@@ -307,6 +310,11 @@ fn input(
     mut ctx: Ctx,
 ) {
     let tap = ui::tapped(&pointer, &camera, &ctx.view);
+    let over = ui::hovered(&pointer, *ctx.using, &camera, &ctx.view);
+    talk.hover = match (&talk.shown, over) {
+        (Some(Shown::Choice { hits, .. }), Some(p)) => hits.iter().position(|h| h.contains(p)),
+        _ => None,
+    };
     let (key, digit, step) = (keys.act(), keys.digit(), keys.step());
     if tap.is_none() && !key && digit.is_none() && step == IVec2::ZERO {
         return;
@@ -340,8 +348,8 @@ fn input(
 }
 
 /// The phone turned (or the window changed size): lay the box out again for the new screen, keeping the line as far
-/// as it has been typed. Also when the cursor moves, or the keyboard is picked up or put down (the smoke test caught a box laid out sideways, cut off once the phone was upright).
-fn relayout(mut seen: Local<Option<View>>, mut marked: Local<(bool, usize)>, mut talk: ResMut<Talk>, mut ctx: Ctx) {
+/// as it has been typed. Also when the cursor moves, the mouse comes over another answer, or the keyboard is picked up or put down (the smoke test caught a box laid out sideways, cut off once the phone was upright).
+fn relayout(mut seen: Local<Option<View>>, mut marked: Local<(bool, usize, Option<usize>)>, mut talk: ResMut<Talk>, mut ctx: Ctx) {
     let view = *ctx.view;
     let turned = seen.is_some_and(|v| v != view);
     *seen = Some(view);
@@ -350,8 +358,9 @@ fn relayout(mut seen: Local<Option<View>>, mut marked: Local<(bool, usize)>, mut
     }
     let talk = &mut *talk;
     let cursor = if talk.choosing() { talk.cursor } else { 0 };
-    let moved = *marked != (ctx.using.keys(), cursor);
-    *marked = (ctx.using.keys(), cursor);
+    let hover = talk.hover;
+    let moved = *marked != (ctx.using.keys(), cursor, hover);
+    *marked = (ctx.using.keys(), cursor, hover);
     if !(turned || moved) || talk.shown.is_none() {
         return;
     }
@@ -360,7 +369,7 @@ fn relayout(mut seen: Local<Option<View>>, mut marked: Local<(bool, usize)>, mut
     }
     match &mut talk.shown {
         Some(Shown::Line { who, text, glyphs, .. }) => *glyphs = show_line(&mut ctx, who, text),
-        Some(Shown::Choice { options, hits, .. }) => *hits = show_choice(&mut ctx, options, cursor),
+        Some(Shown::Choice { options, hits, .. }) => *hits = show_choice(&mut ctx, options, cursor, hover),
         None => {}
     }
 }
