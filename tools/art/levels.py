@@ -221,7 +221,7 @@ def hearthvale(burnt=False):
     for n, x, b in [("well", 464, 272), ("quest_board", 584, 260), ("lamp_post", 512, 232), ("lamp_post", 560, 232),
                     ("signpost", 568, 340)]:
         s.put(n, hv(n), x, b)
-    s.put("warning_sign", hv("warning_sign"), 232, 352)  # at the start of the south road
+    s.put("warning_sign", hv("warning_sign"), 304, 536)  # by the south exit (Henry 2026-12-17)
     # south of the street: the jetty, the training yard, the paddock and its four-eyed cow
     s.put("wharf", hv("wharf"), 177, 486)  # tools/art/wharf.py (burnt: build.py `burnt`)
     s.decks = [(176, 384, 208, 480)]  # walkable over the water
@@ -244,10 +244,10 @@ def hearthvale(burnt=False):
               ("farmer", char("farmer", "south"), 576, 384),
               ("guard", char("guard", "west"), 928, 244),
               ("pip_gate", char("pip", "east"), 896, 244),
-              ("guard_north", char("guard", "south"), 576, 136)]
+              ("guard_north", char("guard", "south"), 576, 68)]
     things = [("quest_board", 600, 268), ("well", 480, 280), ("training_dummy", 352, 424),
               ("signpost", 576, 348), ("cow", 504, 436), ("market_stall", 384, 284), ("fire_pit", 680, 428),
-              ("warning_sign", 244, 360)]
+              ("warning_sign", 316, 544)]
     exits = [(x + ex, b - ey, DOORS[n], n) for n, spr, x, b in s.objects if n in DOORS for ex, ey in ENTRANCES[n]]
     # the roads out of town: east to the Fields (open once Pip is with you); the others are closed for now, and
     # walking to their ends says why
@@ -277,7 +277,7 @@ def _burning(s, hv, pond, st):
     things = [("ruin_home", 128, 252), ("ruin_pips_house", 670, 252), ("inn", 288, 252), ("smithy", 784, 252),
               ("hall_front", 414, 222), ("elders_lodge", 736, 508), ("quest_board", 600, 268), ("well", 480, 280),
               ("training_dummy", 352, 424), ("signpost", 576, 348), ("market_stall", 384, 284),
-              ("warning_sign", 244, 360)]
+              ("warning_sign", 316, 544)]
     exits = [(x + ex, b - ey, DOORS[n], n) for n, spr, x, b in s.objects if n == "mayors_hall" for ex, ey in ENTRANCES[n]]
     exits += ROADS
     _woods(s, people, pond, burnt=True)
