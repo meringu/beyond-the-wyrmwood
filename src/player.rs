@@ -68,8 +68,8 @@ pub struct Route {
     led: bool,
 }
 
-/// Where the last tap landed in the world and what it was taken for (a person, a foe, the ground...): the test
-/// readout shows it, so a tap that didn't take can be told from one that missed.
+/// Where the last tap landed in the world and what it was taken for (a person, a foe, the ground...), so that the
+/// playthrough test (src/live.rs) can tell a tap that didn't take from one that missed.
 #[derive(Resource, Default)]
 pub struct LastTap(pub Vec2, pub &'static str);
 
@@ -83,8 +83,7 @@ pub struct Pose {
 
 /// Where the hero's feet go when a saved game is loaded on `map`: where they were, moved to the nearest free spot
 /// if that is blocked (the map may have changed under the save), the map's spawn if off the map, and stepped off a
-/// door (towards the middle of the map) so loading never walks you through one (Henry 2026-12-15: a reload in the
-/// mine put him back in town).
+/// door (towards the middle of the map) so loading never walks you through one.
 pub fn restore_feet(position: [f32; 2], map: &str, nav: &NavGrid) -> Vec2 {
     let data = crate::map::get(map);
     let size = Vec2::new(data.width, data.height);
@@ -222,7 +221,6 @@ fn pointer(
     let feet = transform.translation.truncate() + FEET;
     route.goal = if just { targets.pick(target) } else { route.goal };
     if just {
-        // for the test readout: where the last tap landed in the world, and what it was taken for
         let aim = route.goal.map_or("ground", |g| match g.aim {
             crate::interact::Aim::Person(_) => "person",
             crate::interact::Aim::Thing(_) => "thing",

@@ -2,20 +2,18 @@
 ring across the sky (something is up there). Drawn from the game's own sprites and tiles, all in the palette.
 
 python3 tools/art/title.py   -> assets/textures/ui/title.png (640 x 320, centred on screen; the sides are cut on
-narrow screens) and docs/images/title-backdrop.png (2x)
+narrow screens)
 
 The title text and buttons sit over the middle (src/title.rs); the town keeps to the bottom fifth and the sides.
 """
 import math, os, random
 from PIL import Image, ImageDraw
-from scale_sheet import T
+from common import ROOT, T
 from palette import NAMED as P
-from scenes import Scene
-from sheets import ROOT
+from scene import Scene
 
 W, H = 640, 320
 OUT = os.path.join(ROOT, "assets", "textures", "ui", "title.png")
-DOC = os.path.join(ROOT, "docs", "images", "title-backdrop.png")
 GROUND_Y = 236  # where the land starts
 
 
@@ -131,12 +129,12 @@ def town():
             lights.append((x + spr.width // 2, base - 6))
     # windows glow in the houses
     lights += [(18, 282), (126, 296), (488, 286)]
-    return night(layer, lights, radius=20), lights
+    return night(layer, lights, radius=20)
 
 
 def night(im, lights, radius):
     """Night in the palette: each pixel steps down its ramp, one step inside a light's pool, two around it,
-    three beyond, dithered at the edges (like scenes.darken, a step darker)."""
+    three beyond, dithered at the edges (like scene.darken, a step darker)."""
     from palette import RAMPS
     down = {}
     for ramp in RAMPS.values():
@@ -157,11 +155,11 @@ def night(im, lights, radius):
     return out
 
 
-def main():
+def backdrop():
     im = Image.new("RGBA", (W, H), P["ink"] + (255,))
     sky(im)
     hills(im)
-    land, lights = town()
+    land = town()
     behind = im.copy()
     im.alpha_composite(land)
     # the near tree line stands in front of the land's top edge
@@ -169,12 +167,6 @@ def main():
     trees_front(im)
     im = im.convert("RGB").convert("RGBA")
     im.save(OUT)
-    im.resize((W * 2, H * 2), Image.NEAREST).save(DOC)
-    print(OUT, lights)
-
-
-if __name__ == "__main__":
-    main()
 
 
 # ---- the logo -------------------------------------------------------------------------------------------------
@@ -252,7 +244,10 @@ def logo():
     return out
 
 
+def main():
+    backdrop()
+    logo()
+
+
 if __name__ == "__main__":
-    lg = logo()
-    print(LOGO, lg.size)
-    lg.resize((lg.width * 4, lg.height * 4), Image.NEAREST).save("/tmp/logo4.png")
+    main()

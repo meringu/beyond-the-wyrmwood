@@ -3,12 +3,12 @@
 python3 tools/art/undercroft.py   -> assets/textures/undercroft/{vats_hatch,vats_hatch_open}.png
 
 The hatch at the end of the north tunnel, down to the Vats: shut (32x16, flat, drawn into the floor) and open on teal
-light (laid over it while the story says so). Does not touch any other texture.
+light (laid over it while the story says so).
 """
 import os
 from PIL import Image, ImageDraw
 from palette import NAMED as P
-from sheets import ROOT
+from common import ROOT
 
 OUT = os.path.join(ROOT, "assets", "textures", "undercroft")
 
@@ -47,6 +47,9 @@ def hatch():
         im.save(os.path.join(OUT, f"{name}.png"))
 
 
-if __name__ == "__main__":
+def main():
     hatch()
-    print("drawn")
+
+
+if __name__ == "__main__":
+    main()

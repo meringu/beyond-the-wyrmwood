@@ -1,6 +1,6 @@
 """Game maps from tools/art/levels.py: checked, then written where the game reads them.
 
-python3 tools/art/maps.py    -> assets/maps/<level>/ground.png, assets/maps/<level>.json, docs/images/<level>-map.png
+python3 tools/art/maps.py    -> assets/maps/<level>/ground.png, assets/maps/<level>.json, docs/maps/<level>.png
 
 The JSON is in the game's coordinates: pixels from the map's bottom-left corner, y up. Objects stand with their
 bottom-left corner at (x, y); `foot` is the part of the ground they block ([x0, y0, x1, y1]). Flat things (rugs,
@@ -10,9 +10,9 @@ at `arrive`; `things` are spots the hero can look at. A dark map (a mine) also h
 everything on it, clear round its lanterns (dark.png).
 """
 import json, os, sys
-from levels import LEVELS, FLAT, CELL, foot, layout_problems
-from scenes import ENTRANCES
-from sheets import ROOT, OUT, scale
+from PIL import Image
+from common import MAP_IMAGES, ROOT, scale
+from levels import FLAT, LEVELS, foot, layout_problems
 
 
 # object name -> (what turns, its box's top-left inside the object's sprite, frames)
@@ -34,11 +34,9 @@ def lights(s):
 def overlay(s):
     """A dark map (a mine) gets one sheet of dark drawn over everything on it, ground, objects, the hero, Pip, foes
     alike: clear round each lantern, ink a step out, darker beyond and on the rock but for the lantern itself (dithered at each edge). So
-    whoever walks by a lantern is lit like the ground under them (Henry 2026-12-15: the lights lit only the
-    rails). None for a map in daylight."""
+    whoever walks by a lantern is lit like the ground under them. None for a map in daylight."""
     if not getattr(s, "dark", False):
         return None
-    from PIL import Image
     ls, radius = lights(s), getattr(s, "radius", RADIUS)
     drawn = lambda names: {(x + i, b - spr.height + j) for n, spr, x, b in s.objects if n in names
                            for i in range(spr.width) for j in range(spr.height) if spr.getpixel((i, j))[3]}
@@ -126,18 +124,27 @@ def arrival(levels, to, door):
 
 
 def sprite_width(path):
-    from PIL import Image
     return Image.open(os.path.join(ROOT, "assets", "textures", path)).width
+
+
+def flat_things(s):
+    return [o for o in s.objects if o[0] in FLAT or o[0] == "gate"]
+
+
+def draw_ground(s):
+    """The ground with everything flat on it."""
+    ground, _ = s.ground()
+    for n, spr, x, b in flat_things(s):
+        ground.alpha_composite(spr, (x, b - spr.height))
+    s.fences(ground)
+    s.draw_rails(ground)
+    return ground
 
 
 def export(name, level, levels):
     s = level.scene
-    flat = [o for o in s.objects if o[0] in FLAT or o[0] == "gate"]
-    ground, _ = s.ground()
-    for n, spr, x, b in flat:
-        ground.alpha_composite(spr, (x, b - spr.height))
-    s.fences(ground)
-    s.draw_rails(ground)
+    flat = flat_things(s)
+    ground = draw_ground(s)
     sheet = overlay(s)
     H = s.h
     up = lambda r: [r[0], H - r[3], r[2], H - r[1]]  # level rect (y down) -> game rect (y up)
@@ -167,17 +174,15 @@ def export(name, level, levels):
             "exits": exits, "things": [{"name": n, "x": x, "y": H - y} for n, x, y in level.things],
             "foes": [{"name": n, "sprite": "textures/" + p, "x": x, "y": H - y, "w": sprite_width(p)} for n, p, x, y in level.foes]}
     # flat things are part of the ground image, but the game must know where their pictures are to take a tap on them
-    # (Henry 2026-12-16: tapping the ring's window did nothing)
     data["flat"] = [{"name": n, "sprite": "", "x": x, "y": H - b, "w": spr.width, "h": spr.height}
                     for n, spr, x, b in flat if n not in ("wall_face", "glow_pipe", "row_mark")]
-    # things that move (Henry 2026-12-15: what the story says turns or flows must, on screen): frames laid over
+    # things that move: frames laid over
     # an object, which the game steps through while the story says it moves (Story::animated), else shows frame 0
-    from PIL import Image as _Image
     anims = []
     for n, spr, x, b in s.objects:
         if n in ANIMS:
             what, ox, oy, frames = ANIMS[n]
-            fw, fh = _Image.open(os.path.join(ROOT, "assets", "textures", frames[0])).size
+            fw, fh = Image.open(os.path.join(ROOT, "assets", "textures", frames[0])).size
             anims.append({"name": what, "x": x + ox, "y": H - (b - spr.height + oy + fh), "base": H - b,
                           "frames": ["textures/" + f for f in frames]})
     # the corridor's numbered squares: a marker laid over each floor_plate, pulsing while it is the next to step on
@@ -202,21 +207,19 @@ def export(name, level, levels):
     return data
 
 
-if __name__ == "__main__":
-    names = sys.argv[1:] or list(LEVELS)
-    built, bad = {}, 0
-    for name in LEVELS:
-        built[name] = build(name)
+def main(names=()):
+    names = names or list(LEVELS)
+    built = {name: build(name) for name in LEVELS}
+    problems = [f"{name}: {p}" for name in names for p in built[name][2]]
+    os.makedirs(MAP_IMAGES, exist_ok=True)
     for name in names:
-        level, im, problems = built[name]
-        for p in problems:
-            print(f"{name}: {p}")
-        bad += len(problems)
-        scale(im, 2).save(os.path.join(OUT, f"{name}-map.png"))
-    if bad:
-        sys.exit(f"{bad} problems")
+        scale(built[name][1], 2).save(os.path.join(MAP_IMAGES, f"{name}.png"))
+    if problems:
+        raise SystemExit("\n".join(problems))
     levels = {n: b[0] for n, b in built.items()}
     for name in names:
-        data = export(name, built[name][0], levels)
-        print(f"{name}: {data['width']}x{data['height']}, {len(data['objects'])} objects, "
-              f"{len(data['people'])} people, {len(data['exits'])} exits")
+        export(name, built[name][0], levels)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -1,24 +1,20 @@
-"""Quality checks for a batch of sprites. Prints one line per problem; exit code 1 if any.
+"""Quality checks for pictures. Prints one line per problem; exit code 1 if any.
 
-python3 tools/art/qc.py art/pixellab/hearthvale   (run on the raw PixelLab images)
+python3 tools/art/qc.py                           every built texture (make.py ends with this)
+- tech: Curator colours (vat, glow) in the village's areas, outside the few things the Curators made
+- floating: a line under a sprite, cut off from it by an empty row
+- holes: one to three see-through pixels shut in by a drawing, where the ground would show through
+- scale: what people live in, stand under or walk through is taller than they are (HEADROOM)
+
+python3 tools/art/qc.py art/pixellab/hearthvale   raw pictures from PixelLab
 - cropped: opaque pixels on the top, left or right edge of the canvas (the bottom edge is the ground line)
 - small: on canvases of 32 px and up, the drawing fills less than 85% of the canvas height
 - colours: more than 24 distinct colours (busy)
-- tech: Curator colours (vat, glow) in Act 1 art outside the few things the Curators made (art direction §1).
-  Checked on built textures: python3 tools/art/qc.py --tech
-- ground: a drawn-in ground patch: the bottom rows of a big sprite are mostly grass, dirt or sand colours, or
-  spread wider than the body above them (a slab). Run it on the built textures too (assets/textures/<area>).
-- floating: a line under a sprite cut off from it by an empty row (the elf's old drawn shadow, Henry 2026-12-14:
-  "floating extra black lines under his feet"). Checked on every built texture, the hero's frames one by one:
-  python3 tools/art/qc.py --floating
-- holes: one to three see-through pixels shut in by a drawing (the ground shows through). retouch.py closes them;
-  this checks every built texture: python3 tools/art/qc.py --holes
-- scale: something people live in, stand under or walk through is taller than they are (HEADROOM), and nobody's
-  picture is cut by its canvas: python3 tools/art/qc.py --scale
-"""
+- ground: a drawn-in ground patch: the bottom rows of a big sprite are mostly ground colours, or spread wider than the
+  body above them"""
 import os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image
+from common import TEX
 
 def check(path):
     from recolour import recolour
@@ -99,10 +95,7 @@ def floating_all(tex):
             if not f.endswith(".png") or "/tiles" in path or "/ui" in path:
                 continue
             im = Image.open(path).convert("RGBA")
-            # the hero's sheet: 16x32 frames
-            boxes = ([(c * 16, r * 32, c * 16 + 16, r * 32 + 32) for r in range(4) for c in range(4)]
-                     if f == "player.png" and root == tex else [(0, 0, im.width, im.height)])
-            if any(floating(im, b) for b in boxes):
+            if floating(im, (0, 0, im.width, im.height)):
                 found.append(f"{os.path.relpath(path, tex)}: floating line under the sprite")
     return found
 
@@ -143,25 +136,21 @@ def holes_all(tex):
     return found
 
 
+def main():
+    """Every check of the built textures; exits with the problems if there are any."""
+    found = [p for check_all in (holes_all, scale, floating_all, tech) for p in check_all(TEX)]
+    if found:
+        raise SystemExit("\n".join(found))
+    print("qc: ok")
+
+
+def raw(folder):
+    """The checks of a folder of raw PixelLab pictures, before they are built."""
+    bad = [f"{os.path.relpath(os.path.join(root, f), folder)}: {p}" for root, _, files in os.walk(folder)
+           for f in sorted(files) if f.endswith(".png") and "/characters" not in root for p in check(os.path.join(root, f))]
+    if bad:
+        raise SystemExit("\n".join(bad))
+
+
 if __name__ == "__main__":
-    if sys.argv[1] in ("--holes", "--scale"):
-        check_all = {"--holes": holes_all, "--scale": scale}[sys.argv[1]]
-        found = check_all(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures"))
-        print("\n".join(found) or f"{sys.argv[1][2:]}: ok")
-        sys.exit(1 if found else 0)
-    if sys.argv[1] == "--floating":
-        found = floating_all(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures"))
-        print("\n".join(found) or "floating: ok")
-        sys.exit(1 if found else 0)
-    if sys.argv[1] == "--tech":
-        found = tech(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "textures"))
-        print("\n".join(found) or "tech: ok")
-        sys.exit(1 if found else 0)
-    bad = 0
-    for root, _, files in os.walk(sys.argv[1]):
-        for f in sorted(files):
-            if f.endswith(".png") and "/characters" not in root:
-                for p in check(os.path.join(root, f)):
-                    print(f"{os.path.relpath(os.path.join(root, f), sys.argv[1])}: {p}")
-                    bad += 1
-    sys.exit(1 if bad else 0)
+    raw(sys.argv[1]) if len(sys.argv) > 1 else main()

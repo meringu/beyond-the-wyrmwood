@@ -18,9 +18,9 @@ const WALK_ROWS: [&str; 8] = ["south", "south-west", "west", "north-west", "nort
 const WALK_FRAMES: usize = 6;
 /// Seconds a walk frame shows.
 const FRAME: f32 = 0.1;
-/// How long you stand still before Pip steps up beside you.
 /// A jump of the hero further than this in a frame is the story placing them (walking is a few pixels a frame).
 const TELEPORT: f32 = 40.0;
+/// How long you stand still before Pip steps up beside you.
 const STOP_SECONDS: f32 = 0.4;
 /// Pip's walking pace: yours (so Pip's legs keep time with yours), a little quicker to keep up, and a trot
 /// when far behind.
@@ -166,9 +166,8 @@ fn follow(
     }
     // a step behind you, or further back if that's where someone stands
     let feet: Vec<Vec2> = people.iter().map(|n| n.feet).collect();
-    // when you turn back the way you came, or set off after Pip stepped up beside you, the spot a step back along
-    // your trail is under you: Pip walked through you there, hidden by your sprite (Henry 2026-12-14: Pip flashed
-    // out when he tapped to move). Pip follows on from where Pip stands instead.
+    // when you turn back the way you came, or set off after Pip stepped up beside you, the spot a step back along your
+    // trail is under you: Pip follows on from where Pip stands, never through you
     if folds_back(&f.trail, me) {
         f.trail = VecDeque::from([f.feet, me]);
     }
@@ -216,9 +215,8 @@ fn stride(walked: f32, paused: f32, heading: Vec2, step: Vec2, dt: f32) -> (f32,
     }
 }
 
-/// Draws an 8-direction character from its walk sheet: walking, the frame for the way it goes (`walked` seconds
-/// in); standing, the walk's first frame (feet together), so standing still looks like the walk (Henry 2026-12-14:
-/// Pip's hair changed on stopping, since the separate still sprites are drawn a little differently). `shown` is
+/// Draws an 8-direction character from its walk sheet: walking, the frame for the way it goes (`walked` seconds in);
+/// standing, the walk's first frame (feet together), since the still sprites are drawn a little differently. `shown` is
 /// the still direction on screen ("" while walking).
 #[allow(clippy::too_many_arguments)]
 pub fn show(
@@ -316,8 +314,8 @@ mod tests {
         assert_eq!(clear_of(&trail, &[]), behind(&trail, GAP));
     }
 
-    /// Stopped after walking up the screen, a step behind you is in front of you and Pip's sprite covered yours
-    /// (the chapter 3 playtest, after the Boar Chief): Pip steps up beside you, clear of you and of others.
+    /// Stopped after walking up the screen, a step behind you is in front of you, where Pip's sprite would cover yours:
+    /// Pip steps up beside you, clear of you and of others.
     #[test]
     fn pip_stands_beside_you_not_over_you() {
         let me = Vec2::new(100.0, 100.0);
@@ -331,8 +329,7 @@ mod tests {
         assert_eq!(beside_you(me, behind, &[], |_| false), None);
     }
 
-    /// Henry 2026-12-14: tapping to move, Pip flashed out. You had walked east and turned back west, so a step back
-    /// along your trail was under you and Pip walked through you. Pip now follows on from where Pip stands.
+    /// Turning back the way you came, Pip follows on from where Pip stands and never walks through you.
     #[test]
     fn pip_does_not_walk_through_you_when_you_turn_back() {
         let mut trail: VecDeque<Vec2> = (0..=20).map(|x| Vec2::new(x as f32 * 4.0, 0.0)).collect();

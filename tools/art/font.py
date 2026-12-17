@@ -7,7 +7,7 @@ The advance is the glyph's width plus 1 px of spacing.
 """
 import json, os
 from PIL import Image
-from sheets import ROOT
+from common import ROOT
 
 G = {}
 

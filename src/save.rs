@@ -1,14 +1,12 @@
-//! Saves: three slots stored in the browser (a folder on desktop builds). The game autosaves on every area
-//! change and after fights; until there are areas, it also saves while the hero walks.
+//! The save, in the browser's local storage (a folder on desktop builds). The game saves on every change of map, after
+//! fights, and every few seconds while the hero walks.
 
 use crate::player::Player;
 use crate::story::Story;
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
-pub const SLOTS: usize = 3;
-/// 2: the story (chapter 1). 3: XP, Pip's health, chapter 2 (a version 2 save is brought up to date). Older
-/// saves were a position on a map that has since changed; they start afresh.
+/// Goes up when older saves can't be carried on from: they then start afresh.
 const VERSION: u32 = 3;
 const AUTOSAVE_SECONDS: f32 = 5.0;
 
@@ -33,28 +31,17 @@ impl SaveData {
         serde_json::to_string(self).expect("save data serialises")
     }
 
-    /// Reads a save, refusing ones from a newer version of the game or that don't parse. Saves from before
-    /// the story start a new game.
+    /// Reads a save, refusing one from another version of the game or that doesn't parse.
     pub fn from_json(text: &str) -> Option<Self> {
         let mut data: Self = serde_json::from_str(text).ok()?;
-        match data.version {
-            v if v > VERSION => None,
-            2 => {
-                data.story.from_chapter_one();
-                data.version = VERSION;
-                Some(data)
-            }
-            v if v < VERSION => Some(Self::default()),
-            _ => {
-                // saves from when the game had chapters kept goal lines like "Chapter 5, the Old Mine, is on its
-                // way": the goal line is worked out again from the story
-                if data.story.has("pip_joined") {
-                    data.story.objective = data.story.goal();
-                }
-                data.story.settle();
-                Some(data)
-            }
+        if data.version != VERSION {
+            return None;
         }
+        // the goal line is worked out again, so that one reworded since the save reads as it does now
+        if data.story.has("pip_joined") {
+            data.story.objective = data.story.goal();
+        }
+        Some(data)
     }
 }
 
@@ -217,46 +204,11 @@ mod tests {
     }
 
     #[test]
-    fn refuses_garbage_and_newer_saves() {
+    fn refuses_garbage_and_other_versions() {
         assert_eq!(SaveData::from_json("not json"), None);
-        let newer = SaveData {
-            version: VERSION + 1,
-            ..default()
-        };
-        assert_eq!(SaveData::from_json(&newer.to_json()), None);
-    }
-
-    #[test]
-    fn a_chapter_one_save_carries_on_into_chapter_two() {
-        let old = r#"{"version":2,"story":{"map":"hearthvale","position":[900.0,300.0],"name":"Wren","class":"Mage","hp":20,"potions":2,"gold":40,"flags":["dummy","rats_1","rats_2","rat_king","rats_reported","pip_joined"],"objective":"Chapter 2, the Fields, is on its way"}}"#;
-        let s = SaveData::from_json(old).unwrap().story;
-        assert_eq!(s.xp, 43);
-        assert_eq!(s.pip_hp, s.pip_max_hp());
-        assert!(s.has("herbs_quest"));
-        assert_eq!(s.objective, "Ask Farmer Dunn about Bess (by the paddock)");
-    }
-
-    /// A game saved in the town, the inn or the mine after the Curators spoke at the Iron Door (before the burnt
-    /// town existed) wakes in the burnt street: the place it was saved in is gone.
-    #[test]
-    fn a_save_in_a_place_the_purge_took_wakes_in_the_burnt_town() {
-        for map in ["hearthvale", "inn", "mine", "fields"] {
-            let mut data = SaveData::default();
-            data.story.map = map.into();
-            data.story.flags.extend(["pip_joined", "ch7_done"].map(String::from));
-            let loaded = SaveData::from_json(&data.to_json()).unwrap().story;
-            assert_eq!(loaded.map, "burning", "{map}");
-            assert_eq!(loaded.objective, "Hurry home through the Wyrmwood (the trail west)");
+        for version in [VERSION - 1, VERSION + 1] {
+            let other = SaveData { version, ..default() };
+            assert_eq!(SaveData::from_json(&other.to_json()), None);
         }
-        let mut data = SaveData::default();
-        data.story.map = "hall".into();
-        data.story.flags.extend(["pip_joined", "ch7_done"].map(String::from));
-        assert_eq!(SaveData::from_json(&data.to_json()).unwrap().story.map, "hall");
-    }
-
-    #[test]
-    fn saves_from_before_the_story_start_afresh() {
-        let old = r#"{"version":1,"area":"hearthvale","position":[300.0,200.0]}"#;
-        assert_eq!(SaveData::from_json(old), Some(SaveData::default()));
     }
 }

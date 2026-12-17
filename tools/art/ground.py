@@ -1,9 +1,8 @@
-"""Shared ground rules for plain-terrain cells (Henry, 2026-12-13: "the vast majority should be plain green, and
-only the odd tuft"). Every *_variants.png strip is stored plainest first; a cell uses tile 0 most of the time and
-one of the detailed tiles now and then. The game (src/map/tiles.rs) uses the same numbers and hash."""
+"""Plain ground is mostly plain, with an odd tuft. Every *_variants.png strip is stored plainest first; a cell uses tile 0
+most of the time and one of the detailed tiles now and then."""
 from collections import Counter
 
-PLAIN_SHARE = 0.85  # keep in step with PLAIN_SHARE in src/map/tiles.rs
+PLAIN_SHARE = 0.85
 
 
 def detail(tile):
@@ -23,7 +22,7 @@ def plain_first(strip):
 
 
 def cell_hash(x, y):
-    """Same 32-bit mix as the game's cell_hash."""
+    """A fixed number for a cell, so the same cell always gets the same tile."""
     h = (x * 374761393 + y * 668265263) & 0xFFFFFFFF
     h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
     return h ^ (h >> 16)

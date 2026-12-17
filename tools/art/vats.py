@@ -1,23 +1,21 @@
 """The Vats' own pictures, drawn in code from the palette and the tanks that exist already (no PixelLab).
 
-python3 tools/art/vats.py   -> assets/textures/vats/*.png listed in `ALL` below
+python3 tools/art/vats.py   -> assets/textures/vats/*.png
 
-Does not touch any other texture (build.py's `vats` area would ask PixelLab: don't run it for this).
 - vat and the tanks with somebody in them: their own picture behind the glass, asleep; vat_bright: the hero's, its lamp
   on (the one bright tank in row nine); vat_broken: the front out of it and the glass on the floor.
 - tank_drained: a tank let out and empty, laid over Hilde's once she is out (two clear rows under it: it stands 2 px
   in front of the tank, so it draws over it, like the Iron Door's open door).
 - shutter / shutter_up, lift / lift_open: a door in the wall, and its open drawing laid over it (two clear rows too).
 - valve / valve_shut: a wall wheel on a coolant line, running (teal) and turned off (grey).
-- drain: the big floor grate in row nine. row_1..9: the numbers painted on the floor.
+- drain: the big floor grate in row nine. row_N: the numbers painted on the floor.
 - battle backdrop: tools/art/backdrops.py vats.
 """
 import os
 from PIL import Image, ImageDraw
 from corridor import number
 from palette import NAMED as P
-from scale_sheet import T
-from sheets import ROOT
+from common import ROOT, T
 
 OUT = os.path.join(ROOT, "assets", "textures", "vats")
 
@@ -66,7 +64,6 @@ def sleeper(path):
 
 
 def tanks():
-    from PIL import ImageChops
     plain = T("vats/vat.png").convert("RGBA")
     if plain.height == 48:    # eight more rows of glass
         tall = Image.new("RGBA", (32, 56))
@@ -209,16 +206,19 @@ def floor():
         d.rectangle((x, 3, x + 1, 28), fill=px("slate"))
     d.line((3, 28, 60, 28), fill=px("vat"))
     save(im, "drain")
-    for n in "123456789":
+    for n in "134689":   # the rows that can be seen
         im = Image.new("RGBA", (16, 16))
         d = ImageDraw.Draw(im)
         number(d, n, 5, 3, 2, px("vat"))
         save(im, f"row_{n}")
 
 
-if __name__ == "__main__":
+def main():
     tanks()
     doors()
     valves()
     floor()
-    print("drawn")
+
+
+if __name__ == "__main__":
+    main()

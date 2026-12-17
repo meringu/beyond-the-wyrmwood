@@ -1,4 +1,4 @@
-//! The story so far (saved with the game) and the chapters' script: what people say, what things are, which
+//! The story so far (saved with the game) and its script: what people say, what things are, which
 //! fights are where, and what each step asks the player to do next.
 
 use bevy::prelude::*;
@@ -105,7 +105,7 @@ impl Default for Story {
 }
 
 /// Where the hero's and Pip's feet are while hiding in the Iron Door clearing: south-east of the bush, so that it
-/// stands between them and the Curators at the door (Henry 2026-12-17: Pip hid "right in front of the curators").
+/// stands between them and the Curators at the door.
 pub const HIDE_AT: (f32, f32) = (411.0, 188.0);
 pub const PIP_HIDES_AT: (f32, f32) = (429.0, 188.0);
 
@@ -319,27 +319,12 @@ impl Story {
         self.potions = MAX_POTIONS;
     }
 
-    /// Bring a chapter 1 save up to date: XP for the fights it has won, Pip's health, and, if Pip has joined,
-    /// the chapter 2 jobs Pip would have mentioned at the gate.
-    pub fn from_chapter_one(&mut self) {
-        self.xp = crate::battle::rules::FIGHTS
-            .iter()
-            .filter(|f| self.has(f))
-            .map(|f| crate::battle::rules::reward(f).1)
-            .sum();
-        self.pip_hp = self.pip_max_hp();
-        if self.has("pip_joined") {
-            self.flags.insert("herbs_quest".into());
-            self.objective = self.goal();
-        }
-    }
-
     /// How many bunches of sage have been picked.
     pub fn sage(&self) -> usize {
         ["sage_1", "sage_2", "sage_3"].iter().filter(|f| self.has(f)).count()
     }
 
-    /// The next thing left to do, from chapter 2 on (chapter 1 sets its goals as it goes).
+    /// The next thing left to do, once Pip has joined (before that, goals are set as they come).
     pub fn goal(&self) -> String {
         let has = |f: &str| self.has(f);
         if !has("pip_joined") {
@@ -555,15 +540,6 @@ impl Story {
         self.purged() && !matches!(map, "wyrmwood" | "irondoor" | "burning" | "hall" | "corridor" | "ring" | "undercroft" | "vats" | "row_nine" | "archive" | "surface" | "spire")
     }
 
-    /// A game saved in a place the purge has taken out (an old save, from the town, the Fields, the mine) wakes at
-    /// the south end of the burnt town.
-    pub fn settle(&mut self) {
-        if self.lost(&self.map) {
-            self.map = "burning".into();
-            self.position = (Vec2::from_array(crate::map::get("burning").spawn) - crate::player::FEET).to_array();
-        }
-    }
-
     /// Where a hero who blacks out wakes: at home, after the purge in the burnt street, and from the Undercroft on in
     /// the Discards' camp (the burnt street is six maps back from the Vats). On the Surface and in the Spire, by the hatch.
     pub fn home_map(&self) -> &'static str {
@@ -618,7 +594,7 @@ impl Story {
         s
     }
 
-    /// Chapter 2 ends with Bess cured and the sage delivered, whichever comes last.
+    /// The Fields end with Bess cured and the sage delivered, whichever comes last.
     fn chapter_two_end(&self) -> Vec<Step> {
         if !(self.has("bess_cured") && self.has("herbs_done")) || self.has("ch2_done") {
             return vec![Step::Goal];
@@ -633,7 +609,7 @@ impl Story {
         ]
     }
 
-    /// Chapter 4 begins at the inn: Mum needs flour, and has a letter for someone who isn't there.
+    /// The way to the Millrun begins at the inn: Mum needs flour, and has a letter for someone who isn't there.
     fn chapter_four_start(&self) -> Vec<Step> {
         vec![
             say("Hilde", "One more thing. No flour's come from the mill this week, and a feast needs bread."),
@@ -646,7 +622,7 @@ impl Story {
         ]
     }
 
-    /// Chapter 5 begins at the inn: the feast is nearly ready, but the roasting spit has snapped.
+    /// The way to the mine begins at the inn: the feast is nearly ready, but the roasting spit has snapped.
     fn chapter_five_start(&self) -> Vec<Step> {
         vec![
             say("Hilde", "Rumps, flour, sage. The feast's nearly ready. But Harl came by in a state."),
@@ -784,7 +760,7 @@ impl Story {
     }
 
     /// The Harvest Feast, staged in the inn: the table laid, the spit before the fire, and only the people who are
-    /// sat there speak or are spoken of (Henry 2026-12-15: the feast was talk while you stood by Mum).
+    /// sat there speak or are spoken of.
     fn feast(&self) -> Vec<Step> {
         vec![
             line("The Harvest Feast. The long table is laid: a rump off the spit, Oswin's bread, Mum's sage."),
@@ -868,7 +844,7 @@ impl Story {
     }
 
     /// Things a quest sends you to find right now: they twinkle on the map (src/map/objects.rs), so they can't
-    /// pass for the scenery around them (Henry 2026-12-14: the sage looked like every other bush).
+    /// pass for the scenery around them.
     pub fn wanted(&self, who: &str) -> bool {
         match who {
             "sage_1" | "sage_2" | "sage_3" => self.has("herbs_quest") && !self.has(who),
@@ -1158,8 +1134,7 @@ impl Story {
             ],
             "east_road" if self.has("pip_joined") => return None,
             "east_road" => vec![say("Guard", "Nobody goes to the Fields alone. Elder's orders.")],
-            // (a save from before the guard read permits went up the road without showing it)
-            "north" if self.has("permit_shown") || self.has("mine_road_seen") => return None,
+            "north" if self.has("permit_shown") => return None,
             "north" if self.has("permit") => self.permit_check(),
             "north" if self.has("harl_mine") => vec![
                 say("Guard", "The Old Mine is closed. For your safety. Unless you have a permit. Which you don't."),
@@ -1207,7 +1182,7 @@ impl Story {
             "woods" if self.has("ch2_done") => return None,
             "river" if self.has("ch3_done") => return None,
             // open both ways once you have seen the Millrun: the bridge isn't out, Old Snapper sits on it, and
-            // going back the way you came never waits on going round (Henry 2026-12-15)
+            // going back the way you came never waits on going round
             "west" if self.has("snapper") || self.has("river_seen") => return None,
             "woods" => vec![
                 line("The road runs on into Boarback Woods. Something grunts in there. Several somethings."),
@@ -2680,24 +2655,20 @@ impl Story {
         s
     }
 
-    /// Looking at something.
-    /// Whether a thing to look at can be tapped now. The Iron Door is looked at while it is shut; once it is open its
-    /// picture is the way in (Henry 2026-12-16: a tap on the door gave the road's "doesn't know you" talk instead of
-    /// the look, and the goal stayed).
     /// Pictures laid over the map as people, so they appear and go with the story (an open door, a hatch, the sentry's
-    /// remains aside): not someone to talk to. Henry 2026-12-16: tapping the open Iron Door got "They nod politely".
+    /// remains aside): not someone to talk to.
     pub fn overlay(who: &str) -> bool {
         matches!(who, "door_open" | "alarm_light" | "sealed_door_open" | "hatch_open" | "vats_hatch_open" | "valve_west_shut" | "valve_east_shut"
             | "shutter_up" | "tank_drained" | "lift_open" | "lift_up_open" | "spire_door_open" | "dad_shelf_bare" | "thorn_wall" | "rockfall")
     }
 
     /// Whether a tap on a thing's picture looks at it. A thing that is also a way through (a hatch, a shutter, the Iron
-    /// Door) is looked at while the way is shut, and is the door itself once it's open (Henry 2026-12-16: tapping the
-    /// open hatch read its words again and never went down).
+    /// Door) is looked at while the way is shut, and is the door itself once it's open.
     pub fn tappable(&self, thing: &str) -> bool {
         crate::map::objects::door_of(thing).is_none_or(|door| self.road_closed(door).is_some())
     }
 
+    /// Looking at something.
     pub fn look(&self, thing: &str, map: &str) -> Vec<Step> {
         match (map, thing) {
             ("burning", _) => self.burning(thing),
@@ -3166,8 +3137,8 @@ impl Story {
 
 #[cfg(test)]
 mod tests {
-    /// Henry 2026-12-16: tapping the open Iron Door answered "They nod politely", the line for a person nobody wrote.
-    /// Everyone on a map who is someone has a line of their own (the pictures laid over a map are not someone).
+    /// Everyone on a map who is someone has a line of their own, not "They nod politely", the line for a person nobody wrote
+    /// (the pictures laid over a map are not someone).
     #[test]
     fn everyone_has_something_to_say() {
         let nods = |steps: Vec<Step>| matches!(steps.as_slice(), [Step::Say(_, t)] if t == "They nod politely.");
@@ -3225,8 +3196,7 @@ mod tests {
         AtEastEnd,
     }
 
-    /// Henry 2026-12-15: Mum said the trapdoor was behind the bar; on the map it is across the room. Every place a
-    /// line (or goal, or sign) gives for something is checked against the map: (part of the line, the map, the
+    /// Every place a line (or goal, or sign) gives for something is checked against the map: (part of the line, the map, the
     /// thing, where it is, relative to what). A new line that says where something is gets a row here.
     const WHERE: &[(&str, &str, &str, Rel, &str)] = &[
         // Hearthvale
@@ -3309,9 +3279,8 @@ mod tests {
         }
     }
 
-    /// Henry 2026-12-15: he couldn't go west until he had gone all the way round east. Every door has a partner
-    /// door back (same name, on the map it leads to); as the story goes on, every map you could reach stays
-    /// reachable, home is always reachable from wherever you are, and once you have seen the Millrun the town's
+    /// Every door has a partner door back (same name, on the map it leads to); as the story goes on, every map you could
+    /// reach stays reachable, home is always reachable from wherever you are, and once you have seen the Millrun the town's
     /// west road takes you there.
     #[test]
     fn every_road_goes_both_ways_and_stays_open() {
@@ -3369,9 +3338,8 @@ mod tests {
         w
     }
 
-    /// A game saved at any point loads back into the same world: every flag that opens a road, moves a wheel,
-    /// runs a river or puts someone on a map comes back from the save (Henry 2026-12-15: after a reload he had to
-    /// go round by the woods again to reach the Millrun).
+    /// A game saved at any point loads back into the same world: every flag that opens a road, moves a wheel, runs a river or
+    /// puts someone on a map comes back from the save.
     #[test]
     fn a_saved_world_loads_back_the_same() {
         use crate::save::SaveData;
@@ -3391,8 +3359,8 @@ mod tests {
             assert_eq!(loaded, story, "after {flags:?}, the save didn't come back as it was");
             assert_eq!(world(&loaded), world(&story), "after {flags:?}, the world loads back different");
         }
-        // the case Henry hit: the Millrun seen, saved, loaded into a fresh game: the west road is still open,
-        // and once Snapper is beaten the wheel still turns and the river still runs
+        // the Millrun seen, saved, loaded into a fresh game: the west road is still open, and once Snapper is beaten the wheel
+        // still turns and the river still runs
         let mut at = Story::default();
         at.flags.extend(["pip_joined", "ch3_done", "letter", "river_seen"].map(String::from));
         let back = SaveData::from_json(&SaveData { story: at, ..default() }.to_json()).unwrap().story;
@@ -3431,9 +3399,8 @@ mod tests {
         Said,
     }
 
-    /// Every line with a word of movement or light in it, and how the screen agrees with it. A new such line
-    /// gets a row here; the test fails until it does (Henry 2026-12-15: the story said the wheel turned again,
-    /// and it was a picture).
+    /// Every line with a word of movement or light in it, and how the screen agrees with it. A new such line gets a row here;
+    /// the test fails until it does.
     const MOVES: &[(&str, Shown)] = &[
         ("River's running, wheel's turning.", Shown::Turns("river", "wheel", "snapper")),
         ("The wheel turns. Watch it a while", Shown::Turns("river", "wheel", "snapper")),
@@ -3566,10 +3533,9 @@ mod tests {
         }
     }
 
-    /// Henry 2026-12-15: the feast was talked about while you stood by Mum, and Mum spoke in the training yard. At
-    /// every point of the story, on every map, whoever speaks in what happens there (talking to the people there,
-    /// looking at things, arriving through each door, winning each fight there) is there: on that map right now,
-    /// or Pip walking with you.
+    /// At every point of the story, on every map, whoever speaks in what happens there (talking to the people there, looking
+    /// at things, arriving through each door, winning each fight there) is there: on that map right now, or Pip walking with
+    /// you.
     #[test]
     fn whoever_speaks_is_there() {
         use crate::map::{MAP_NAMES, get};
@@ -3641,7 +3607,7 @@ mod tests {
         }
     }
 
-    /// The flags a player gathers, in the order chapters 1 and 2 hand them out.
+    /// The flags a player gathers in the town and the Fields, in order.
     const ALONG: &[&[&str]] = &[
         &[],
         &["intro"],
@@ -3733,7 +3699,7 @@ mod tests {
         for s in steps {
             match s {
                 Step::Say(_, text) => {
-                    // the story flows on from one place to the next: the game never speaks of chapters (Henry 2026-12-15)
+                    // the story flows on from one place to the next: the game never speaks of chapters
                     assert!(!text.to_lowercase().contains("chapter"), "a line mentions chapters: {text}");
                     let lines = crate::font::wrap(&story.fill(text), crate::talk::TEXT_WIDTH);
                     assert!(lines.len() <= 3, "too long: {text}");
@@ -3786,8 +3752,7 @@ mod tests {
         }
     }
 
-    /// What a quest sends you to find twinkles while you need it, and only then (Henry 2026-12-14: the sage
-    /// looked like every other bush). A new kind of pickup goes on `wanted`'s list and in this test.
+    /// What a quest sends you to find twinkles while you need it, and only then. A new kind of pickup goes on `wanted`'s list and in this test.
     #[test]
     fn quest_finds_twinkle_while_wanted() {
         let mut story = Story::default();
@@ -3809,8 +3774,8 @@ mod tests {
         }
     }
 
-    /// At every point of chapters 2 to 5, the goal line names something that can be done now, and doing
-    /// everything it names in turn finishes the chapter.
+    /// At every point from the Fields to the feast, the goal line names something that can be done now, and doing
+    /// everything it names in turn finishes that part of the story.
     #[test]
     fn the_goal_line_never_strands_you() {
         let mut story = Story {

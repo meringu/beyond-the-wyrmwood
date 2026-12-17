@@ -1,17 +1,19 @@
 """Walk cycles for 8-direction PixelLab characters: download a character's walking animation, then pack it into
 one sheet the game steps through.
 
-python3 tools/art/walks.py <character id> <name> [<characters folder>]
-  e.g. python3 tools/art/walks.py 8e01c43d-d374-4b73-99af-840c02591733 pip art/pixellab/hearthvale/characters
-Make the animation first (PixelLab /characters/animations, template_animation_id "walking"), then run this.
-Writes <folder>/<name>_walk/<direction>_<frame>.png (as drawn, 48 px) and
-assets/textures/hearthvale/characters/<name>_walk.png: one row per direction in DIRS order, one 32 px column a
-frame, cropped so the feet land where they do in the standing sprites (<name>_<direction>.png).
+python3 tools/art/walks.py                          packs the hero's and Pip's
+python3 tools/art/walks.py <character id> <name>    downloads that walk first (make the animation with PixelLab's
+                                                    /characters/animations, template_animation_id "walking")
+
+The frames are art/pixellab/hearthvale/characters/<name>_walk/<direction>_<frame>.png (as drawn, 48 px); the sheet is
+assets/textures/hearthvale/characters/<name>_walk.png: one row per direction in DIRS order, one 32 px column a frame,
+cropped so the feet land where they do in the standing sprites (<name>_<direction>.png).
 """
 import os, sys
 from PIL import Image
+from common import ROOT, TEX
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+CHARACTERS = os.path.join(ROOT, "art", "pixellab", "hearthvale", "characters")
 # the row order src/follow.rs reads the sheet in
 DIRS = ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"]
 SIZE = 32
@@ -32,18 +34,14 @@ STEADY = {"pip"}
 HEAD_ROWS = 14
 
 def steady_heads(sheet):
-    """Every frame of a row gets the row's first frame's head, so the head holds still while the legs walk (Henry
-    2026-12-15: Pip's head wobbled; PixelLab redrew it a pixel to the side, a different shape, every frame of the
-    west walk). Returns how many frames changed."""
-    changed = 0
+    """Every frame of a row gets the row's first frame's head, so the head holds still while the legs walk (PixelLab
+    redraws the head a little differently in every frame, which reads as a wobble)."""
     for r in range(sheet.height // SIZE):
         head = sheet.crop((0, r * SIZE, SIZE, r * SIZE + HEAD_ROWS))
         for i in range(1, sheet.width // SIZE):
             box = (i * SIZE, r * SIZE, (i + 1) * SIZE, r * SIZE + HEAD_ROWS)
             if sheet.crop(box).tobytes() != head.tobytes():
                 sheet.paste(head, box[:2])
-                changed += 1
-    return changed
 
 def pack(name, folder, standing):
     frames = {d: sorted((f for f in os.listdir(folder) if f.startswith(d + "_") and f[len(d) + 1:-4].isdigit()),
@@ -60,17 +58,17 @@ def pack(name, folder, standing):
         for i, f in enumerate(frames[d][:n]):
             im = Image.open(os.path.join(folder, f)).convert("RGBA").crop((dx, dy, dx + SIZE, dy + SIZE))
             sheet.alpha_composite(im, (SIZE * i, SIZE * r))
-    steady = steady_heads(sheet) if name in STEADY else 0
-    out = os.path.join(standing, f"{name}_walk.png")
-    sheet.save(out)
-    print(f"{steady} frames got their row's head")
-    print(out, sheet.size, n, "frames")
+    if name in STEADY:
+        steady_heads(sheet)
+    sheet.save(os.path.join(standing, f"{name}_walk.png"))
+
+
+def main():
+    for name in ("hero", "pip"):
+        pack(name, os.path.join(CHARACTERS, f"{name}_walk"), os.path.join(TEX, "hearthvale", "characters"))
+
 
 if __name__ == "__main__":
-    sys.path.insert(0, os.path.dirname(__file__))
-    cid, name = sys.argv[1], sys.argv[2]
-    chars = sys.argv[3] if len(sys.argv) > 3 else os.path.join(ROOT, "art/pixellab/hearthvale/characters")
-    folder = os.path.join(chars, f"{name}_walk")
-    if cid != "-":
-        fetch(cid, folder)
-    pack(name, folder, os.path.join(ROOT, "assets/textures/hearthvale/characters"))
+    if len(sys.argv) > 2:
+        fetch(sys.argv[1], os.path.join(CHARACTERS, f"{sys.argv[2]}_walk"))
+    main()

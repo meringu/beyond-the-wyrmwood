@@ -77,7 +77,7 @@ fn play(r: &mut Run) {
 mod tests {
     use super::*;
 
-    /// The telescope shows the dome as the window does, if you try it first (Henry 2026-12-16: it did nothing).
+    /// The telescope shows the dome as the window does, if you try it first.
     #[test]
     fn the_telescope_works_too() {
         let mut r = Run::at("ring", Class::Mage);

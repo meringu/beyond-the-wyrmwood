@@ -1,17 +1,9 @@
 //! The story runner: plays the story headlessly inside `cargo test`, in seconds, with no renderer. A script per
 //! area (`src/runner/ch1.rs` ..) walks through doors, talks, looks, fights (playing sensibly, with scripted
-//! choices) and reloads, the way a player would, and asserts what each beat should do: the goal line, flags, who
-//! stands where, what moves. On every step the runner also checks what must always hold (`Run::check`):
+//! choices) and reloads, the way a player would, and asserts what each beat should do. What must always hold is checked
+//! on every step (`Run::check`).
 //!
-//! - the goal line names something that is there and can be reached now (each area's `goals` table);
-//! - whoever speaks is on the map (or is Pip walking with you), and every name a line uses exists (`MENTIONS`);
-//! - every door has a door back, open, that the hero can walk to from where they arrive; no map reached becomes
-//!   unreachable, and home is always reachable;
-//! - everyone on screen has a picture, from every side they can be turned to (Henry 2026-12-15: talking to the
-//!   beaten golem made it vanish); a beaten boss stays, looking beaten, or the words say where it went;
-//! - a game saved anywhere (every map arrived on, every checkpoint) loads back the same, on the same map.
-//!
-//! How a chapter adds its script: docs/design/story-runner.md.
+//! What is checked, and how to add a script: docs/architecture.md, "Testing".
 
 use crate::battle::rules::{Fight, Outcome, finish};
 use crate::live::{Do, Event, Live, SIDEWAYS};
@@ -1160,8 +1152,8 @@ mod tests {
         }
     }
 
-    /// Henry 2026-12-15: talking to the beaten golem made it disappear. Everyone on every map has a picture from
-    /// every side they can be turned to (a one-picture person, like the golem's wreck, is never turned).
+    /// Everyone on every map has a picture from every side they can be turned to (a one-picture person, like the golem's
+    /// wreck, is never turned).
     #[test]
     fn nobody_vanishes_when_turned() {
         for m in MAP_NAMES {
@@ -1232,7 +1224,7 @@ mod tests {
 
     /// Every name a line uses (a capitalised word inside a line: Rook, the Millrun, Old Snapper) is in some area's
     /// mentions table, and is what the table says: someone on a map, a map, a thing, a fight, a flag, or absent
-    /// on purpose (Henry 2026-12-15: a guard was talked about with no guard in sight).
+    /// on purpose.
     #[test]
     fn every_name_a_line_uses_exists() {
         let mentions: Vec<(&str, Is)> = AREAS.iter().flat_map(|a| a.mentions.iter().copied()).collect();

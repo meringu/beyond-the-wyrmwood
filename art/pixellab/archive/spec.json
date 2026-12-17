@@ -27,14 +27,6 @@
     "seed": 7
    }
   ],
-  "light_pillar": [
-   16,
-   32,
-   "a slim black metal pillar with a thin glowing white-blue strip running up its front",
-   {
-    "seed": 7
-   }
-  ],
   "archive_sentry": [
    32,
    32,
@@ -60,24 +52,6 @@
    {
     "style": "foe_style",
     "seed": 14
-   }
-  ],
-  "iteration_log": [
-   16,
-   16,
-   "a small glowing pale blue glass cube with a tiny number on it",
-   {
-    "style": "item_style",
-    "seed": 4
-   }
-  ],
-  "oddity_marker": [
-   16,
-   16,
-   "a small floating teal glitch diamond with a white sparkle",
-   {
-    "style": "item_style",
-    "seed": 4
    }
   ]
  }

@@ -3,7 +3,6 @@
 python3 tools/art/ring.py     -> assets/textures/ring/{dome,flash_dome,hatch,hatch_open,sentry_down}.png,
                                  assets/textures/corridor/sealed_door_open.png
 
-Does not touch any other texture (build.py's `ring` area would ask PixelLab for sprites: don't run it for this).
 - dome: the strip of the dome seen through the ring's floor window: burnt Hearthvale's own map, a third of its size, with
   the valley running on from it (`land`), a step darker, with glints across the glass.
 - flash_dome: the whole dome from above (480x270), the cut-in behind the window's talk.
@@ -11,16 +10,14 @@ Does not touch any other texture (build.py's `ring` area would ask PixelLab for 
 - sentry_down: the security drone on its side where it fell.
 - sealed_door_open: the corridor's end door with its leaves slid apart on the dark, laid over the shut one.
 """
-import json, math, os, random
+import math, os, random
 from PIL import Image, ImageDraw
 from palette import NAMED as P
 from recolour import nearest
-from scale_sheet import T
-from sheets import ROOT
-from scenes import Scene, route_vertices, step_down
+from common import ROOT, T
+from scene import Scene, route_vertices, step_down
 
 OUT = os.path.join(ROOT, "assets", "textures")
-MAPS = os.path.join(ROOT, "assets", "maps")
 
 
 def px(n):
@@ -58,8 +55,7 @@ def ease(v):
 
 def land():
     """The whole valley as one picture at full size. Each kind of ground is drawn over all of it, and they are mixed by
-    how far a spot is from the town (ash), how far south (the Wyrmwood), so nothing has an edge (Henry 2026-12-16:
-    the maps stitched side by side looked rough)."""
+    how far a spot is from the town (ash), how far south (the Wyrmwood), so nothing has an edge."""
     cols, rows = LAND
     tx, ty = TOWN
     rough, fine = noise(5, 9), noise(8, 4)
@@ -105,17 +101,18 @@ def land():
         im.paste(bank, (x0, y * 16))
     im.alpha_composite(T("river/bridge.png"), (x0, street * 16 - 14))
     # the town itself, its ground and everything standing on it
-    town = Image.open(os.path.join(MAPS, "burning", "ground.png")).convert("RGBA")
-    data = json.load(open(os.path.join(MAPS, "burning.json")))
+    from levels import LEVELS
+    from maps import draw_ground, flat_things
+    scene = LEVELS["burning"]().scene
+    town = draw_ground(scene)
     things = []
     edge = Image.new("L", town.size, 255)   # its ground fades into the land's own ash over its last tile
     d = ImageDraw.Draw(edge)
     for i in range(16):
         d.rectangle((i, i, town.width - 1 - i, town.height - 1 - i), outline=i * 16)
     im.paste(town, (tx * 16, ty * 16), edge)
-    for o in data["objects"]:
-        spr = Image.open(os.path.join(ROOT, "assets", o["sprite"])).convert("RGBA")
-        things.append((ty * 16 + town.height - o["y"], tx * 16 + o["x"], spr))
+    flat = {id(o[1]) for o in flat_things(scene)}
+    things += [(ty * 16 + b, tx * 16 + x, spr) for _, spr, x, b in scene.objects if id(spr) not in flat]
     # trees over all the rest: thick to the north and in the Wyrmwood, thin by the river and the Fields, and charred
     # where the ash is
     rng = random.Random(21)
@@ -271,11 +268,23 @@ def sealed_door_open():
     save(door, "corridor/sealed_door_open.png")
 
 
-if __name__ == "__main__":
+def views():
+    """The two pictures of the valley from above."""
     valley = land()
     dome(valley)
     flash_dome(valley)
+
+
+def small():
     hatch()
     sentry_down()
     sealed_door_open()
-    print("drawn")
+
+
+def main():
+    small()
+    views()
+
+
+if __name__ == "__main__":
+    main()

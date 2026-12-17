@@ -26,22 +26,6 @@
    16,
    "a small flickering flame, orange outside and yellow inside"
   ],
-  "smoke": [
-   32,
-   32,
-   "a single rising column of dark grey smoke on its own, soft round billows, nothing under it, no fire",
-   {
-    "seed": 3,
-    "keep": [
-     [
-      0,
-      0,
-      32,
-      18
-     ]
-    ]
-   }
-  ],
   "charred_beams": [
    32,
    32,

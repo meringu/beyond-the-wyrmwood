@@ -1,4 +1,4 @@
-//! Boarback Woods: Rook's camp, ten rumps, the Boar Chief (what tools/playtest.cjs walked as its third segment).
+//! Boarback Woods: Rook's camp, ten rumps, the Boar Chief.
 
 use super::{Area, Boss, Is, Run, Target};
 
@@ -36,7 +36,7 @@ fn play(r: &mut Run) {
     r.present("woods", "boar_chief_down", false).checkpoint("boar-chief");
     r.fight("boar_chief").said("It stays there.").foe("boar_chief", false).present("woods", "boar_chief_down", true);
     r.goal("Take the rumps to Mum (the inn)").checkpoint("boar-chief-beaten");
-    // the Chief stays where it fell, looked at, and after a reload (Henry 2026-12-15: the golem vanished)
+    // the Chief stays where it fell, looked at, and after a reload
     r.talk("boar_chief_down").said("perfectly still").present("woods", "boar_chief_down", true);
     r.look("den").said("B-07").reload().present("woods", "boar_chief_down", true).talk("boar_chief_down");
     // home with the rumps

@@ -7,8 +7,7 @@ python3 tools/art/archive.py   -> assets/textures/archive/{dad_shelf,flash_dad}.
 import os
 from PIL import Image, ImageDraw
 from palette import NAMED as P
-from scale_sheet import T
-from sheets import ROOT
+from common import ROOT, T
 
 OUT = os.path.join(ROOT, "assets", "textures", "archive")
 
@@ -47,7 +46,10 @@ def flash_dad():
     im.save(os.path.join(OUT, "flash_dad.png"))
 
 
-if __name__ == "__main__":
+def main():
     dad_shelf()
     flash_dad()
-    print("drawn")
+
+
+if __name__ == "__main__":
+    main()

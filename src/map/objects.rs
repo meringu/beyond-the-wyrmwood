@@ -271,8 +271,8 @@ pub(crate) fn door_of(thing: &str) -> Option<&'static str> {
     PICTURED.into_iter().find(|door| door_picture(door).contains(&thing))
 }
 
-/// The picture of a thing to look at, where it goes by another name. Henry 2026-12-16: the ring's window is the dome
-/// seen through the glass, so only a spot 16 px wide in the middle of 800 px of window took a tap.
+/// The picture of a thing to look at, where it goes by another name: the ring's window is the dome seen through the glass,
+/// all 800 px of it.
 fn is_picture_of(object: &str, thing: &str) -> bool {
     object == match thing {
         "teepee" => return matches!(object, "teepee_red" | "scrap_teepee"),
@@ -290,7 +290,7 @@ fn is_picture_of(object: &str, thing: &str) -> bool {
 }
 
 /// Objects that hang in the air: drawn above everything standing, whatever their base. (The smoke over the burnt roofs
-/// too: its base is up at the roof, so someone walking behind the house was drawn in front of it, Henry 2026-12-17.)
+/// too: its base is up at the roof, so someone walking behind the house was drawn in front of it.)
 const FLYING: [&str; 2] = ["purge_drone", "smoke"];
 
 fn standing(commands: &mut Commands, asset_server: &AssetServer, sprite: &str, at: Vec2) -> Entity {
@@ -340,8 +340,7 @@ pub fn spawn(
         ));
     }
     for o in &map.objects {
-        // flying things are drawn over everyone, wherever they walk (Henry 2026-12-16: the hero was drawn on top of
-        // the purge drone): their base is taken to be far below the map
+        // flying things are drawn over everyone, wherever they walk: their base is taken to be far below the map
         let lift = if FLYING.contains(&o.name.as_str()) { -2000.0 } else { 0.0 };
         lifted(commands, asset_server, &o.sprite, Vec2::new(o.x, o.y), lift);
     }
@@ -406,8 +405,7 @@ pub fn spawn(
 }
 
 /// Everything to look at on a map: its name, its spot and its picture. A thing drawn more than once (the ring's five
-/// planters, a row of trees) can be looked at at every copy, from the same side (Henry 2026-12-16: only one of each took
-/// a tap).
+/// planters, a row of trees) can be looked at at every copy, from the same side.
 fn things(map: &MapData) -> Vec<(String, Vec2, Option<Rect>)> {
     let mut out: Vec<(String, Vec2, Option<Rect>)> = map
         .things
@@ -444,7 +442,7 @@ pub(crate) fn picture_rect(map: &MapData, name: &str, at: Vec2) -> Option<Rect> 
 }
 
 /// How far a point is from a rectangle (0 inside it). A tall sprite's spot is at its foot, far from its middle: the
-/// Iron Door's spot is 56 px below its middle, so by the middle its picture wasn't tappable (Henry 2026-12-16).
+/// Iron Door's spot is 56 px below its middle, so by the middle it would be out of reach.
 fn edge_distance(r: &Rect, p: Vec2) -> f32 {
     let nearest = p.clamp(r.min, r.max);
     nearest.distance(p)
@@ -558,9 +556,8 @@ pub fn recast(
 pub const DIRECTIONS: [&str; 8] = ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"];
 
 /// A person's sprite for `Npc::sprite`: without the direction if they are drawn facing several ways
-/// ("textures/hearthvale/characters/pip" for "pip_west.png"), else the one sprite as it is. Henry 2026-12-15: talking
-/// to the beaten golem made it vanish: "drone_wreck.png" was taken for a "drone" facing "wreck", turned to
-/// "drone_south.png", which doesn't exist (the Boar Chief's remains and the feast's table and spit the same).
+/// ("textures/hearthvale/characters/pip" for "pip_west.png"), else the one sprite as it is ("drone_wreck.png" is not a
+/// "drone" facing "wreck").
 pub fn body_sprite(sprite: &str) -> String {
     match sprite.strip_suffix(".png").and_then(|s| s.rsplit_once('_')) {
         Some((base, dir)) if DIRECTIONS.contains(&dir) => base.to_string(),
@@ -590,9 +587,8 @@ pub fn face_towards(npc: &Npc, at: Vec2) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    /// Henry 2026-12-16: tapping the grey door in the cliff did nothing, because its spot is at its foot, too far from
-    /// the picture's middle for the picture to count. Everything looked at that is drawn as an object of its own name
-    /// within reach of its spot is tappable on that object.
+    /// Everything looked at that is drawn as an object of its own name within reach of its spot is tappable on that object,
+    /// however far its spot (at its foot) is from the picture's middle.
     #[test]
     fn a_tall_thing_is_tapped_on_its_picture() {
         let map = crate::map::get("irondoor");

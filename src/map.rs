@@ -197,9 +197,9 @@ mod tests {
         }
     }
 
-    /// Henry 2026-12-15: the mine's lanterns lit only the ground (the rails), never who stood by them. Underground
-    /// maps are dark, with a dark sheet drawn over everyone (map::objects::DARK_Z) and lit by lanterns.
-    /// tools/art/maps.py checks the sheet is clear round each flame and that each lantern stands on floor.
+    /// Underground maps are dark, with a dark sheet drawn over everyone (map::objects::DARK_Z) and lit by lanterns: whoever
+    /// stands by one is lit with the ground. tools/art/maps.py checks the sheet is clear round each flame and that each
+    /// lantern stands on floor.
     #[test]
     fn dark_maps_are_lit_by_their_lanterns_and_light_whoever_is_there() {
         for name in ["mine", "mine_deep"] {
@@ -228,9 +228,8 @@ mod tests {
         }
     }
 
-    /// Henry 2026-12-15: reloading in the mine put him back in town. A game saved anywhere on any map (where you
-    /// arrive through each door, the map's spawn, even standing on a door) loads back onto that map, on free
-    /// ground, off every door, so it neither bounces through one nor sticks in a wall.
+    /// A game saved anywhere on any map (where you arrive through each door, the map's spawn, even standing on a door) loads
+    /// back onto that map, on free ground, off every door, so it neither bounces through one nor sticks in a wall.
     #[test]
     fn a_game_saved_on_any_map_loads_back_there() {
         use crate::save::SaveData;
@@ -260,8 +259,8 @@ mod tests {
         }
     }
 
-    /// Henry 2026-12-17: the fires across the burnt town's roads could be walked over. Nobody walks on the road under one,
-    /// and the spot that says why the road is shut is before the fire, close enough to see it.
+    /// Nobody walks under the fires across the burnt town's roads, and the spot that says why the road is shut is before the
+    /// fire, close enough to see it.
     #[test]
     fn nobody_walks_through_the_fires_on_the_roads() {
         let map = get("burning");

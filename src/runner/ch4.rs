@@ -1,5 +1,4 @@
-//! Millrun River: the letter, Oswin and the still river, the bank, Old Snapper, home from the west
-//! (what tools/playtest.cjs walked as its fourth segment).
+//! Millrun River: the letter, Oswin and the still river, the bank, Old Snapper, home from the west.
 
 use super::{Area, Boss, Is, Run, Target};
 
@@ -50,7 +49,7 @@ fn play(r: &mut Run) {
     r.go("mill").talk("oswin").said("East to Hearthvale").has(&["flour"]).look("millstone").said("grind away");
     r.go("mill").fight("eels_pond").goal("Take the flour to Mum (the inn)");
     r.go("west").on("hearthvale").said("Hearthvale's west gate").has(&["loop_seen"]);
-    // a reload, and the west road still goes to the Millrun, where the wheel still turns (Henry 2026-12-15)
+    // a reload, and the west road still goes to the Millrun, where the wheel still turns
     r.reload().go("west").on("river").moving("river", "wheel", true).flowing("river", true).go("west");
     r.travel("inn").talk("hilde").said("Flour! Two whole sacks.").has(&["ch4_done", "spit"]);
     r.goal("See Smith Harl about the spit (the smithy)").checkpoint("river-done");

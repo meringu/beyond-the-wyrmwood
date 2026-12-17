@@ -1,5 +1,5 @@
 //! The Old Mine: the spit, the permit and the guard, Cobb and his pick, the deep mine and the golem, the feast,
-//! the duel with Pip, Dad in private (what tools/playtest.cjs walked as its fifth segment).
+//! the duel with Pip, Dad in private.
 
 use super::{Area, Boss, Is, Run, Target};
 
@@ -47,13 +47,13 @@ fn play(r: &mut Run) {
     r.goal("Talk to the old miner (outside the mine)").look("signpost").look("mine_cart").look("ore_rock");
     r.talk("cobb").said("Forty years?").goal("Find Cobb's pick (the mine's west gallery)");
     r.fight("slimes_road");
-    // the mine: a reload there stays there (Henry 2026-12-15), the closed shaft, bats and the pick, slimes
+    // the mine: a reload there stays there, the closed shaft, bats and the pick, slimes
     r.go("mine_mouth").said("Cold, dark and dripping").checkpoint("mine").reload().on("mine");
     r.bump("shaft").said("You'd need a pick");
     r.fight("bats_west").talk("pick").said("'C.C.'").present("mine", "pick", false);
     r.goal("Climb down the old shaft (the mine's north end)");
     r.look("notice").look("mine_cart").look("scrap").look("ore_rock").look("crate").fight("slimes_east");
-    // the deep mine: a rest, the golem; what's left of it stays (Henry 2026-12-15: it vanished when talked to)
+    // the deep mine: a rest, the golem; what's left of it stays
     r.go("shaft").on("mine_deep").said("It's the 38th").goal("Find what clanks in the deep mine").checkpoint("deep-mine");
     r.look("dome_wall").said("The golem won't let you near it");
     r.fight("bats_deep").look("bedroll").checkpoint("golem");

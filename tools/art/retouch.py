@@ -1,17 +1,13 @@
-"""Redraws picked in the art review, and repairs by hand. Run after build.py <area>, which would undo them.
-
-python3 tools/art/retouch.py
-Redraws come from art/pixellab/review/<name>_<seed>.png (every candidate is kept there). Repairs paint fixed pixels on
-the built texture, so running this twice changes nothing. Pictures with a burnt copy get a new one (build.py BURN).
-"""
+"""Redraws chosen from PixelLab's candidates (art/pixellab/picked/<name>_<seed>.png), and repairs by hand: fixed pixels painted
+on the built texture. Pictures with a burnt copy get a new one (build.py BURN). Run as part of make.py, after build.py."""
 import os, random
 from PIL import Image, ImageDraw
 from build import BURN, CLOTH, OUT, swap
 from palette import NAMED
 from recolour import recolour
-from sheets import ROOT
+from common import ROOT
 
-REVIEW = os.path.join(ROOT, "art", "pixellab", "review")
+PICKED = os.path.join(ROOT, "art", "pixellab", "picked")
 CLEAR = (0, 0, 0, 0)
 
 
@@ -21,7 +17,7 @@ def px(n):
 
 def pick(name):
     """A chosen PixelLab picture in the game's colours, cut to its drawing, its pin holes closed."""
-    im = recolour(Image.open(os.path.join(REVIEW, name + ".png"))).convert("RGBA")
+    im = recolour(Image.open(os.path.join(PICKED, name + ".png"))).convert("RGBA")
     return im
 
 
@@ -499,8 +495,7 @@ def spire():
     """The Spire's foot: four white legs round a dark shaft with a light in it, steps up to a tall door."""
     im = pick("spire_base_4").crop((4, 0, 124, 122))
     save(im, "surface/spire_base")
-    # the door fills the shaft between the two front legs, at the top of the steps, so the legs frame it (Henry
-    # 2026-12-17: it was a panel laid over them). The shaft is x 51 to 64 of the foot; the door's picture starts at x 40
+    # the door fills the shaft between the two front legs, at the top of the steps, so the legs frame it. The shaft is x 51 to 64 of the foot; the door's picture starts at x 40
     for open_, extra in ((False, 22), (True, 24)):
         door = Image.new("RGBA", (32, 48 + extra))
         d = ImageDraw.Draw(door)
@@ -535,8 +530,6 @@ def dais():
     save(im, "spire/dais")
 
 
-# ---------------------------------------------------------------------------------------------- the second review
-
 def repaint(im, box, colours):
     """Swap palette colours inside a box of a picture only."""
     part = im.crop((box[0], box[1], box[2] + 1, box[3] + 1))
@@ -551,7 +544,7 @@ def shrink(im, rows):
     return out
 
 
-def second_look():
+def elder_face():
     for way in ("south", "east", "west", "south-east", "south-west"):   # Elder Nine is an old woman: no beard
         im = load(f"undercroft/characters/discard_elder_{way}")
         repaint(im, (0, 10, 31, 12), {"bone": "skin", "mist": "skin", "ash": "skin"})
@@ -559,6 +552,9 @@ def second_look():
             repaint(im, (12, 11, 20, 13), {"straw": "skin", "timber": "skin"})
         repaint(im, (0, 13, 31, 17), {"bone": "stone", "mist": "stone", "ash": "slate"})
         save(im, f"undercroft/characters/discard_elder_{way}")
+
+
+def frost_beast():
     big = pick("frost_asleep_4")                       # asleep before the Spire's door, its eyes shut
     d = ImageDraw.Draw(big)
     d.rectangle((21, 40, 25, 43), fill=px("ice")); d.line((21, 42, 25, 42), fill=px("ink"))
@@ -572,9 +568,15 @@ def second_look():
             if all(not p[3] or p[:3] in (NAMED["ink"], NAMED["shadow"]) for p in near):
                 up.putpixel((x, y), CLEAR)
     save(cut(up), "surface/frost_thing_big")
+
+
+def old_director():
     old = cut(pick("director_old_2"))                  # old, and small
     old = swap(old, {"flame": "ink", "amber": "ink", "gold": "ink", "brick": "ink", "grass": "ink", "leaf": "ink", "spring": "ink"})
     save(person(shrink(old, (17, 20, 22, 24, 26))), "spire/director_sat")
+
+
+def den():
     save(cut(pick("thorn_wall_1")), "wyrmwood/thorn_wall")
     den = pick("den_3")
     d = ImageDraw.Draw(den)
@@ -583,6 +585,9 @@ def second_look():
         for y in range(47 + (x * 7) % 3, 53):
             den.putpixel((x, y), px("straw" if (x + y) % 3 else "timber"))
     save(cut(den), "woods/den")
+
+
+def straw_bed():
     bed = Image.new("RGBA", (60, 34))                  # a perfect square, seen at the maps' slant
     d = ImageDraw.Draw(bed)
     d.rectangle((0, 0, 59, 33), fill=px("straw"), outline=px("timber"))
@@ -591,10 +596,16 @@ def second_look():
             d.line((x, y, x + 4, y), fill=px("sand")); d.point((x + 5, y + 1), fill=px("timber"))
     save(bed, "woods/straw_bed")
     save(cut(pick("sacks_flat_1")), "interiors/sacks_flat")
+
+
+def iterations():
     mass = load("vats/mass_of_iterations")             # Dad's grey hair, Pip's red, and the hero's
     repaint(mass, (17, 3, 24, 10), {"wyrm": "stone", "orchid": "ash", "bruise": "slate"})
     repaint(mass, (33, 4, 44, 11), {"grass": "straw", "leaf": "timber", "spring": "sand", "moss": "oak", "vat": "straw", "glow": "sand"})
     save(mass, "vats/mass_of_iterations")
+
+
+def burnt_board():
     board = load("burning/quest_board")                # one card left, hanging by a corner
     ImageDraw.Draw(board).rectangle((7, 11, 24, 20), fill=px("shadow"))
     ImageDraw.Draw(board).rectangle((13, 12, 18, 19), fill=px("bone"))
@@ -602,6 +613,9 @@ def second_look():
         board.putpixel(p, px("shadow"))
     board.putpixel((17, 12), px("flame")); board.putpixel((15, 15), px("slate")); board.putpixel((16, 17), px("slate"))
     save(board, "burning/quest_board")
+
+
+def straggler_down():
     down = load("irondoor/straggler_down")             # eyes shut, the rod out of his hand and dark
     repaint(down, (6, 14, 13, 18), {"bone": "ice", "brick": "ice", "flame": "ice", "ink": "ice", "wine": "ice"})
     ImageDraw.Draw(down).line((9, 16, 12, 16), fill=px("ink"))
@@ -609,6 +623,9 @@ def second_look():
     ImageDraw.Draw(down).rectangle((17, 24, 20, 26), fill=px("ice"))
     clear(down, 16, 27, 18, 27)
     save(down, "irondoor/straggler_down")
+
+
+def iron_doors():
     for name, x0, x1 in (("iron_door", 25, 34), ("iron_door_open", 8, 10)):
         door = load("irondoor/" + name)
         repaint(door, (x0, 16, x1, 38), {"vat": "stone", "glow": "stone", "slate": "stone", "ink": "stone", "shadow": "stone", "dusk": "stone",
@@ -617,6 +634,9 @@ def second_look():
             d = ImageDraw.Draw(door)
             d.line((34, 18, 34, 38), fill=px("slate")); d.line((25, 18, 25, 38), fill=px("ash"))
         save(door, "irondoor/" + name)
+
+
+def sealed_doors():
     for name in ("sealed_door", "sealed_door_open"):
         door = load("corridor/" + name)
         d = ImageDraw.Draw(door)
@@ -625,13 +645,22 @@ def second_look():
         if name == "sealed_door":
             d.line((15, 12, 15, 47), fill=px("vat")); d.line((16, 12, 16, 47), fill=px("glow"))
         save(door, "corridor/" + name)
+
+
+def dad_shelf():
     bare = load("archive/dad_shelf_bare")
     ImageDraw.Draw(bare).rectangle((15, 24, 20, 28), fill=px("ink"))
     save(bare, "archive/dad_shelf_bare")
+
+
+def flash_dad_night():
     night = load("archive/flash_dad")                  # the night before: dark outside
     for x0 in (112, 336):
         repaint(night, (x0 - 10, 30, x0 + 40, 76), {"ice": "night", "sky": "ink", "mist": "night"})
     night.save(os.path.join(OUT, "archive/flash_dad.png"))
+
+
+def mushroom_ring():
     ring = Image.new("RGBA", (72, 60))                 # eight, each exactly as far from the next
     cap = cut(load("wyrmwood/glow_mushrooms"))
     import math
@@ -668,11 +697,14 @@ def board(rows, hand=False):
     return im
 
 
-def fourth_look():
+def warning_boards():
     save(board((), hand=True), "wyrmwood/turn_back")
     warning = board(((8, ((4, 8), (10, 19))), (13, ((6, 17),)), (15, ((6, 17),)), (16, ((7, 18),))))
     save(warning, "hearthvale/warning_sign")
     save(swap(warning, BURN), "burning/warning_sign")
+
+
+def bram_still():
     dad = load("burning/bram_lying")                   # after his last words: eyes shut, one arm down by his side
     d = ImageDraw.Draw(dad)
     for y in (17, 22):
@@ -683,16 +715,22 @@ def fourth_look():
     save(dad, "burning/bram_still")
 
 
-def fifth_look():
+def alarm_light():
     im = Image.new("RGBA", (896, 2), px("brick"))
     ImageDraw.Draw(im).line((0, 0, 895, 0), fill=px("flame"))
     im.save(os.path.join(OUT, "ring/alarm_light.png"))
+
+
+def dome_wall():
     wall = load("mine/dome_wall")                      # the rock breaks off raggedly round it, not along a ruler
     rng = random.Random(4)
     for y in range(0, wall.height, 3):
         left, right = rng.randint(1, 5), rng.randint(1, 5)
         clear(wall, 0, y, left, min(y + 2, wall.height - 1)); clear(wall, wall.width - 1 - right, y, wall.width - 1, min(y + 2, wall.height - 1))
     wall.save(os.path.join(OUT, "mine/dome_wall.png"))
+
+
+def light_pillar():
     lamp = Image.new("RGBA", (16, 32))                 # a lamp column: a glass tube of light in a steel post
     d = ImageDraw.Draw(lamp)
     d.rectangle((3, 27, 12, 31), fill=px("slate"), outline=px("ink")); d.line((4, 28, 11, 28), fill=px("stone"))
@@ -700,6 +738,9 @@ def fifth_look():
     d.rectangle((4, 3, 11, 14), fill=px("ice"), outline=px("ink")); d.rectangle((6, 5, 8, 12), fill=px("mist")); d.line((6, 5, 6, 12), fill=px("bone"))
     d.rectangle((3, 1, 12, 3), fill=px("slate"), outline=px("ink"))
     save(lamp, "archive/light_pillar")
+
+
+def archive_sentry():
     sentry = load("archive/archive_sentry_big")
     for y in range(22, 27):
         for x in range(20, 29):
@@ -707,13 +748,16 @@ def fifth_look():
             if not sentry.getpixel((x, y))[3] and xs[0] < x < xs[-1]:
                 sentry.putpixel((x, y), px("slate" if y < 25 else "shadow"))
     save(sentry, "archive/archive_sentry_big")
+
+
+def viewer_card():
     viewer = load("ring/viewer")                       # a card taped over the coin slot
     d = ImageDraw.Draw(viewer)
     d.rectangle((11, 21, 21, 27), fill=px("bone"), outline=px("ink")); d.line((13, 23, 19, 23), fill=px("brick")); d.line((14, 25, 18, 25), fill=px("brick"))
     save(viewer, "ring/viewer")
 
 
-def sixth_look():
+def guard_spears():
     for way in ("south", "south-east", "south-west", "north", "north-east", "north-west", "east", "west"):
         path = f"irondoor/characters/curator_guard_{way}"
         im = load(path)                                # the spear's point: an ink edge, and no green cloud by it
@@ -734,6 +778,9 @@ def sixth_look():
         for x, y in {"north-west": ((25, 3), (26, 4)), "south-west": ((17, 5),)}.get(way, ()):   # stray dots
             im.putpixel((x, y), CLEAR)
         save(im, path)
+
+
+def elder_scarf():
     for way, x0, x1 in (("south", 13, 18), ("south-east", 14, 19), ("south-west", 12, 17), ("east", 16, 19), ("west", 12, 15)):
         path = f"undercroft/characters/discard_elder_{way}"
         im = load(path)                                # a chin, and a blue scarf under it, where the grey read as a beard
@@ -743,6 +790,9 @@ def sixth_look():
                 if x0 <= x <= x1 and c[3] and c[:3] in (NAMED["slate"], NAMED["stone"], NAMED["bruise"], NAMED["dusk"]):
                     im.putpixel((x, y), px("skin" if y == 13 and x0 < x < x1 else "dusk" if y < 15 else "night"))
         save(im, path)
+
+
+def boar_lying():
     chief = load("woods/boar_chief")                   # the same boar, down on its belly with its eyes shut
     d = ImageDraw.Draw(chief)
     d.rectangle((15, 19, 18, 21), fill=px("timber")); d.line((14, 21, 17, 21), fill=px("ink"))
@@ -755,6 +805,9 @@ def sixth_look():
     for x0, y0, x1, y1, at in ((7, 38, 15, 43, 31), (33, 37, 41, 42, 31)):   # and its other feet, tucked under
         down.alpha_composite(chief.crop((x0, y0, x1 + 1, y1 + 1)), (x0, at))
     save(down, "woods/boar_lying")
+
+
+def lantern_notice():
     post = load("mine/lantern")                        # the mine's notice, nailed to the lantern post at the mouth
     d = ImageDraw.Draw(post)
     d.rectangle((0, 17, 10, 28), fill=px("sand"), outline=px("ink"))
@@ -762,6 +815,9 @@ def sixth_look():
     for y, x in ((22, 8), (24, 7), (26, 5)):
         d.line((2, y, x, y), fill=px("bark"))
     save(post, "mine/lantern_notice")
+
+
+def carved_tree():
     tree = load("wyrmwood/twisted_tree")               # the dead tree Dad cut his B into, pale in the bark
     d = ImageDraw.Draw(tree)                           # (the trunk is thin: the bark is off round the letter)
     d.rectangle((15, 28, 21, 32), fill=px("straw")); d.rectangle((16, 26, 20, 34), fill=px("straw")); d.rectangle((16, 27, 20, 33), fill=px("sand"))
@@ -772,13 +828,19 @@ def sixth_look():
     save(tree, "wyrmwood/carved_tree")
 
 
-def third_look():
+def rockfall():
     save(cut(pick("rockfall_1")), "mine/rockfall")
     cart = cut(pick("specimen_cart_3"))
     save(cart, "vats/specimen_cart")
+
+
+def frost_thing_eye():
     thing = load("surface/frost_thing")                # one eye: the second, at the edge of the face, painted out
     repaint(thing, (5, 13, 7, 18), {"ink": "ash", "shadow": "ash", "orchid": "ash", "wyrm": "ash", "bruise": "ash"})
     save(thing, "surface/frost_thing")
+
+
+def hilde_hair():
     for way in ("north", "north-east", "north-west"):  # Mum's bun, not a hat's brim
         for who in ("hearthvale/characters/hilde_",):
             im = load(who + way)
@@ -792,6 +854,9 @@ def third_look():
             d = ImageDraw.Draw(im)
             d.ellipse((x - 3, box[1], x + 2, box[1] + 5), fill=px("brick"), outline=px("ink")); d.line((x - 2, box[1] + 5, x + 1, box[1] + 5), fill=px("wine"))
             save(im, who + way)
+
+
+def burnt_cottage():
     red = swap(load("hearthvale/cottage_red"), {       # Pip's house, burnt: the same house with half its roof
         "flame": "shadow", "brick": "slate", "wine": "ink", "amber": "shadow", "mist": "stone", "bone": "ash", "ice": "slate", "sky": "shadow",
         "dusk": "shadow", "night": "ink", "straw": "slate", "timber": "shadow", "oak": "ink", "bark": "ink", "orchid": "shadow", "wyrm": "ink",
@@ -809,6 +874,9 @@ def third_look():
     for x, y in ((20, 14), (31, 20), (40, 21), (12, 19), (46, 19)):
         red.putpixel((x, y), px("flame")); red.putpixel((x + 1, y), px("brick"))
     save(red, "burning/ruin_cottage_red")
+
+
+def road_fire():
     bank = Image.new("RGBA", (72, 76))                 # a road shut by fire, thick smoke over it
     smoke, flame = load("burning/smoke"), load("burning/flames")
     for x, y in ((1, 12), (39, 14), (20, 0), (9, 18), (31, 17)):
@@ -817,6 +885,9 @@ def third_look():
     for x, y in ((3, 50), (25, 51), (48, 50), (14, 53), (36, 53)):
         bank.paste(flame, (x, y), flame)
     bank.save(os.path.join(OUT, "burning/road_fire.png"))   # (its thin smoke is meant to have holes)
+
+
+def tent_sign():
     tent = load("undercroft/scrap_teepee_blue")        # a road sign over the door, upside down
     d = ImageDraw.Draw(tent)
     d.rectangle((20, 24, 39, 32), fill=px("leaf"), outline=px("ink")); d.rectangle((21, 25, 38, 31), outline=px("bone"))
@@ -824,12 +895,18 @@ def third_look():
         d.line((x, 27, x, 28 + x % 2), fill=px("bone"))
     d.point((22, 26), fill=px("ink")); d.point((37, 26), fill=px("ink"))
     save(tent, "undercroft/scrap_teepee_blue")
+
+
+def drum_mugs():
     drum = load("undercroft/oil_drum_fire")            # four mugs on the rim, each another size
     d = ImageDraw.Draw(drum)
     y = 17
     for x, w, h, c in ((9, 1, 3, "bone"), (12, 2, 2, "sky"), (16, 1, 4, "sand"), (19, 3, 3, "glow")):
         d.rectangle((x, y - h, x + w, y), fill=px(c)); d.line((x, y - h, x + w, y - h), fill=px("ink"))
     save(drum, "undercroft/oil_drum_fire")
+
+
+def glow_pipes():
     pipe = Image.new("RGBA", (16, 34))                 # the floor pipe's riser, to a valve or the shutter
     for y in range(34):
         for x, c in ((5, "ink"), (6, "vat"), (7, "glow"), (8, "glow"), (9, "vat"), (10, "ink")):
@@ -873,8 +950,7 @@ def main():
     cow(); calf(); whiskers(); smith(); rust_golem()
     mayors_hall(); inn(); smithy(); market_stall(); crate(); bush(); cottages(); teepees(); scrap_teepees(); lamp_post(); training_dummy(); vet_cottage()
     feet("signpost", 28, [(7, 9)]); feet("quest_board", 24, [(5, 8), (24, 27)])
-    flames(); small(); work_lamp(); cairn(); director(); spire(); dais(); burnt(); second_look(); third_look(); fourth_look(); fifth_look(); sixth_look(); wyrm_hill(); pin_holes()
-    print("retouched")
+    flames(); small(); work_lamp(); cairn(); director(); spire(); dais(); burnt(); elder_face(); frost_beast(); old_director(); den(); straw_bed(); iterations(); burnt_board(); straggler_down(); iron_doors(); sealed_doors(); dad_shelf(); flash_dad_night(); mushroom_ring(); rockfall(); frost_thing_eye(); hilde_hair(); burnt_cottage(); road_fire(); tent_sign(); drum_mugs(); glow_pipes(); warning_boards(); bram_still(); alarm_light(); dome_wall(); light_pillar(); archive_sentry(); viewer_card(); guard_spears(); elder_scarf(); boar_lying(); lantern_notice(); carved_tree(); wyrm_hill(); pin_holes()
 
 
 if __name__ == "__main__":

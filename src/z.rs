@@ -28,8 +28,8 @@ fn system(mut query: Query<(&mut Transform, &GlobalTransform, &ZSync)>) {
 mod tests {
     use super::*;
 
-    /// Henry 2026-12-15: Pip was drawn over trees. Pip stands on the map with no parent, where `ZSync` gave a fixed
-    /// z; Pip's z now comes from Pip's feet like everything else: behind a tree when above its base, in front below.
+    /// Pip stands on the map with no parent, and Pip's z still comes from Pip's feet like everything else: behind a tree when
+    /// above its base, in front below.
     #[test]
     fn someone_lower_on_the_screen_is_drawn_in_front() {
         let tree_base = 200.0;

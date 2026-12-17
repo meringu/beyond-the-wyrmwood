@@ -2,14 +2,6 @@
  "style": "Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, clean flat colour areas with one shade step, 1px dark outline, a dim scrap-built camp in concrete maintenance tunnels lit by warm bulbs, seen from the front and slightly above. Single object on a transparent background, no wall or alcove behind it, no ground, no shadow.",
  "building_style": "Straight-on front view like a classic 16-bit top-down RPG, NOT isometric. Simple low-resolution pixel art at the scale of a 16x32 character: few pixels, flat colour areas with one shade step, 1px dark outline. Leave a small empty margin around it. No ground, no floor, no shadow.",
  "items": {
-  "scrap_teepee": [
-   40,
-   40,
-   "a teepee tent made of rusty brown metal sheets and a red patch, grey pipe poles crossing at the top, a dark entrance",
-   {
-    "style": "object_style"
-   }
-  ],
   "scrap_teepee_blue": [
    40,
    40,
@@ -17,17 +9,6 @@
    {
     "style": "object_style"
    }
-  ],
-  "shop_stall": [
-   48,
-   48,
-   "a junk trader's stall: a metal crate counter under a patched orange tarp awning on pipe poles, a few bottles and gadgets on the counter",
-   {}
-  ],
-  "work_lamp": [
-   16,
-   32,
-   "a thin grey metal pole with one bare warm yellow light bulb hanging from a hook at the top"
   ],
   "pipe_valve": [
    32,

@@ -1,18 +1,13 @@
-"""Fight backdrops, drawn from the area's own tiles and sprites: the training yard, the inn's cellar and the Fields.
+"""Fight backdrops, drawn from each area's own tiles and sprites.
 
-python3 tools/art/backdrops.py [name ...]  -> assets/textures/ui/battle_yard.png, battle_cellar.png, battle_fields.png,
-                                   battle_woods.png, battle_river.png, battle_hill.png, battle_mine.png, battle_wyrm.png
-(800 x 400, centred on screen)
+python3 tools/art/backdrops.py [name ...]  -> assets/textures/ui/battle_<name>.png (800 x 400, centred on screen)
 
-The fighters stand on the lower two thirds; the top third is scenery (a tree line, a cellar wall).
-"""
-import os, random
+The fighters stand on the lower two thirds; the top third is scenery (a tree line, a cellar wall)."""
+import os, random, sys
 from PIL import Image, ImageDraw
-from ground import pick
-from scale_sheet import T
+from common import ROOT, T
 from palette import NAMED as P
-from scenes import Scene
-from sheets import ROOT
+from scene import Scene, darken
 
 # tall enough to fill a phone held upright below the scenery; src/battle.rs puts row SHOWN[0] - 7 at the screen's top
 W, H = 800, 800
@@ -172,8 +167,7 @@ def hill():
 
 def mine():
     # a gallery of the Old Mine: the rock wall across the top, lanterns and supports along it, ore and a cart on
-    # rails; dark away from the lanterns (scenes.darken, as the mine's maps)
-    from scenes import darken
+    # rails; dark away from the lanterns (scene.darken, as the mine's maps)
     s = Scene("mine_floor", cols=W // 16, rows=H // 16, w=W, h=H)
     s.areas = [("rock", lambda x, y: y <= 7)]
     s.rails = {(x, 12) for x in range(W // 16)}
@@ -335,12 +329,15 @@ def spire():
 
 ALL = {"surface": surface, "spire": spire, "yard": yard, "cellar": cellar, "fields": fields, "woods": woods, "river": river, "hill": hill, "mine": mine, "wyrm": wyrm, "ring": ring, "under": under, "vats": vats, "archive": archive}
 
-if __name__ == "__main__":
-    import sys
+def main(names=()):
     os.makedirs(OUT, exist_ok=True)
-    names = sys.argv[1:] or list(ALL)  # e.g. `backdrops.py mine`: only that one
+    names = names or list(ALL)  # e.g. `backdrops.py mine`: only that one
     for n in names:
         ALL[n]()
     problems = [p for p in map(check, names) if p]
     if problems:
         raise SystemExit("\n".join(problems))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

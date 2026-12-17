@@ -181,7 +181,7 @@ impl Skill {
     }
 }
 
-/// A skill upgrade, chosen from level 4 (chapter 3): one of two per class.
+/// A skill upgrade, chosen from level 4: one of two per class.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Upgrade {
     HeavyBash,
@@ -1133,11 +1133,6 @@ impl Fight {
         if h.guard { (d + 1) / 2 } else { d }
     }
 
-    /// Damage you would take: for the training dummy's tips and the tests.
-    pub fn hit_on_hero(&self, power: i32) -> i32 {
-        self.hit_on(0, power)
-    }
-
     /// The hero choosing now.
     pub fn actor(&self) -> &Fighter {
         &self.fighters[self.active]
@@ -1614,7 +1609,7 @@ mod tests {
         s
     }
 
-    /// The story as it stands when a fight is met: Pip along from chapter 2, and the XP a player has by then.
+    /// The story as it stands when a fight is met: Pip along once Pip has joined, and the XP a player has by then.
     fn story_for(class: Class, id: &str) -> Story {
         let mut s = story(class);
         let at = FIGHTS.iter().position(|f| *f == id).unwrap();
@@ -1697,7 +1692,7 @@ mod tests {
         }
         assert!(f.danger(1));
         let before = f.hero().hp;
-        let unguarded = f.hit_on_hero(11);
+        let unguarded = f.hit_on(0, 11);
         f.play(Action::Guard, 1);
         assert_eq!(before - f.hero().hp, (unguarded + 1) / 2);
     }
@@ -1795,9 +1790,9 @@ mod tests {
         (f.outcome(), f.turn, left, f.potions)
     }
 
-    /// Plays like tools/playtest.cjs: keep hitting the first foe, guard when a big move is coming at you, drink a
+    /// Plays plainly: keep hitting the first foe, guard when a big move is coming at you, drink a
     /// potion below a third of your own health, the class's combo when focus allows.
-    fn like_playtest(story: &Story, id: &str) -> (Outcome, u32, i32, i32) {
+    fn plainly(story: &Story, id: &str) -> (Outcome, u32, i32, i32) {
         let mut f = Fight::new(id, story);
         let mut target = f.foes().next().unwrap().0;
         let mut soaked = false;
@@ -1843,28 +1838,27 @@ mod tests {
         (f.outcome(), f.turn, left, f.potions)
     }
 
-    /// The playtest's simple play wins the scarecrow from where the playtest arrives: level 2, hurt, two potions.
+    /// Plain play wins the scarecrow coming in as a player does: level 2, hurt, two potions.
     #[test]
     fn simple_play_beats_the_scarecrow_from_the_crops() {
-        // where the playtest came in (sideways run 6: 22/31 and 20/34), and a little either side of it, since a
-        // fight that is won only from exactly there is a coin toss for a player
+        // where plain play arrives (22/31 and 20/34), and a little either side of it, since a fight that is won only from exactly
+        // there is a coin toss for a player
         for class in Class::ALL {
             for (n, d) in [(3, 5), (2, 3), (3, 4)] {
                 let mut s = story_for(class, "pasture");
                 s.hp = s.max_hp() * n / d + 1;
                 s.pip_hp = s.pip_max_hp() * n / d;
                 s.potions = 2;
-                let (out, turns, hp, pots) = like_playtest(&s, "scarecrow");
+                let (out, turns, hp, pots) = plainly(&s, "scarecrow");
                 println!("{class:?} L{} at {n}/{d}: {out:?} in {turns} turns, {hp} hp left, {pots} potions left", s.level());
                 assert_eq!(out, Outcome::Won, "{class:?} at level {} lost to the scarecrow from {n}/{d}", s.level());
-                // with room to spare: the playtest lost twice at 1 hp left here
+                // with room to spare
                 assert!(hp >= 10, "{class:?} only just won the scarecrow from {n}/{d}: {hp} hp left");
             }
         }
     }
 
-    /// The Boar Chief is winnable at level 4 coming in hurt, with either upgrade, playing sensibly or the way the
-    /// playtest plays; and every woods fight with either upgrade.
+    /// The Boar Chief is winnable at level 4 coming in hurt, with either upgrade, playing sensibly or plainly; and every woods fight with either upgrade.
     #[test]
     fn the_woods_are_winnable_with_either_upgrade() {
         for class in Class::ALL {
@@ -1880,7 +1874,7 @@ mod tests {
                         s.pip_hp = s.pip_max_hp() * 2 / 3;
                         s.potions = 2;
                     }
-                    for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+                    for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("plainly", plainly)] {
                         let (out, turns, hp, _) = play(&s, id);
                         assert_eq!(out, Outcome::Won, "{class:?} L{} with {} lost {id} playing {how}", s.level(), up.name());
                         if id == "boar_chief" {
@@ -1892,7 +1886,7 @@ mod tests {
         }
     }
 
-    /// Old Snapper is winnable at level 6 coming in hurt off the bank, playing sensibly or the way the playtest plays;
+    /// Old Snapper is winnable at level 6 coming in hurt off the bank, playing sensibly or plainly;
     /// and at level 5 from full health, by a player who goes straight for the bridge. Every river fight is
     /// winnable with only either upgrade (someone who skipped the bank fights).
     #[test]
@@ -1905,7 +1899,7 @@ mod tests {
                     s.pip_hp = s.pip_max_hp() * 2 / 3;
                     s.potions = 2;
                 }
-                for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+                for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("plainly", plainly)] {
                     let (out, turns, hp, _) = play(&s, id);
                     assert_eq!(out, Outcome::Won, "{class:?} L{} lost {id} playing {how}", s.level());
                     if id == "snapper" {
@@ -1913,7 +1907,7 @@ mod tests {
                     }
                 }
             }
-            // straight to the bridge from the end of chapter 3: level 5, one upgrade
+            // straight to the bridge from the woods: level 5, one upgrade
             for up in Upgrade::of(class) {
                 let mut s = story_for(class, "crabs_bank");
                 for u in Upgrade::ALL {
@@ -1928,7 +1922,7 @@ mod tests {
     }
 
     /// The rust golem is winnable at the level a player reaches it (7), coming down the shaft hurt from the
-    /// galleries with two potions, playing sensibly or the way the playtest plays; every mine fight is winnable;
+    /// galleries with two potions, playing sensibly or plainly; every mine fight is winnable;
     /// and someone who skipped every gallery fight (level 6) can still win it from a rest on the bedroll.
     #[test]
     fn the_mine_is_winnable() {
@@ -1940,7 +1934,7 @@ mod tests {
                     s.pip_hp = s.pip_max_hp() * 2 / 3;
                     s.potions = 2;
                 }
-                for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+                for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("plainly", plainly)] {
                     let (out, turns, hp, _) = play(&s, id);
                     assert_eq!(out, Outcome::Won, "{class:?} L{} lost {id} playing {how}", s.level());
                     if id == "golem" {
@@ -1984,7 +1978,7 @@ mod tests {
             let f = Fight::new("pip_duel", &s);
             assert_eq!(f.party, 1, "Pip fights for both sides");
             assert_eq!(f.fighters[1].name, "Pip");
-            for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+            for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("plainly", plainly)] {
                 let (out, turns, hp, _) = play(&s, "pip_duel");
                 println!("{class:?} L{} duel {how}: {out:?} in {turns} turns, {hp} hp left", s.level());
                 assert_eq!(out, Outcome::Won, "{class:?} lost the duel playing {how}");
@@ -1993,7 +1987,7 @@ mod tests {
     }
 
     /// Every Wyrmwood fight is winnable at the level a player has by then (8, 9 after the Warden), the Warden
-    /// coming in hurt from the trail with two potions, played sensibly or the way the playtest plays; and a player
+    /// coming in hurt from the trail with two potions, played sensibly or plainly; and a player
     /// who skipped every fight on the way (level 7) can still win it from the mushroom ring.
     #[test]
     fn the_wyrmwood_is_winnable() {
@@ -2005,7 +1999,7 @@ mod tests {
                     s.pip_hp = s.pip_max_hp() * 2 / 3;
                     s.potions = 2;
                 }
-                for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+                for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("plainly", plainly)] {
                     let (out, turns, hp, _) = play(&s, id);
                     assert_eq!(out, Outcome::Won, "{class:?} L{} lost {id} playing {how}", s.level());
                     if id == "warden" {
@@ -2021,7 +2015,7 @@ mod tests {
     }
 
     /// The Curator left at the Iron Door is winnable by every class at the level the story has by then (9 after the
-    /// Warden), coming up the trail hurt (two thirds health, two potions), played sensibly or like the playtest.
+    /// Warden), coming up the trail hurt (two thirds health, two potions), played sensibly or plainly.
     #[test]
     fn the_curator_at_the_door_is_winnable() {
         for class in Class::ALL {
@@ -2029,7 +2023,7 @@ mod tests {
             s.hp = s.max_hp() * 2 / 3;
             s.pip_hp = s.pip_max_hp() * 2 / 3;
             s.potions = 2;
-            for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+            for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("plainly", plainly)] {
                 let (out, turns, hp, _) = play(&s, "straggler");
                 println!("{class:?} L{} straggler {how}: {out:?} in {turns} turns, {hp} hp left", s.level());
                 assert_eq!(out, Outcome::Won, "{class:?} L{} lost to the Curator at the door playing {how}", s.level());
@@ -2038,7 +2032,7 @@ mod tests {
     }
 
     /// The Observation Ring's fights are winnable by every class at the level the story has by then, coming in hurt
-    /// (two thirds health, two potions): each pair of drones sensibly or like the playtest, then the sentry after
+    /// (two thirds health, two potions): each pair of drones sensibly or plainly, then the sentry after
     /// both pairs, and the sentry on its own with the walkway's fights skipped.
     #[test]
     fn the_observation_ring_is_winnable() {
@@ -2048,7 +2042,7 @@ mod tests {
                 s.hp = s.max_hp() * 2 / 3;
                 s.pip_hp = s.pip_max_hp() * 2 / 3;
                 s.potions = 2;
-                for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+                for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("plainly", plainly)] {
                     let (out, turns, hp, _) = play(&s, id);
                     println!("{class:?} L{} {id} {how}: {out:?} in {turns} turns, {hp} hp left", s.level());
                     assert_eq!(out, Outcome::Won, "{class:?} L{} lost {id} playing {how}", s.level());
@@ -2066,7 +2060,7 @@ mod tests {
     }
 
     /// The Undercroft's strays (two failed clones and a blob in the north tunnel) are winnable by every class at the
-    /// level the story has by then, coming in at two thirds health with two potions, sensibly or as the playtest plays.
+    /// level the story has by then, coming in at two thirds health with two potions, sensibly or plainly.
     #[test]
     fn the_undercroft_strays_are_winnable() {
         for class in Class::ALL {
@@ -2074,7 +2068,7 @@ mod tests {
             s.hp = s.max_hp() * 2 / 3;
             s.pip_hp = s.pip_max_hp() * 2 / 3;
             s.potions = 2;
-            for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+            for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("plainly", plainly)] {
                 let (out, turns, hp, _) = play(&s, "strays");
                 println!("{class:?} L{} strays {how}: {out:?} in {turns} turns, {hp} hp left", s.level());
                 assert_eq!(out, Outcome::Won, "{class:?} L{} lost the strays playing {how}", s.level());
@@ -2083,7 +2077,7 @@ mod tests {
     }
 
     /// The Vats' fights are winnable by every class at the level the story has by then, coming in at two thirds health
-    /// with two potions, sensibly or as the playtest plays; and the Thirty-Seven with every optional fight since the
+    /// with two potions, sensibly or plainly; and the Thirty-Seven with every optional fight since the
     /// Curator at the door skipped.
     #[test]
     fn the_vats_are_winnable() {
@@ -2096,7 +2090,7 @@ mod tests {
                     s
                 };
                 let s = hurt(story_for(class, id));
-                for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("like the playtest", like_playtest)] {
+                for (how, play) in [("sensibly", sensible as fn(&Story, &str) -> _), ("plainly", plainly)] {
                     let (out, turns, hp, _) = play(&s, id);
                     println!("{class:?} L{} {id} {how}: {out:?} in {turns} turns, {hp} hp left", s.level());
                     assert_eq!(out, Outcome::Won, "{class:?} L{} lost {id} playing {how}", s.level());
@@ -2167,8 +2161,7 @@ mod tests {
         assert!(s.level() >= 6 && s.pip_upgrades().len() == 2, "Pip has one upgrade at level {}", s.level());
     }
 
-    /// Henry 2026-12-15: beating the boss made the others vanish. What a boss called fights on once it falls, so
-    /// the fight ends when every foe is down.
+    /// What a boss called fights on once it falls: the fight ends when every foe is down.
     #[test]
     fn helpers_fight_on_when_their_boss_falls() {
         for id in ["rat_king", "scarecrow", "snapper"] {
@@ -2289,8 +2282,7 @@ mod tests {
     }
 
     /// The pasture is optional, so the scarecrow can be won at the level you have without it,
-    /// coming in hurt from the crop-field crows with a potion gone (the playtest lost here at level 2 on 22/31
-    /// and 20/34 hp, 2 potions).
+    /// coming in hurt from the crop-field crows with a potion gone.
     #[test]
     fn the_scarecrow_can_be_won_straight_from_the_crops() {
         for class in Class::ALL {

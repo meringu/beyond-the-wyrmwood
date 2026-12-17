@@ -1,7 +1,7 @@
 // Plays offline: every same-origin file is fetched from the network when it can be and kept, and the kept
 // copy is used when there is no network. The network fetch skips the browser's own cache ("no-cache": it asks the
 // server whether its copy is current), so a page cached from before a deploy never loads an older game than the
-// save was made with (Henry 2026-12-15: an older game doesn't know the mine and starts you in town).
+// save was made with.
 const CACHE = "wyrmwood";
 
 self.addEventListener("install", () => self.skipWaiting());

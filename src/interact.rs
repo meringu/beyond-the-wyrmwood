@@ -305,8 +305,8 @@ mod tests {
     use super::*;
 
     /// What a real tap gets, at every checkpoint of the story: the map is spawned as the game spawns it, and nine
-    /// taps over each picture (a person, a foe, a thing to look at, a door) picks that one. Every tap bug Henry
-    /// found by playing was one target's picture lying over another's, which the runner (it walks to spots) never sees.
+    /// taps over each picture (a person, a foe, a thing to look at, a door) picks that one. (The
+    /// runner walks to spots, so it never sees one target's picture lying over another's.)
     #[test]
     fn a_tap_on_a_picture_picks_what_it_shows() {
         use crate::{nav::NavGrid, runner::Run, story::Class};
@@ -379,7 +379,7 @@ mod tests {
     }
 
     /// Every open door, at every checkpoint, goes through when its picture is tapped, also by a hero already standing on
-    /// its spot (Henry 2026-12-16: the hatch opened under his feet, and taps on it did nothing).
+    /// its spot (a hatch can open under your feet).
     #[test]
     fn a_tap_on_an_open_door_goes_through() {
         use crate::{runner::Run, story::Class};

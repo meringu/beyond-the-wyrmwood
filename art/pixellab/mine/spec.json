@@ -41,14 +41,6 @@
     "style": "foe_style"
    }
   ],
-  "slime": [
-   24,
-   24,
-   "a small round green cave slime blob with two dot eyes",
-   {
-    "style": "foe_style"
-   }
-  ],
   "rust_golem": [
    48,
    48,

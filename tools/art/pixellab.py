@@ -3,7 +3,7 @@
 python3 pixellab.py <out.png> <json request file>
 Images in the request may be given as {"path": "file.png"}; they are sent as base64.
 """
-import base64, io, json, os, sys, urllib.request
+import base64, json, os, sys, urllib.request
 
 API = "https://api.pixellab.ai/v2"
 

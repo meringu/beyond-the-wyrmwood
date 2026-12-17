@@ -2,7 +2,6 @@
 
 python3 tools/art/corridor.py     -> assets/textures/corridor/*, assets/textures/irondoor/{straggler_down,iron_door_open,scanner}.png
 
-Does not touch any other texture (build.py's `corridor` area would ask PixelLab for sprites: don't run it for this).
 - straggler_down: the Curator foe turned on his side, lying where he fell (as Dad lies in the burnt town).
 - iron_door_open: the door's middle, drawn open (a dark way in, teal light spilling out), laid over the closed door.
 - scanner: a waist-high grey post with a smooth teal plate, by the door.
@@ -16,8 +15,7 @@ Does not touch any other texture (build.py's `corridor` area would ask PixelLab 
 import os
 from PIL import Image, ImageDraw
 from palette import NAMED as P
-from scale_sheet import T
-from sheets import ROOT
+from common import ROOT, T
 
 OUT = os.path.join(ROOT, "assets", "textures")
 
@@ -189,12 +187,19 @@ def flash(n):
     save(im if n == 3 else vignette(im, 0.94 if n == 1 else 0.88), f"corridor/flash_{n}.png")
 
 
-if __name__ == "__main__":
+def flashes():
+    for n in (1, 2, 3):
+        flash(n)
+
+
+def main():
     straggler_down()
     door_open()
     scanner()
     floor_plate()
     plate_markers()
-    for n in (1, 2, 3):
-        flash(n)
-    print("drawn")
+    flashes()
+
+
+if __name__ == "__main__":
+    main()

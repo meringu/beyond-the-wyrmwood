@@ -79,15 +79,6 @@
     "style": "foe_style",
     "seed": 12
    }
-  ],
-  "frost_thing_big": [
-   32,
-   32,
-   "a hunched pale ice-blue creature made of jagged ice plates, long thin arms, two glowing violet eyes",
-   {
-    "style": "foe_style",
-    "seed": 12
-   }
   ]
  }
 }

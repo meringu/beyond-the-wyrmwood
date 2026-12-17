@@ -7,6 +7,7 @@ are only drawn below that.
 """
 import os
 from PIL import Image, ImageDraw
+from common import TEX
 from palette import NAMED as P
 
 W, H = 30, 106
@@ -58,7 +59,9 @@ def wharf():
     return im
 
 
+def main():
+    wharf().save(os.path.join(TEX, "hearthvale", "wharf.png"))
+
+
 if __name__ == "__main__":
-    out = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "textures", "hearthvale", "wharf.png")
-    wharf().save(out)
-    print(out)
+    main()

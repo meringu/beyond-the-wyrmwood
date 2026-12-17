@@ -1,19 +1,15 @@
-"""The game's levels: Hearthvale's town and the rooms behind its doors, with the layout checks they must pass.
+"""The game's levels: Hearthvale's town, the rooms behind its doors and every area beyond. maps.py exports them.
 
-maps.py exports them for the game. The mock screens in scenes.py are art references; these are the playable maps.
-
-Layout rules (Henry, 2026-12-13: "everything is jammed in one spot, you can't walk along the path"), checked by
-layout_problems() for every level:
+layout_problems() checks every level (docs/art.md, "Maps"):
 - people stand off the roads, at least a tile clear of any path, so a road is never blocked;
 - every road tile is walkable, so walking along a road follows it;
 - things that block walking keep a gap a hero fits through (one free cell), buildings three cells apart;
-- every door, person and thing to look at can be reached from where the hero starts.
-"""
+- every door, person and thing to look at can be reached from where the hero starts."""
 import math, random
 from PIL import Image, ImageDraw
-import scenes
-from scenes import Scene, char, route_vertices, BLOCKED, ENTRANCES
-from scale_sheet import T
+import scene
+from scene import Scene, char, route_vertices, BLOCKED, ENTRANCES
+from common import T
 from palette import NAMED as P
 
 TREES = {"oak_tree", "pine_tree", "bush", "wyrm_tree", "twisted_tree", "eyes_bush"}
@@ -26,7 +22,7 @@ DOORS = {"cottage_blue": "home", "inn": "inn", "mayors_hall": "hall", "cottage_r
 
 def foot(n, s, x, b):
     """The ground an object blocks, in level pixels (y down): a building's lower half, a tree's trunk, a prop's base."""
-    if n in scenes.IN_WATER and n not in FLAT:  # a boat on the water: the water blocks already
+    if n in scene.IN_WATER and n not in FLAT:  # a boat on the water: the water blocks already
         return None
     if n in FLAT or n == "support":
         return None
@@ -48,7 +44,7 @@ def foot(n, s, x, b):
 
 FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole", "floor_plate", "wall_face", "dome_view", "hatch", "vats_hatch", "glow_pipe", "glow_pipe_up", "glow_pipe_end", "row_mark", "drain", "dais", "straw_bed", "mushroom_ring", "mushroom_ring_east"}
 ROAD_FIRES = {"fire_west", "fire_east", "fire_north"}  # they shut a road: nobody walks through them
-scenes.WALKABLE |= FLAT | ROAD_FIRES | {"spire_base"}  # flat things lie on the floor: walked over, drawn into the ground
+scene.WALKABLE |= FLAT | ROAD_FIRES | {"spire_base"}  # flat things lie on the floor: walked over, drawn into the ground
 FOOT_DEPTH = {"fire_west": 56, "fire_east": 56, "fire_north": 56, "dome_out": 84, "spire_base": 100, "dome_wall": 4, "ladder": 4, "bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
               "weapon_rack": 6, "kegs": 12, "table": 14, "inn_table": 14}
 
@@ -225,7 +221,7 @@ def hearthvale(burnt=False):
     for n, x, b in [("well", 464, 272), ("quest_board", 584, 260), ("lamp_post", 512, 232), ("lamp_post", 560, 232),
                     ("signpost", 568, 340)]:
         s.put(n, hv(n), x, b)
-    s.put("warning_sign", hv("warning_sign"), 304, 536)  # by the south exit (Henry 2026-12-17)
+    s.put("warning_sign", hv("warning_sign"), 304, 536)  # by the south exit
     # south of the street: the jetty, the training yard, the paddock and its four-eyed cow
     s.put("wharf", hv("wharf"), 177, 486)  # tools/art/wharf.py (burnt: build.py `burnt`)
     s.decks = [(176, 384, 208, 480)]  # walkable over the water
@@ -253,7 +249,7 @@ def hearthvale(burnt=False):
               ("signpost", 576, 348), ("cow", 504, 436), ("market_stall", 384, 284), ("fire_pit", 680, 428),
               ("warning_sign", 316, 544)]
     exits = [(x + ex, b - ey, DOORS[n], n) for n, spr, x, b in s.objects if n in DOORS for ex, ey in ENTRANCES[n]]
-    # the roads out of town: east to the Fields (open once Pip is with you); the others are closed for now, and
+    # the roads out of town: east to the Fields (open once Pip is with you); the others open as the story goes, and
     # walking to their ends says why
     exits += ROADS
     _woods(s, people, pond)
@@ -284,7 +280,7 @@ def _burning(s, hv, pond, st):
               ("training_dummy", 352, 424), ("signpost", 576, 348), ("market_stall", 384, 284),
               ("warning_sign", 316, 544)]
     exits = [(x + ex, b - ey, DOORS[n], n) for n, spr, x, b in s.objects if n == "mayors_hall" for ex, ey in ENTRANCES[n]]
-    # the roads end at the fires (Henry 2026-12-17: you could walk over them): the spot before each says why
+    # the roads end at the fires: the spot before each says why
     ends = {"west": (84, STREET * CELL + 8), "east_road": (TOWN_COLS * CELL - 84, STREET * CELL + 8), "north": (33 * CELL + 8, 86)}
     exits += [(*ends.get(door, (x, y)), to, door) for x, y, to, door in ROADS]
     _woods(s, people, pond, burnt=True)
@@ -473,7 +469,7 @@ def river():
     s.plazas = []
     s.areas = [("water", millrun_at)]
     s.stream = (w0 * CELL + 6, w1 * CELL - 6)  # the channel's open water, where it flows once Snapper is gone
-    # the mill: walls on the west bank, its wheel in the river (scenes.BASES); the bridge spans the river
+    # the mill: walls on the west bank, its wheel in the river (scene.BASES); the bridge spans the river
     mill_x, mill_b = (w0 - 4) * CELL, (r - 2) * CELL + 5
     s.put("mill", "river/mill.png", mill_x, mill_b)
     bx = (w0 - 2) * CELL
@@ -1189,7 +1185,7 @@ class Room(Scene):
         return im, []
 
     def doorway(self, d, base, hi):
-        """The way out (Henry, 2026-12-14: the old white block and red bar "look very ugly"): a wooden frame
+        """The way out: a wooden frame
         through the wall, a stone sill, the path and grass outside in daylight, daylight spilling in over the
         floor, and a woven mat."""
         W, H = self.w, self.h

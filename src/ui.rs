@@ -11,7 +11,6 @@ const fn rgb(r: u8, g: u8, b: u8) -> Color {
     Color::srgb_u8(r, g, b)
 }
 pub const INK: Color = rgb(0x14, 0x10, 0x1a);
-pub const SHADOW: Color = rgb(0x2a, 0x24, 0x33);
 pub const SLATE: Color = rgb(0x4a, 0x44, 0x58);
 pub const STONE: Color = rgb(0x7a, 0x74, 0x88);
 pub const ASH: Color = rgb(0xb3, 0xad, 0xb8);
@@ -19,11 +18,9 @@ pub const BONE: Color = rgb(0xf2, 0xed, 0xe4);
 pub const GOLD: Color = rgb(0xf7, 0xd6, 0x5a);
 pub const AMBER: Color = rgb(0xf3, 0x9a, 0x4a);
 pub const FLAME: Color = rgb(0xe0, 0x57, 0x3d);
-pub const BRICK: Color = rgb(0xa3, 0x31, 0x39);
 pub const GRASS: Color = rgb(0x86, 0xb4, 0x43);
 pub const SKY: Color = rgb(0x3f, 0x7f, 0xc4);
 pub const ICE: Color = rgb(0x6c, 0xc0, 0xe5);
-pub const ORCHID: Color = rgb(0xb0, 0x6b, 0xc4);
 
 /// Room the page's full-screen button takes in the top-right corner (44 CSS px, about 30 virtual px on a phone).
 pub const FULLSCREEN_BUTTON: f32 = 34.0;
@@ -325,7 +322,7 @@ fn notes(
         }
         t.translation.y = top - note.slot * 18.0 + note.rise;
     }
-    // notes queue up (Henry 2026-12-16: gold and a new goal overlapped): one is shown at a time, the next when it
+    // notes queue up: one is shown at a time, the next when it
     // has gone, each a little shorter when several are waiting
     waiting.extend(show.read().map(|ShowNote(text)| text.clone()));
     if showing == 0
@@ -343,8 +340,8 @@ fn notes(
 mod tests {
     use super::*;
 
-    /// Henry 2026-12-14: upright, the "New goal" note covered the gold. A note starts below every HUD line's strip
-    /// (each strip runs from 2 px above its text to 12 px below), held either way up, however long the goal.
+    /// A note starts below every HUD line's strip (each strip runs from 2 px above its text to 12 px below), held either way
+    /// up, however long the goal.
     #[test]
     fn notes_sit_below_the_hud() {
         let goals = [

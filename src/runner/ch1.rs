@@ -1,5 +1,4 @@
-//! Hearthvale: the first morning, the naming, the dummy, the rats in the cellar, Pip at the gate
-//! (what tools/playtest.cjs walked as its first segment).
+//! Hearthvale: the first morning, the naming, the dummy, the rats in the cellar, Pip at the gate.
 
 use super::{Area, Boss, Is, Run, Target};
 

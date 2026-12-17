@@ -1,5 +1,5 @@
 """Review sheets: every picture in the game, enlarged on plain magenta with the hero beside it, so that a cut edge, ground
-baked into a picture, a stray pixel or a wrong scale shows. `review.py <out folder>`; docs/design/art-review.md has the
+baked into a picture, a stray pixel or a wrong scale shows. `review.py <out folder>`; docs/art.md ("By eye") has the
 list to look for."""
 import glob
 import os

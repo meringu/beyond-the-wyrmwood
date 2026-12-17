@@ -1,5 +1,4 @@
-//! Hearthvale Fields: Bess and the vet, Whiskers and the Scarecrow, the sage for dinner
-//! (what tools/playtest.cjs walked as its second segment).
+//! Hearthvale Fields: Bess and the vet, Whiskers and the Scarecrow, the sage for dinner.
 
 use super::{Area, Boss, Is, Run, Target};
 

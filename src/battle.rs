@@ -47,7 +47,7 @@ pub struct Battle {
     foe_hits: Vec<(Hit, usize)>,
     hero_hits: Vec<(Hit, usize)>,
     dirty: bool,
-    /// The fight's opening line is up, and stays until a tap (Henry 2026-12-17: "it zips by!").
+    /// The fight's opening line is up, and stays until a tap.
     opening: bool,
     help: bool,
     /// The map the fight started on: its backdrop.
@@ -70,35 +70,10 @@ struct Stand {
 #[derive(Component)]
 struct Float(f32);
 
-/// For the test readout (src/debug.rs): the fight as a player sees it.
-pub struct Readout {
-    /// A big move is coming at the hero choosing now.
-    pub danger: bool,
-    pub focus: i32,
-    /// Waiting for a move.
-    pub waiting: bool,
-    /// Health and most health of whoever a potion would heal, and the potions left.
-    pub hero: [i32; 3],
-    /// The class of the hero choosing now.
-    pub class: &'static str,
-    pub heroes: usize,
-}
-
 impl Battle {
-    pub fn readout(&self) -> Readout {
-        let Some(f) = &self.fight else {
-            return Readout { danger: false, focus: 0, waiting: false, hero: [0; 3], class: "", heroes: 0 };
-        };
-        let a = f.actor();
-        let hurt = &f.fighters[f.most_hurt()];
-        Readout {
-            danger: f.danger_to(f.active),
-            focus: a.focus,
-            waiting: self.phase == Phase::Choosing,
-            hero: [hurt.hp, hurt.max_hp, f.potions],
-            class: a.class.map_or("", |c| c.name()),
-            heroes: f.party,
-        }
+    /// For the browser test's readout (src/debug.rs): whether the fight waits for a move, and how many heroes are in it.
+    pub fn readout(&self) -> (bool, usize) {
+        (self.phase == Phase::Choosing, self.fight.as_ref().map_or(0, |f| f.party))
     }
 }
 
@@ -177,10 +152,8 @@ fn clear(mut commands: Commands, mut battle: ResMut<Battle>, old: Query<Entity, 
 }
 
 
-/// Opens the fight asked for, unless one is on already. Walking into a foe asks every frame the hero touches it,
-/// and the mode only turns to Battle a frame after this sets it: a second ask, read once the screen was open,
-/// started the fight again and set Battle on top of Battle, which leaves and re-enters it, so `clear` wiped the
-/// fight and left an empty screen that took no taps (Henry 2026-12-16: the dummy was fine, the rat froze).
+/// Opens the fight asked for, unless one is on already: walking into a foe asks every frame the hero touches it, and
+/// setting Battle on top of Battle would re-enter it and `clear` the fight.
 fn start(
     mut requests: MessageReader<StartFight>,
     mut battle: ResMut<Battle>,
@@ -535,8 +508,7 @@ fn draw(
         if !f.hero && hp(i) <= 0 && !beaten_now {
             continue;
         }
-        // called in later this round: not here yet, so it doesn't stand in its place before it runs in
-        // (Henry 2026-12-15: it showed in a flash, then slid in)
+        // called in later this round: hidden until it runs in
         if matches!(b.phase, Phase::Playing(_)) && beat.is_some_and(|bt| bt.hp.get(i).is_none()) {
             continue;
         }
@@ -799,7 +771,7 @@ fn float(time: Res<Time>, mut q: Query<(&mut Float, &mut Transform, &mut Visibil
 //
 // Each beat lasts BEAT_SECONDS. A blow: the attacker winds up, runs at the target, lands the blow at IMPACT
 // (the target is knocked back and flashes, sparks fly, the number pops up), holds, and walks back. Everything
-// moves by whole virtual pixels and nothing is scaled or turned (art direction §3).
+// moves by whole virtual pixels and nothing is scaled or turned.
 
 /// When a blow lands, seconds into the beat.
 const IMPACT: f32 = 0.3;
@@ -1273,8 +1245,7 @@ mod tests {
 
     /// Two fights in a row as a player has them: the dummy (started by the end of a talk) and its win lines, then
     /// walking into a cellar rat, which asks for its fight every frame the hero touches it. The rat's fight must
-    /// open and stay open (Henry 2026-12-16: it froze on an empty fight screen: a second ask re-entered Battle and
-    /// `clear` wiped the fight). Both orders of the asking system against `start`, since nothing orders them.
+    /// open and stay open, whichever runs first of the asking system and `start`: nothing orders them.
     #[test]
     fn a_fight_after_a_fight_stays_open() {
         for before in [false, true] {
@@ -1324,7 +1295,7 @@ mod tests {
         }
     }
 
-    /// Henry 2026-12-17: the line a fight opens with zipped by. It stays up however long you read, until a tap.
+    /// The line a fight opens with stays up however long you read, until a tap.
     #[test]
     fn the_opening_line_waits_for_a_tap() {
         let mut app = fight_app();

@@ -92,33 +92,3 @@ def ramp_snap(im, bases=None, step=0.07, nudge=0.015, force=None):
     out = Image.new("RGBA", im.size)
     out.putdata([(mapping[p[:3]] + (255,)) if p[3] >= 128 else (0, 0, 0, 0) for p in im.getdata()])
     return out
-
-
-def simplify(im, max_colours=8, despeckle=True):
-    """Make a busy sprite plainer: keep its `max_colours` most used colours (others merge into the nearest
-    kept one, by OKLab) and replace lone pixels that match none of their 4 neighbours with the most common
-    neighbour colour. Transparent pixels and `ink` outlines are left alone."""
-    from collections import Counter
-    from palette import NAMED
-    im = im.convert("RGBA")
-    w, h = im.size
-    counts = Counter(p[:3] for p in im.getdata() if p[3] >= 128)
-    ink = NAMED["ink"]
-    keep = [c for c, _ in counts.most_common() if c != ink][:max_colours]
-    if ink in counts:
-        keep.append(ink)
-    lab = {c: oklab(c) for c in keep}
-    merge = {c: min(keep, key=lambda k: sum((a - b) ** 2 for a, b in zip(oklab(c), lab[k]))) for c in counts}
-    out = Image.new("RGBA", im.size)
-    out.putdata([(merge[p[:3]] + (255,)) if p[3] >= 128 else (0, 0, 0, 0) for p in im.getdata()])
-    if despeckle:
-        src = out.copy()
-        for y in range(1, h - 1):
-            for x in range(1, w - 1):
-                p = src.getpixel((x, y))
-                if p[3] == 0 or p[:3] == ink:
-                    continue
-                n = [src.getpixel(q) for q in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))]
-                if p not in n and all(q[3] for q in n):
-                    out.putpixel((x, y), Counter(n).most_common(1)[0][0])
-    return out

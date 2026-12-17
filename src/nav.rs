@@ -1,5 +1,5 @@
-//! The walking grid: 16 px cells, each walkable or blocked. Tapping somewhere walks the hero there along the
-//! shortest path, as in the 2010 version.
+//! The walking grid: small cells, each walkable or blocked. Tapping somewhere walks the hero there along
+//! the shortest path.
 
 use bevy::prelude::*;
 use std::cmp::Reverse;

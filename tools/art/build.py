@@ -1,27 +1,14 @@
-"""Build every game texture in assets/textures/ from the sources in art/.
-
-- art/2022: Henry's house and elf, cleaned up here (palette, grid size, hair shading, a stone footing).
-- art/pixellab: sprites drawn by PixelLab (requests in art/pixellab/requests), snapped to the palette.
-- art/pixellab/tilesets: Wang tilesets (16 px), snapped along the palette's ramps.
-- art/2012: bow and coin icons, still the best we have.
-
-Run: python3 tools/art/build.py <area> (e.g. mine): rebuilds that area only. With no area it does nothing.
-"""
+"""Builds the game's textures from the raw pictures in art/pixellab, snapped to the palette, and draws the ones that are
+made in code. Run as part of make.py. A new raw picture comes from batch.py, characters.py or tileset.py."""
 import base64, io, json, os, shutil
 from PIL import Image, ImageDraw
 from ground import plain_first
 from palette import NAMED, RAMPS
 from recolour import recolour, ramp_snap
-from sheets import ROOT
+from common import ROOT
 
 ART = os.path.join(ROOT, "art")
 OUT = os.path.join(ROOT, "assets", "textures")
-
-HERO = {"ffff00": "gold", "fefe00": "gold", "ffebb6": "skin", "aa5500": "timber", "413000": "bark",
-        "412000": "bark", "000000": "ink", "202020": "shadow", "141414": "ink", "4bb0ff": "sky",
-        "cbcbcb": "ash", "828282": "stone", "929292": "stone", "ffffff": "bone"}
-HOUSE = {"000093": "dusk", "000040": "night", "3e3eff": "sky", "00006a": "night", "6a6aff": "ice",
-         "3737ff": "sky", "000000": "ink"}
 
 def px(name):
     return NAMED[name] + (255,)
@@ -58,59 +45,9 @@ def save(im, dst):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     im.save(path)
 
-def shade_hair(frame):
-    """Gold pixels on the lower or right edge of the hair become amber (light from the top left)."""
-    gold, amber = px("gold"), px("amber")
-    out = frame.copy()
-    w, h = frame.size
-    for y in range(h):
-        for x in range(w):
-            if frame.getpixel((x, y)) != gold:
-                continue
-            below = frame.getpixel((x, y + 1)) if y + 1 < h else None
-            right = frame.getpixel((x + 1, y)) if x + 1 < w else None
-            if below != gold or right != gold:
-                out.putpixel((x, y), amber)
-    return out
-
-def elf():
-    """14x25 frames (4 columns: steps; 4 rows: down, left, right, up) -> 16x32 frames. No ground shadow: it read
-    as a floating black line under the feet (Henry, 2026-12-14), and drawn-in ground is cut everywhere else."""
-    src = recolour(Image.open(os.path.join(ART, "2022", "player.png")), HERO)
-    sheet = Image.new("RGBA", (64, 128))
-    for row in range(4):
-        for col in range(4):
-            f = shade_hair(src.crop((col * 14, row * 25, col * 14 + 14, row * 25 + 25)))
-            ox, oy = col * 16 + 1, row * 32 + 3
-            sheet.alpha_composite(f, (ox, oy))
-    save(sheet, "player.png")
-
-def house():
-    """76x55 -> 80x64 (grid multiple), with a two-row stone footing and a step at the door."""
-    src = recolour(Image.open(os.path.join(ART, "2022", "house.png")), HOUSE)
-    im = Image.new("RGBA", (80, 64))
-    im.alpha_composite(src, (2, 6))
-    for x in range(3, 77):
-        im.putpixel((x, 61), px("stone") if x % 6 else px("slate"))
-        im.putpixel((x, 62), px("slate"))
-    for x in range(41, 55):  # door step, under the door
-        im.putpixel((x, 61), px("ash"))
-        im.putpixel((x, 62), px("stone"))
-    save(im, "house.png")
-
-def pixellab_sprites():
-    jobs = {"teepee.png": "teepee.png", "double_teepee.png": "double_teepee.png",
-            "oak_tree.png": "oak_tree.png", "rock.png": "objects/rock.png",
-            "mine_entrance.png": "objects/mine_entrance.png", "eyeball.png": "enemies/eyeball.png",
-            "sword.png": "items/sword.png", "potion_red.png": "items/potion_red.png",
-            "potion_blue.png": "items/potion_blue.png"}
-    for src, dst in jobs.items():
-        im = recolour(Image.open(os.path.join(ART, "pixellab", src)))
-        if src == "oak_tree.png":
-            im = strip_ground(im)
-        save(im, dst)
-    for src, dst in {"Bow.png": "items/bow.png", "Coins_Gold.png": "items/coins.png"}.items():
-        save(recolour(Image.open(os.path.join(ART, "2012", src))), dst)
+def loose_sprites():
+    save(strip_ground(recolour(Image.open(os.path.join(ART, "pixellab", "oak_tree.png")))), "oak_tree.png")
+    save(recolour(Image.open(os.path.join(ART, "pixellab", "rock.png"))), "objects/rock.png")
 
 # name: (ramp bases, shade step, {corner: (plain-tile variants strip, seed)}).
 # PixelLab's corner labels come out swapped: "upper" corners are the terrain of lower_description.
@@ -165,15 +102,6 @@ def tilesets():
         json.dump(meta, open(os.path.join(OUT, "tiles", name + ".json"), "w"), indent=1)
         for corner, (kind, seed) in plain.items():
             save_variants(sheet, meta, corner, f"tiles/{kind}_variants.png", seed)
-        if name == "grass_path":  # plain grass for today's map: the all-grass tile, 2x2
-            # PixelLab made grass the "upper" terrain of this set (dirt is "lower").
-            lower = next(m for m in meta if set(m["corners"].values()) == {"upper"})
-            g = sheet.crop((lower["x"], lower["y"], lower["x"] + 16, lower["y"] + 16))
-            grass = Image.new("RGBA", (32, 32))
-            for x in (0, 16):
-                for y in (0, 16):
-                    grass.alpha_composite(g, (x, y))
-            save(grass, "tiles/grass.png")
 
 def variants(tile, n=6, seed=1):
     """Variants of a plain terrain tile: the same base colour with its small details (connected clusters of
@@ -498,7 +426,7 @@ def bedroll():
 
 def dome_wall():
     """Where the deep mine's rock stops, 64x48: a huge smooth grey door in the rock, panel seams, one thin teal line
-    across it (Curator-made: art direction §1), standing open a crack. Rock overlaps its edges, so it reads as dug
+    across it (Curator-made), standing open a crack. Rock overlaps its edges, so it reads as dug
     out."""
     im = Image.new("RGBA", (64, 48))
     d = ImageDraw.Draw(im)
@@ -515,8 +443,7 @@ def dome_wall():
     for x in (10, 38, 52):  # rivets
         d.point((x, 9), fill=px("slate"))
         d.point((x, 39), fill=px("slate"))
-    # it is a door, standing open a crack at its right-hand seam (Henry 2026-12-15: it read as a door, so the words
-    # call it one): dark inside, and through the crack a sliver of more grey, curving away up
+    # it is a door, standing open a crack at its right-hand seam: dark inside, and through the crack a sliver of more grey, curving away up
     d.rectangle((45, 3, 48, 46), fill=px("ink"))
     for y in range(4, 46):
         x = 46 + (1 if y < 14 or y > 36 else 0)
@@ -546,15 +473,15 @@ def dome_wall():
     save(im, "mine/dome_wall.png")
 
 def golem_rust():
-    """The rust golem's moss turned to rust (Henry 2026-12-15: it read as a mossy rock, not something made): the
-    leaf ramp mapped onto the wood and ember ramps."""
+    """The rust golem's moss turned to rust, so it reads as something made: the leaf ramp
+    mapped onto the wood and ember ramps."""
     im = Image.open(os.path.join(OUT, "mine", "rust_golem.png")).convert("RGBA")
     rust = {"pine": "bark", "moss": "oak", "leaf": "timber", "grass": "flame", "spring": "amber"}
     save(swap(im, rust), "mine/rust_golem.png")
 
 def drone_wreck():
     """The rust golem once beaten, where it stood: the rust has flaked off its chest, and what shows is plainly a
-    machine (Henry 2026-12-15: nobody could tell it was one). A smooth grey chest with panel seams, a hatch hanging
+    machine. A smooth grey chest with panel seams, a hatch hanging
     open on two cogs, a piston and wires, the plate with its number, the eye dark, flakes of rust at its feet."""
     im = Image.open(os.path.join(OUT, "mine", "rust_golem.png")).convert("RGBA")
     teal = {NAMED["vat"], NAMED["glow"]}
@@ -612,7 +539,7 @@ def millstone():
     d.line((29, 20, 29, 25), fill=px("ink"))
     d.ellipse((3, 10, 28, 21), fill=px("ash"), outline=px("ink"))
     base = im.copy()
-    # three frames of the runner stone turning (Henry 2026-12-15: what the story says turns, turns on screen): its
+    # three frames of the runner stone turning: its
     # four grooves stepped round a third of a quarter turn each frame, in whole pixels; frame 0 is the still stone
     import math
     for k in range(3):
@@ -703,12 +630,6 @@ def rails():
         sheet.alpha_composite(t, (i % 4 * 16, i // 4 * 16))
     save(sheet, "mine/rails.png")
 
-def _arc(cx, cy, r, a):
-    """Point on a quarter circle round (cx, cy) that bends into the tile, at angle a (0..pi/2)."""
-    import math
-    sx, sy = (1 if cx == 0 else -1), (1 if cy == 0 else -1)
-    return round(cx + sx * r * math.cos(a) - (0.5 if sx < 0 else 0)), round(cy + sy * r * math.sin(a) - (0.5 if sy < 0 else 0))
-
 def derived():
     """Sprites made from others: violet mushrooms for the Wyrmwood."""
     shroom = swap(Image.open(os.path.join(OUT, "woods", "mushrooms.png")).convert("RGBA"),
@@ -731,19 +652,14 @@ CLOTH = {"brick": "shadow", "flame": "wine", "wine": "ink", "amber": "brick"}  #
 def burnt():
     """Burnt copies of area 1: sprites into burning/, tilesets as burnt_path (ash grass / ash path) and
     burnt_water (ash grass / dark water), with their plain-tile variants."""
-    for f in ("inn", "smithy", "elders_lodge", "teepee_red",
-              "teepee_blue", "market_stall", "well", "quest_board", "lamp_post", "barrel", "crate", "signpost",
-              "fire_pit", "drying_rack", "bush", "training_dummy"):
-        im = swap(Image.open(os.path.join(OUT, "hearthvale", f + ".png")).convert("RGBA"), BURN)
-        if f.startswith("teepee") or f in ("market_stall", "drying_rack"):
-            im = swap(im, CLOTH)
-        save(im, f"burning/{f}.png")
+    for f in ("elders_lodge", "well", "barrel", "fire_pit"):   # (retouch.py burns the things it redraws)
+        save(swap(Image.open(os.path.join(OUT, "hearthvale", f + ".png")).convert("RGBA"), BURN), f"burning/{f}.png")
     ruin = os.path.join(OUT, "burning", "ruin_cottage.png")  # PixelLab left the logs brown
     save(swap(Image.open(ruin).convert("RGBA"), BURN), "burning/ruin_cottage.png")
     save(swap(Image.open(os.path.join(OUT, "fields", "fence.png")).convert("RGBA"), BURN), "burning/fence.png")
     # the rest of the town: trees, the gate, the wharf, burnt by the same colour map
     for src, dst in (("oak_tree.png", "oak_tree"), ("woods/pine_tree.png", "pine_tree"), ("fields/gate.png", "gate"),
-                     ("hearthvale/wharf.png", "wharf"), ("river/jetty.png", "jetty")):
+                     ("hearthvale/wharf.png", "wharf")):
         save(swap(Image.open(os.path.join(OUT, src)).convert("RGBA"), BURN), f"burning/{dst}.png")
     # Dad, lying against what is left of home: his standing picture turned on its side and set on the ground
     dad = Image.open(os.path.join(OUT, "hearthvale", "characters", "bram_south.png")).convert("RGBA")
@@ -817,7 +733,7 @@ def ship():
                     im.putpixel((x, y), NAMED[c] + (255,))
         save(im, f"objects/{name}.png")
     glow_pipe()
-    vats()
+    tank()
     shelves()
     bench = Image.open(os.path.join(OUT, "ring", "bench.png")).convert("RGBA")  # PixelLab's bench came out brown-green
     grey = Image.merge("RGBA", (*[bench.convert("L")] * 3, bench.getchannel("A")))
@@ -845,41 +761,16 @@ def glow_pipe():
             im.putpixel((x, y), NAMED[c] + (255,))
     save(im, "objects/glow_pipe.png")
 
-# Vats with someone in them: (built vat, character sprite in OUT). The figure goes into the liquid as a dark
-# silhouette, only over liquid pixels, so the glass rim and glints stay in front.
-VAT_FIGURES = {"vat_hilde": "hearthvale/characters/hilde_south.png", "vat_hero": "hearthvale/characters/hero_south.png",
-               "vat_bram": "hearthvale/characters/bram_south.png", "vat_farmer": "hearthvale/characters/farmer_south.png"}
-
-def vats():
+def tank():
+    """The tank's liquid, drawn over whatever PixelLab put in it: empty but for bubbles (vats.py puts people in)."""
     vat = Image.open(os.path.join(OUT, "vats", "vat.png")).convert("RGBA")
-    w, h = vat.size
-    x0, y0, x1, y1 = 9, 20, 24, 33  # the liquid inside the glass, in the built vat's pixels
-    body = ["..hhh..", ".hhhhh.", "..sss..", "..sss..", "...s...", ".sssss.", "s.sss.s", "s.sss.s", "s.sss.s",
-            "..sss..", "..s.s..", "..s.s..", "..s.s.."]  # a figure floating asleep: hair, then a dark body
-    def tank(hair=None):
-        out = vat.copy()
-        for y in range(y0, y1):
-            for x in range(x0, x1):
-                c = "glow" if x in (x0 + 1, x0 + 2) else "vat"
-                out.putpixel((x, y), NAMED[c] + (255,))
-        if hair:
-            ox = x0 + (x1 - x0 - 7) // 2
-            for y, row in enumerate(body):
-                for x, c in enumerate(row):
-                    if c != ".":
-                        out.putpixel((ox + x, y0 + y), (hair if c == "h" else NAMED["pine"]) + (255,))
-        for x, y in ((x1 - 3, y0 + 2), (x1 - 2, y0 + 5), (x1 - 3, y0 + 9), (x0 + 3, y1 - 3)):  # bubbles
-            out.putpixel((x, y), NAMED["mist"] + (255,))
-        return out
-    save(tank(), "vats/vat.png")
-    for name, src in VAT_FIGURES.items():
-        from collections import Counter
-        fig = Image.open(os.path.join(OUT, src)).convert("RGBA")
-        top = fig.getchannel("A").getbbox()[1]
-        dark = {NAMED[c] for c in ("ink", "shadow", "bark")}
-        hair = Counter(p[:3] for y in range(top + 1, top + 5) for x in range(fig.width)
-                       if (p := fig.getpixel((x, y)))[3] and p[:3] not in dark).most_common(1)[0][0]
-        save(tank(hair), f"vats/{name}.png")
+    x0, y0, x1, y1 = 9, 20, 24, 33  # the liquid inside the glass
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            vat.putpixel((x, y), px("glow" if x in (x0 + 1, x0 + 2) else "vat"))
+    for x, y in ((x1 - 3, y0 + 2), (x1 - 2, y0 + 5), (x1 - 3, y0 + 9), (x0 + 3, y1 - 3)):  # bubbles
+        vat.putpixel((x, y), px("mist"))
+    save(vat, "vats/vat.png")
 
 def shelves():
     """The Archive's log shelves, straight on (PixelLab's came out cropped or isometric): a black frame, three
@@ -909,29 +800,15 @@ def shelves():
                     d(x + 1, top + 9, "ink"); d(x + 2, top + 10, "ink")
         save(im, f"archive/{name}.png")
 
-def whiskers():
-    """The vet's cat has four ears (PixelLab drew two): a second, smaller pair between them. Whiskers and the sage
-    stand on the map as people, whose sprites are 32 px wide with the feet in the middle: pad them to that."""
-    path = os.path.join(OUT, "fields", "whiskers.png")
-    cat = Image.open(path).convert("RGBA")
-    box = cat.getchannel("A").getbbox()
-    out = Image.new("RGBA", (cat.width, cat.height + 1))
-    out.alpha_composite(cat, (0, 1))
-    mid = (box[0] + box[2]) // 2
-    line, fur = NAMED["ink"] + (255,), out.getpixel((box[0] + 2, box[1] + 3))
-    for dx in (-2, 1):  # two small ears either side of the middle, on top of the head
-        x = mid + dx
-        out.putpixel((x, box[1]), line)
-        out.putpixel((x, box[1] + 1), line)
-        out.putpixel((x + (1 if dx < 0 else -1), box[1] + 1), fur)
-    out = out.crop(out.getchannel("A").getbbox())
-    for name, im in (("whiskers", out), ("sage", Image.open(os.path.join(OUT, "fields", "sage.png")).convert("RGBA"))):
-        padded = Image.new("RGBA", (32, im.height))
-        padded.alpha_composite(im, ((32 - im.width) // 2, 0))
-        save(padded, f"fields/{name}.png")
+def sage():
+    """Stands on the map as people do, whose sprites are 32 px wide with the feet in the middle: padded to that."""
+    im = Image.open(os.path.join(OUT, "fields", "sage.png")).convert("RGBA")
+    padded = Image.new("RGBA", (32, im.height))
+    padded.alpha_composite(im, ((32 - im.width) // 2, 0))
+    save(padded, "fields/sage.png")
 
 def feast_table():
-    """The Harvest Feast's long table, 64x28, laid (Henry 2026-12-15: the feast was all talk): planks on trestles,
+    """The Harvest Feast's long table, 64x28, laid: planks on trestles,
     a roast rump, Oswin's loaves, a bowl of Mum's sage, plates and mugs."""
     im = Image.new("RGBA", (64, 28))
     d = ImageDraw.Draw(im)
@@ -981,40 +858,19 @@ def spit_roast():
 AREAS = ("hearthvale", "fields", "woods", "river", "mine", "wyrmwood", "irondoor", "burning", "corridor", "ring",
          "undercroft", "vats", "archive", "surface", "interiors")
 # What else each area's build draws in code, after its PixelLab sprites. "core" is the loose sprites and tilesets.
-EXTRA = {"fields": [fences, whiskers], "river": [millstone, wheel_frames], "mine": [support, lantern, rails, shaft, ladder, bedroll, dome_wall, golem_rust, drone_wreck],
+EXTRA = {"fields": [fences, sage], "river": [millstone, wheel_frames], "mine": [support, lantern, rails, shaft, ladder, bedroll, dome_wall, golem_rust, drone_wreck],
          "wyrmwood": [derived], "burning": [burnt],
          "interiors": [feast_table, spit_roast]}
 
 def core():
-    elf()
-    house()
-    pixellab_sprites()
+    """The loose sprites and the tilesets."""
+    loose_sprites()
     tilesets()
-    save(recolour(Image.open(os.path.join(ART, "2022", "tiles", "tuft.png")), {"006b46": "moss"}), "tiles/tuft.png")
 
-def build(name):
-    """Rebuild one area's textures (or "core", or "ship": the ship walls, vats and shelves) and nothing else.
-    Every other file in assets/textures stays as it is: walk sheets, backdrops, the font and the title are made by
-    other scripts, and some textures were touched up after a build."""
-    if name == "core":
-        core()
-    elif name == "ship":
-        ship()
-    else:
+
+def areas():
+    for name in AREAS:
         area(name)
         for step in EXTRA.get(name, []):
             step()
-
-def run(args):
-    names = list(AREAS) + ["core", "ship"]
-    if not args or any(a not in names for a in args):
-        raise SystemExit("usage: build.py <area> [<area> ...]\n  areas: " + " ".join(names) +
-                         "\nRebuilds only the textures of the areas named; nothing else in assets/textures is touched.")
-    for name in args:
-        build(name)
-    import retouch  # the redraws and repairs by hand, which the build above has undone
-    retouch.main()
-
-if __name__ == "__main__":
-    import sys
-    run(sys.argv[1:])
+    ship()

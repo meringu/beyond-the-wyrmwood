@@ -1,7 +1,7 @@
 //! The virtual screen: the short side of the window shows about 240 virtual pixels (15 rows of 16), scaled up by
 //! the whole number that comes closest, and the long side shows as much of the world as fits. So pixels are the
 //! same size whichever way a phone is held: sideways a Pixel 7 shows 566 x 236, upright 236 x 566. The only border
-//! is the leftover of less than one scale step, in ink (docs/design/art-direction.md §3).
+//! is the leftover of less than one scale step, in ink (docs/architecture.md, "The screen").
 
 use crate::map;
 use crate::player::Player;
@@ -11,7 +11,7 @@ use bevy::{
     transform::TransformSystems,
 };
 
-/// What the short side aims for (Henry, 2026-12-13: 270 and up felt zoomed out on a phone).
+/// What the short side aims for: much more and a phone's picture is too small.
 pub const TARGET_SHORT: u32 = 240;
 /// The palette's darkest colour, used for the border around the virtual screen.
 pub const INK: Color = Color::srgb_u8(0x14, 0x10, 0x1a);
@@ -148,7 +148,7 @@ fn follow_player(
         }
     };
     // whole screen pixels: the ground stays crisp, and on a big screen (4 or 5 screen pixels to a virtual one) the
-    // view glides rather than jumping a virtual pixel at a time (Henry 2026-12-14: "snaps per pixel, a bit jumpy")
+    // view glides rather than jumping a virtual pixel at a time
     let scale = fit(window.physical_width(), window.physical_height()).scale as f32;
     cam.translation.x = snap(centre(player.translation.x, width, current.size.x), scale);
     cam.translation.y = snap(centre(player.translation.y, height, current.size.y), scale);
@@ -174,8 +174,7 @@ pub fn window_to_world(camera: &Camera, transform: &GlobalTransform, point: Vec2
 mod tests {
     use super::*;
 
-    /// Henry 2026-12-14: on a big screen the view jumped a whole virtual pixel (4 or 5 screen pixels) at a time.
-    /// The camera now stays within half a screen pixel of where it should be, always on a whole screen pixel.
+    /// The camera stays within half a screen pixel of where it should be, always on a whole screen pixel.
     #[test]
     fn the_camera_glides_by_screen_pixels() {
         for scale in [1.0, 3.0, 4.0, 5.0] {

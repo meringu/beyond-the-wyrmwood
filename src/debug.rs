@@ -1,9 +1,7 @@
-//! For browser tests only: with `#test` at the end of the address, the game writes where things are to local
-//! storage ("beyond-the-wyrmwood/test") a few times a second, so a test can tap on people and doors. It also
-//! takes one order at a time from "beyond-the-wyrmwood/do" while you are walking about (tools/playtest.cjs's smoke
-//! test, which loads saved states and looks at them): `talk:<person>` (they turn to you, as on a tap),
-//! `look:<thing>` or `fight:<foe>` on the map you are on, wherever you stand, and `load`: the game in slot 0, as if
-//! the page were reloaded and Continued, without reloading it (seconds instead of a minute under a software GPU).
+//! For the browser smoke test only (tools/smoke.cjs): with `#test` at the end of the address, the game writes what it is
+//! doing to local storage ("beyond-the-wyrmwood/test") a few times a second, and takes one order at a time from
+//! "beyond-the-wyrmwood/do": `talk:<person>`, `look:<thing>` or `fight:<foe>` on the map you are on, wherever you stand,
+//! `end:<ending>`, and `load`: the game in slot 0, as if the page were reloaded and Continued.
 
 use crate::Mode;
 use crate::map::CurrentMap;
@@ -39,43 +37,22 @@ fn write(
     current: Res<CurrentMap>,
     mode: Res<State<Mode>>,
     story: Res<Story>,
-    player: Single<&Transform, With<Player>>,
-    camera: Single<(&Camera, &GlobalTransform), With<GameCamera>>,
-    view: Res<crate::ui::View>,
+    camera: Single<&Camera, With<GameCamera>>,
     talk: Res<crate::talk::Talk>,
     battle: Res<crate::battle::Battle>,
-    foes: Query<&crate::map::Foe>,
-    tapped: Res<crate::player::LastTap>,
 ) {
     *since += time.delta_secs();
     if *since < 0.2 {
         return;
     }
     *since = 0.0;
-    let (camera, cam) = *camera;
     let Some(rect) = camera.logical_viewport_rect() else {
         return;
     };
-    let feet = player.translation.truncate() + FEET;
-    let r = battle.readout();
-    let c = cam.translation();
-    let foes: Vec<String> = foes.iter().map(|f| format!(r#"["{}",{},{}]"#, f.id, f.feet.x, f.feet.y)).collect();
+    let (waiting, heroes) = battle.readout();
     let text = format!(
-        r#"{{"map":"{}","mode":"{:?}","feet":[{},{}],"cam":[{},{}],"view":[{},{}],"rect":[{},{},{},{}],"hp":{},"gold":{},"xp":{},"level":{},"objective":"{}","choice":{},"danger":{},"focus":{},"waiting":{},"hero":{:?},"class":"{}","heroes":{},"foes":[{}],"tap":[{},{},"{}"],"flags":{:?}}}"#,
-        current.name, mode.get(), feet.x, feet.y, c.x, c.y, view.w, view.h,
-        rect.min.x, rect.min.y, rect.max.x, rect.max.y, story.hp, story.gold, story.xp, story.level(), story.objective,
-        talk.choosing(),
-        r.danger,
-        r.focus,
-        r.waiting,
-        r.hero,
-        r.class,
-        r.heroes,
-        foes.join(","),
-        tapped.0.x,
-        tapped.0.y,
-        tapped.1,
-        story.flags.iter().collect::<Vec<_>>()
+        r#"{{"map":"{}","mode":"{:?}","rect":[{},{},{},{}],"choice":{},"waiting":{waiting},"heroes":{heroes},"flags":{:?}}}"#,
+        current.name, mode.get(), rect.min.x, rect.min.y, rect.max.x, rect.max.y, talk.choosing(), story.flags.iter().collect::<Vec<_>>()
     );
     #[cfg(target_arch = "wasm32")]
     if let Some(s) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
@@ -158,8 +135,7 @@ fn act(
         }
         Some(("look", what)) => talk.0.extend(story.look(what, &current.name)),
         Some(("fight", id)) => {
-            // the battle plugin opens the screen itself (setting the mode here too made it leave and re-enter
-            // Battle a frame later, which clears the fight: the screenshot showed the map)
+            // the battle plugin opens the screen and sets the mode itself
             fight.write(crate::battle::StartFight(id.to_string()));
         }
         Some(("end", id)) => {

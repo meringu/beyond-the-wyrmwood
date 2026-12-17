@@ -10,8 +10,7 @@ python3 tools/art/surface.py
 import math, os, random
 from PIL import Image, ImageDraw
 from palette import NAMED as P
-from scale_sheet import T
-from sheets import ROOT
+from common import ROOT, T
 
 TEX = os.path.join(ROOT, "assets", "textures")
 
@@ -238,7 +237,10 @@ def schedule():
     save(im, "spire/schedule")
 
 
-if __name__ == "__main__":
+def main():
     for f in (dome_out, pillar, boots_case, schedule, flash_sky, flash_open, flash_free, flash_home):
         f()
-    print("drawn")
+
+
+if __name__ == "__main__":
+    main()
