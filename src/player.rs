@@ -1,5 +1,6 @@
 use crate::Mode;
 use crate::interact::{Aim, Goal, Targets};
+use crate::keys::Keys;
 use crate::map::{CurrentMap, MapBuilt};
 use crate::nav::NavGrid;
 use crate::screen::{self, GameCamera};
@@ -62,6 +63,8 @@ pub struct Route {
     pub points: Vec<Vec2>,
     /// What the walk is for: someone to talk to, a door...
     pub goal: Option<Goal>,
+    /// The way the hero last walked, for what the action key is aimed at.
+    pub facing: Vec2,
     stuck: f32,
     /// The finger that is down went down on the map, so holding it leads the hero. One that went down on a talk or a
     /// fight and is still there when it closes doesn't.
@@ -249,7 +252,7 @@ fn pointer(
 
 fn walk(
     time: Res<Time>,
-    keyboard: Res<ButtonInput<KeyCode>>,
+    keys: Keys,
     mode: Res<State<Mode>>,
     player: Single<(&Transform, &mut Route, &mut Velocity), With<Player>>,
 ) {
@@ -258,21 +261,13 @@ fn walk(
         velocity.linear = Vec2::ZERO;
         return;
     }
-    let key = |a: KeyCode, b: KeyCode| keyboard.pressed(a) || keyboard.pressed(b);
-    let axis = |neg: bool, pos: bool| (pos as i32 - neg as i32) as f32;
-    let keys = Vec2::new(
-        axis(
-            key(KeyCode::KeyA, KeyCode::ArrowLeft),
-            key(KeyCode::KeyD, KeyCode::ArrowRight),
-        ),
-        axis(
-            key(KeyCode::KeyS, KeyCode::ArrowDown),
-            key(KeyCode::KeyW, KeyCode::ArrowUp),
-        ),
-    );
-    if keys != Vec2::ZERO {
+    let way = keys.walk();
+    if way != Vec2::ZERO {
+        // the keys take over from a tapped walk, and from what it was for
         route.points.clear();
-        velocity.linear = keys.normalize() * WALKING_SPEED;
+        route.goal = None;
+        route.facing = way;
+        velocity.linear = way * WALKING_SPEED;
         return;
     }
 
@@ -304,6 +299,7 @@ fn walk(
         velocity.linear = Vec2::ZERO;
         return;
     }
+    route.facing = wanted.normalize_or(route.facing);
     velocity.linear = wanted;
 }
 

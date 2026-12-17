@@ -1,9 +1,10 @@
 //! Conversations: a box at the bottom of the screen that types out each line, a name tab for who's speaking,
-//! and buttons for choices. A tap finishes the line being typed, then moves on.
+//! and buttons for choices. A tap or the action key finishes the line being typed, then moves on.
 
 use crate::Mode;
 use crate::battle::StartFight;
 use crate::font::{self, Font, Glyph};
+use crate::keys::{self, Keys, Using};
 use crate::map::{PlaceHero, Recast};
 use crate::player::PointerInput;
 use crate::save::SaveNow;
@@ -33,11 +34,14 @@ pub struct Talk {
     ending: Option<&'static str>,
     /// The cut-in behind the box now ("" for none).
     flash: &'static str,
+    /// The answer the action key picks.
+    cursor: usize,
 }
 
 enum Shown {
     Line { who: &'static str, text: String, glyphs: usize, typed: f32 },
-    Choice { options: Vec<(String, Vec<Step>)>, hits: Vec<Hit> },
+    /// `up`: seconds it has been on screen.
+    Choice { options: Vec<(String, Vec<Step>)>, hits: Vec<Hit>, up: f32 },
 }
 
 /// The box and everything in it.
@@ -125,6 +129,7 @@ struct Ctx<'w, 's> {
     commands: Commands<'w, 's>,
     font: Res<'w, Font>,
     view: Res<'w, View>,
+    using: Res<'w, Using>,
     root: Single<'w, 's, Entity, With<UiRoot>>,
     old: Query<'w, 's, Entity, With<TalkBox>>,
     flashes: Query<'w, 's, Entity, With<TalkFlash>>,
@@ -152,8 +157,9 @@ fn advance(talk: &mut Talk, story: &mut Story, mode: &mut NextState<Mode>, ctx: 
                 return;
             }
             Step::Choose(options) => {
-                let hits = show_choice(ctx, &options);
-                talk.shown = Some(Shown::Choice { options, hits });
+                talk.cursor = 0;
+                let hits = show_choice(ctx, &options, 0);
+                talk.shown = Some(Shown::Choice { options, hits, up: 0.0 });
                 return;
             }
             step => {
@@ -242,6 +248,11 @@ fn show_line(ctx: &mut Ctx, who: &str, text: &str) -> usize {
         let tab = ui::panel(&mut ctx.commands, holder, Vec2::new(left + 6.0, top + 14.0), Vec2::new(w, 15.0), 0.5);
         ctx.font.spawn(&mut ctx.commands, tab, who, Vec2::new(6.0, -4.0), ui::GOLD, None);
     }
+    if ctx.using.keys() {
+        let w = font::width("Space") + 12.0;
+        let tab = ui::panel(&mut ctx.commands, holder, Vec2::new(left + width - 6.0 - w, top + 14.0), Vec2::new(w, 15.0), 0.5);
+        ctx.font.spawn(&mut ctx.commands, tab, "Space", Vec2::new(6.0, -4.0), ui::ASH, None);
+    }
     let text_holder = ctx
         .commands
         .spawn((Typing, Transform::from_xyz(0.0, 0.0, 0.5), Visibility::default(), ChildOf(p)))
@@ -260,7 +271,7 @@ fn show_line(ctx: &mut Ctx, who: &str, text: &str) -> usize {
     n
 }
 
-fn show_choice(ctx: &mut Ctx, options: &[(String, Vec<Step>)]) -> Vec<Hit> {
+fn show_choice(ctx: &mut Ctx, options: &[(String, Vec<Step>)], cursor: usize) -> Vec<Hit> {
     let view = *ctx.view;
     let holder = ctx
         .commands
@@ -278,6 +289,9 @@ fn show_choice(ctx: &mut Ctx, options: &[(String, Vec<Step>)]) -> Vec<Hit> {
             size: Vec2::new(CHOICE_WIDTH, h),
         };
         ui::button(&mut ctx.commands, &ctx.font, holder, hit, label, ui::BONE);
+        if ctx.using.keys() && i == cursor {
+            ui::cursor(&mut ctx.commands, holder, hit, 3.0);
+        }
         hits.push(hit);
     }
     hits
@@ -286,16 +300,15 @@ fn show_choice(ctx: &mut Ctx, options: &[(String, Vec<Step>)]) -> Vec<Hit> {
 fn input(
     pointer: PointerInput,
     camera: Single<&Camera, With<GameCamera>>,
-    keys: Res<ButtonInput<KeyCode>>,
+    keys: Keys,
     mut talk: ResMut<Talk>,
     mut story: ResMut<Story>,
     mut mode: ResMut<NextState<Mode>>,
     mut ctx: Ctx,
 ) {
     let tap = ui::tapped(&pointer, &camera, &ctx.view);
-    let digits = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4];
-    let key = keys.any_just_pressed([KeyCode::Space, KeyCode::Enter, KeyCode::KeyE]);
-    if tap.is_none() && !key && !keys.any_just_pressed(digits) {
+    let (key, digit, step) = (keys.act(), keys.digit(), keys.step());
+    if tap.is_none() && !key && digit.is_none() && step == IVec2::ZERO {
         return;
     }
     let talk = &mut *talk;
@@ -309,10 +322,10 @@ fn input(
                 return;
             }
         }
-        Some(Shown::Choice { options, hits }) => {
+        Some(Shown::Choice { options, hits, up }) => {
+            talk.cursor = (talk.cursor as i32 + step.x - step.y).rem_euclid(options.len() as i32) as usize;
             let Some(i) = tap.and_then(|p| hits.iter().position(|h| h.contains(p))).or_else(|| {
-                // number keys pick on a keyboard
-                digits.iter().position(|d| keys.just_pressed(*d)).filter(|&i| i < options.len())
+                digit.filter(|&i| i < options.len()).or((key && *up >= keys::DEAF).then_some(talk.cursor))
             }) else {
                 return;
             };
@@ -321,21 +334,25 @@ fn input(
                 talk.queue.push_front(s);
             }
         }
-        None => {}
+        None => return,
     }
     advance(talk, &mut story, &mut mode, &mut ctx);
 }
 
 /// The phone turned (or the window changed size): lay the box out again for the new screen, keeping the line as far
-/// as it has been typed (the smoke test caught a box laid out sideways, cut off once the phone was upright).
-fn relayout(mut seen: Local<Option<View>>, mut talk: ResMut<Talk>, mut ctx: Ctx) {
+/// as it has been typed. Also when the cursor moves, or the keyboard is picked up or put down (the smoke test caught a box laid out sideways, cut off once the phone was upright).
+fn relayout(mut seen: Local<Option<View>>, mut marked: Local<(bool, usize)>, mut talk: ResMut<Talk>, mut ctx: Ctx) {
     let view = *ctx.view;
     let turned = seen.is_some_and(|v| v != view);
     *seen = Some(view);
     if turned && !talk.flash.is_empty() {
         show_flash(&mut ctx, talk.flash);
     }
-    if !turned || talk.shown.is_none() {
+    let talk = &mut *talk;
+    let cursor = if talk.choosing() { talk.cursor } else { 0 };
+    let moved = *marked != (ctx.using.keys(), cursor);
+    *marked = (ctx.using.keys(), cursor);
+    if !(turned || moved) || talk.shown.is_none() {
         return;
     }
     for e in &ctx.old {
@@ -343,7 +360,7 @@ fn relayout(mut seen: Local<Option<View>>, mut talk: ResMut<Talk>, mut ctx: Ctx)
     }
     match &mut talk.shown {
         Some(Shown::Line { who, text, glyphs, .. }) => *glyphs = show_line(&mut ctx, who, text),
-        Some(Shown::Choice { options, hits }) => *hits = show_choice(&mut ctx, options),
+        Some(Shown::Choice { options, hits, .. }) => *hits = show_choice(&mut ctx, options, cursor),
         None => {}
     }
 }
@@ -355,6 +372,9 @@ fn typing(
     mut glyphs: Query<(&Glyph, &mut Visibility), Without<More>>,
     mut more: Query<&mut Visibility, With<More>>,
 ) {
+    if let Some(Shown::Choice { up, .. }) = &mut talk.shown {
+        *up += time.delta_secs();
+    }
     let Some(Shown::Line { glyphs: total, typed, .. }) = &mut talk.shown else {
         return;
     };

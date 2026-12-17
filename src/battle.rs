@@ -2,12 +2,14 @@
 //!
 //! The heroes stand on the left, foes on the right with their next move above them. Tap a foe to aim at it,
 //! then an action; with Pip along, each hero picks in turn (tap a hero's card to switch). Each move plays out
-//! one line at a time; a tap hurries it along.
+//! one line at a time; a tap hurries it along. On a keyboard a gold frame shows the action and the foe the keys have
+//! picked (left and right, up and down), the action key plays it, and Tab switches hero.
 
 pub mod rules;
 
 use crate::Mode;
 use crate::font::{self, Font};
+use crate::keys::{self, Keys, Using};
 use crate::map::{GoTo, Recast};
 use crate::player::PointerInput;
 use crate::save::SaveNow;
@@ -23,7 +25,7 @@ use rules::{Action, Fight, Fx, Kind, Outcome, Skill};
 pub struct StartFight(pub String);
 
 const BEAT_SECONDS: f32 = 1.1;
-/// A tap this soon after a fight opens was meant for the map (a double tap on the foe): it doesn't skip the opening line.
+/// A tap or key this soon after a fight opens was meant for the map (a double tap on the foe): it doesn't skip the opening line.
 const OPENING_DEAF: f32 = 0.4;
 
 #[derive(Default, PartialEq, Clone, Copy, Debug)]
@@ -42,6 +44,9 @@ pub struct Battle {
     /// Seconds into the current beat.
     t: f32,
     target: usize,
+    /// The button the action key presses, and the seconds it has been up.
+    cursor: usize,
+    up: f32,
     /// The buttons on screen and what they do.
     buttons: Vec<(Hit, Action)>,
     foe_hits: Vec<(Hit, usize)>,
@@ -79,51 +84,98 @@ impl Battle {
 
 #[cfg(test)]
 impl Battle {
-    /// Where the playthrough test taps next (the interface's space): anywhere to hurry a beat, a foe to aim at, the
-    /// button of the move it has settled on (as `Fight::sensible`, and Rewrite on a foe that is winding up). `Err` for a
-    /// lost fight, or a button that isn't there or can't be hit.
-    pub fn next_tap(&self, soaked: &mut bool) -> Result<Option<Vec2>, String> {
+    /// The foe aimed at, the action under the cursor, the hero choosing, and whether the help is up.
+    pub fn picked(&self) -> (usize, Option<Action>, usize, bool) {
+        let action = self.buttons.get(self.cursor).map(|(_, a)| *a);
+        (self.target, action, self.fight.as_ref().map_or(0, |f| f.active), self.help)
+    }
+
+    /// What the playthrough test does next: hurry a beat, aim at a foe, or play the move it has settled on (as
+    /// `Fight::sensible`, and Rewrite on a foe that is winding up), with whether the foes are soaked after it. `Err` for a
+    /// lost fight.
+    fn plan(&self, soaked: bool) -> Result<Option<Plan>, String> {
         let Some(fight) = &self.fight else { return Ok(None) };
         let who = &fight.id;
         match self.phase {
-            Phase::Playing(_) => {
-                if fight.turn <= 1 {
-                    *soaked = false;
-                }
-                return Ok(Some(Vec2::ZERO));
-            }
+            Phase::Playing(_) => return Ok(Some(Plan::GoOn)),
             Phase::Over if fight.outcome() == Outcome::Lost && who != "pip_duel" => {
                 return Err(format!("lost to {who} in turn {} with {} potions left", fight.turn, fight.potions));
             }
-            Phase::Over => return Ok(Some(Vec2::ZERO)),
+            Phase::Over => return Ok(Some(Plan::GoOn)),
             Phase::Choosing => {}
         }
         if fight.turn > 80 {
             return Err(format!("the fight with {who} never ends"));
         }
-        let mut then = *soaked;
+        let mut then = soaked;
         let winding = fight.foes().find(|(_, f)| matches!(f.intent(), Some(rules::Move::Charge(_)))).map(|(i, _)| i);
         let (action, target) = match winding {
             Some(i) if fight.can(Action::Rewrite) => (Action::Rewrite, i),
             _ => fight.sensible(&mut then),
         };
         let aims = matches!(action, Action::Attack | Action::Skill(_) | Action::Rewrite);
-        if aims && target != self.target {
-            // any point of the foe that isn't another's
-            let &(hit, _) = self.foe_hits.iter().find(|(_, i)| *i == target).ok_or("the foe isn't on the screen")?;
-            let free = |p: &Vec2| self.foe_hits.iter().find(|(h, _)| h.contains(*p)).is_some_and(|(_, i)| *i == target);
-            let point = |x: f32, y: f32| hit.at + Vec2::new(hit.size.x * x, -hit.size.y * y);
-            return [(0.5, 0.5), (0.2, 0.5), (0.8, 0.5), (0.5, 0.1), (0.5, 0.9), (0.1, 0.9), (0.9, 0.9), (0.1, 0.1), (0.9, 0.1)]
-                .map(|(x, y)| point(x, y))
-                .into_iter()
-                .find(free)
-                .map(Some)
-                .ok_or_else(|| format!("{who}: no part of foe {target} takes a tap"));
-        }
-        *soaked = then;
-        let (hit, _) = self.buttons.iter().find(|(_, a)| *a == action).ok_or_else(|| format!("{who}: no button for {action:?}"))?;
-        Ok(Some(hit.at + Vec2::new(hit.size.x, -hit.size.y) / 2.0))
+        Ok(Some(if aims && target != self.target { Plan::Aim(target) } else { Plan::Play(action, then) }))
     }
+
+    /// A new fight starts with nobody soaked.
+    fn fresh(&self, soaked: &mut bool) {
+        if matches!(self.phase, Phase::Playing(_)) && self.fight.as_ref().is_some_and(|f| f.turn <= 1) {
+            *soaked = false;
+        }
+    }
+
+    /// Where the playthrough test taps next (the interface's space). `Err` also for a button that isn't there or can't
+    /// be hit.
+    pub fn next_tap(&self, soaked: &mut bool) -> Result<Option<Vec2>, String> {
+        self.fresh(soaked);
+        let who = self.fight.as_ref().map_or("", |f| &f.id);
+        match self.plan(*soaked)? {
+            None => Ok(None),
+            Some(Plan::GoOn) => Ok(Some(Vec2::ZERO)),
+            Some(Plan::Aim(target)) => {
+                // any point of the foe that isn't another's
+                let &(hit, _) = self.foe_hits.iter().find(|(_, i)| *i == target).ok_or("the foe isn't on the screen")?;
+                let free = |p: &Vec2| self.foe_hits.iter().find(|(h, _)| h.contains(*p)).is_some_and(|(_, i)| *i == target);
+                let point = |x: f32, y: f32| hit.at + Vec2::new(hit.size.x * x, -hit.size.y * y);
+                [(0.5, 0.5), (0.2, 0.5), (0.8, 0.5), (0.5, 0.1), (0.5, 0.9), (0.1, 0.9), (0.9, 0.9), (0.1, 0.1), (0.9, 0.1)]
+                    .map(|(x, y)| point(x, y))
+                    .into_iter()
+                    .find(free)
+                    .map(Some)
+                    .ok_or_else(|| format!("{who}: no part of foe {target} takes a tap"))
+            }
+            Some(Plan::Play(action, then)) => {
+                *soaked = then;
+                let (hit, _) = self.buttons.iter().find(|(_, a)| *a == action).ok_or_else(|| format!("{who}: no button for {action:?}"))?;
+                Ok(Some(hit.at + Vec2::new(hit.size.x, -hit.size.y) / 2.0))
+            }
+        }
+    }
+
+    /// The key it presses next instead: the cursor goes where the plan is, one press at a time.
+    pub fn next_key(&self, soaked: &mut bool) -> Result<Option<KeyCode>, String> {
+        self.fresh(soaked);
+        Ok(match self.plan(*soaked)? {
+            None => None,
+            Some(Plan::GoOn) => Some(KeyCode::Space),
+            Some(Plan::Aim(_)) => Some(KeyCode::ArrowUp),
+            Some(Plan::Play(action, then)) => match self.buttons.get(self.cursor) {
+                Some((_, a)) if *a == action && self.up >= keys::DEAF => {
+                    *soaked = then;
+                    Some(KeyCode::Space)
+                }
+                Some((_, a)) if *a == action => None,
+                _ => Some(KeyCode::ArrowRight),
+            },
+        })
+    }
+}
+
+#[cfg(test)]
+enum Plan {
+    GoOn,
+    Aim(usize),
+    Play(Action, bool),
 }
 
 pub struct BattlePlugin;
@@ -187,14 +239,15 @@ fn start(
 fn input(
     pointer: PointerInput,
     camera: Single<&Camera, With<GameCamera>>,
-    keys: Res<ButtonInput<KeyCode>>,
+    keys: Keys,
     view: Res<View>,
     mut battle: ResMut<Battle>,
     mut story: ResMut<Story>,
     mut finish: Finish,
 ) {
     let tap = ui::tapped(&pointer, &camera, &view);
-    let key = keys.any_just_pressed([KeyCode::Space, KeyCode::Enter]);
+    let key = keys.act();
+    let for_help = keys.just(KeyCode::KeyH);
     let b = &mut *battle;
     let Some(fight) = b.fight.as_mut() else {
         return;
@@ -209,22 +262,26 @@ fn input(
         }
         Phase::Choosing => {
             if b.help {
-                if tap.is_some() || key {
+                if tap.is_some() || key || for_help || keys.just(KeyCode::Escape) {
                     b.help = false;
                     b.dirty = true;
                 }
                 return;
             }
-            let keyed = [
-                (KeyCode::Digit1, 0),
-                (KeyCode::Digit2, 1),
-                (KeyCode::Digit3, 2),
-                (KeyCode::Digit4, 3),
-                (KeyCode::Digit5, 4),
-            ]
-            .into_iter()
-            .find(|(k, _)| keys.just_pressed(*k))
-            .and_then(|(_, i)| b.buttons.get(i).map(|(_, a)| *a));
+            let step = keys.step();
+            if step.x != 0 && !b.buttons.is_empty() {
+                // past the ones that can't be used now; Attack always can
+                let n = b.buttons.len() as i32;
+                let next = (1..=n).map(|k| (b.cursor as i32 + step.x * k).rem_euclid(n) as usize);
+                b.cursor = next.into_iter().find(|&i| fight.can(b.buttons[i].1)).unwrap_or(0);
+                b.dirty = true;
+            }
+            if step.y != 0 {
+                b.target = next_foe(fight, &view, b.target, step.y);
+                b.dirty = true;
+            }
+            let pressed = keys.digit().or((key && b.up >= keys::DEAF).then_some(b.cursor));
+            let keyed = pressed.and_then(|i| b.buttons.get(i).map(|(_, a)| *a));
             let action = keyed.or_else(|| tap.and_then(|p| b.buttons.iter().find(|(h, _)| h.contains(p)).map(|(_, a)| *a)));
             if let Some(p) = tap
                 && let Some(&(_, i)) = b.foe_hits.iter().find(|(h, _)| h.contains(p))
@@ -235,17 +292,18 @@ fn input(
             }
             // a hero's card: that hero goes now (Tab on a keyboard)
             let card = tap.and_then(|p| b.hero_hits.iter().find(|(h, _)| h.contains(p)).map(|&(_, i)| i));
-            let tabbed = keys.just_pressed(KeyCode::Tab).then(|| (fight.active + 1) % fight.party);
+            let tabbed = keys.just(KeyCode::Tab).then(|| (fight.active + 1) % fight.party);
             if let Some(i) = card.or(tabbed) {
                 if fight.choose(i) {
+                    b.cursor = 0;
                     b.dirty = true;
                 }
                 return;
             }
-            if let Some(p) = tap
-                && (view.top() - ui::FULLSCREEN_BUTTON - 30.0..view.top() - ui::FULLSCREEN_BUTTON).contains(&p.y)
-                && p.x > view.right() - 30.0
-            {
+            let help_at = |p: Vec2| {
+                (view.top() - ui::FULLSCREEN_BUTTON - 30.0..view.top() - ui::FULLSCREEN_BUTTON).contains(&p.y) && p.x > view.right() - 30.0
+            };
+            if for_help || tap.is_some_and(help_at) {
                 b.help = true;
                 b.dirty = true;
                 return;
@@ -308,6 +366,7 @@ fn play(time: Res<Time>, mut battle: ResMut<Battle>) {
     let Some(fight) = b.fight.as_ref() else {
         return;
     };
+    b.up += time.delta_secs();
     let Phase::Playing(n) = b.phase else {
         return;
     };
@@ -320,18 +379,48 @@ fn play(time: Res<Time>, mut battle: ResMut<Battle>) {
     b.phase = if n + 1 < fight.beats.len() {
         Phase::Playing(n + 1)
     } else if fight.outcome() == Outcome::Going {
+        (b.cursor, b.up) = (0, 0.0);
         Phase::Choosing
     } else {
         Phase::Over
     };
 }
 
-/// A screen taller than it is wide: fights stack up instead of across.
+/// The foe up (1) or down (-1) the screen from the one aimed at, round to the other end.
+fn next_foe(fight: &Fight, view: &View, from: usize, up: i32) -> usize {
+    let mut foes: Vec<usize> = fight.foes().map(|(i, _)| i).collect();
+    foes.sort_by(|&a, &b| spot(view, a, fight.party).y.total_cmp(&spot(view, b, fight.party).y));
+    let at = foes.iter().position(|&i| i == from).unwrap_or(0) as i32;
+    foes.get((at + up).rem_euclid(foes.len().max(1) as i32) as usize).copied().unwrap_or(from)
+}
+
+/// What the log says while a hero chooses.
+fn prompt(fight: &Fight, using: Using) -> String {
+    let (whose, pip, many) = match fight.party {
+        1 => ("Your".to_string(), false, fight.foes().count() > 1),
+        _ => (format!("{}'s", fight.actor().name), fight.acted.iter().all(|a| !a), fight.foes().count() > 1),
+    };
+    if using.keys() {
+        let foe = if many { " Up, down: foe." } else { "" };
+        let tab = if pip { " Tab: swap hero." } else { "" };
+        return format!("{whose} move. Left, right: action.{foe} Space: do it.{tab} H: help.");
+    }
+    let tap = if using == Using::Mouse { "Click" } else { "Tap" };
+    if pip && fight.turn == 1 {
+        format!("{whose} move. {tap} a foe to aim, then an action. {tap} Pip's card to let Pip go first.")
+    } else if many && fight.party == 1 {
+        format!("{whose} move. {tap} a foe to aim at it, then an action.")
+    } else {
+        format!("{whose} move.")
+    }
+}
+
 /// Where the backdrop's middle goes.
 fn backdrop_y(v: &View) -> f32 {
     (v.top() + BACKDROP_ABOVE - BACKDROP_HEIGHT / 2.0).round()
 }
 
+/// A screen taller than it is wide: fights stack up instead of across.
 fn upright(view: &View) -> bool {
     view.h > view.w
 }
@@ -445,10 +534,12 @@ fn draw(
     asset_server: Res<AssetServer>,
     root: Single<Entity, With<UiRoot>>,
     old: Query<Entity, With<BattleView>>,
-    mut last_view: Local<Option<View>>,
+    using: Res<Using>,
+    mut last: Local<Option<(View, Using)>>,
 ) {
-    if *last_view != Some(*view) {
-        *last_view = Some(*view);
+    let now = Some((*view, *using));
+    if *last != now {
+        *last = now;
         battle.dirty = true;
     }
     if !battle.dirty {
@@ -597,10 +688,11 @@ fn draw(
                     ));
                 }
             }
-            b.foe_hits.push((
-                Hit { at: Vec2::new(feet.x - 22.0, feet.y + tall + 4.0), size: Vec2::new(44.0, tall + 12.0) },
-                i,
-            ));
+            let hit = Hit { at: Vec2::new(feet.x - 22.0, feet.y + tall + 4.0), size: Vec2::new(44.0, tall + 12.0) };
+            if using.keys() && i == b.target && b.phase == Phase::Choosing && !b.help && fight.foes().count() > 1 {
+                ui::cursor(&mut commands, holder, hit, 2.5);
+            }
+            b.foe_hits.push((hit, i));
         }
     }
 
@@ -616,18 +708,20 @@ fn draw(
             let (gold, xp) = fight.reward();
             let up = level_for(b.xp + xp) > level_for(b.xp);
             let level = if up { format!(" Level {}!", level_for(b.xp + xp)) } else { String::new() };
-            format!("Victory! +{gold} gold, +{xp} XP.{level} Tap to go on.")
+            format!("Victory! +{gold} gold, +{xp} XP.{level} {}", using.go_on())
         }
-        (Phase::Over, _) => "You are beaten... Tap to go on.".to_string(),
-        (Phase::Choosing, _) if b.help => "Tap anywhere to close.".to_string(),
-        (Phase::Choosing, Some(bt)) if bt.text.starts_with("Tip") => bt.text.clone(),
-        (Phase::Choosing, _) if fight.party > 1 && fight.turn == 1 && fight.acted.iter().all(|a| !a) => {
-            format!("{}'s move. Tap a foe to aim, then an action. Tap Pip's card to let Pip go first.", fight.actor().name)
+        (Phase::Over, _) => format!("You are beaten... {}", using.go_on()),
+        (Phase::Choosing, _) if b.help => match *using {
+            Using::Finger => "Tap anywhere to close.",
+            Using::Mouse => "Click anywhere to close.",
+            Using::Keys => "Space to close.",
         }
-        (Phase::Choosing, _) if fight.party > 1 => format!("{}'s move.", fight.actor().name),
-        (Phase::Choosing, _) if fight.foes().count() > 1 => "Your move. Tap a foe to aim at it, then an action.".to_string(),
-        (Phase::Choosing, _) => "Your move.".to_string(),
-        (_, Some(bt)) if b.opening => format!("{} Tap to go on.", bt.text),
+        .to_string(),
+        (Phase::Choosing, Some(bt)) if bt.text.starts_with("Tip") => {
+            if using.keys() { format!("{} (Left, right: action. Space: do it.)", bt.text) } else { bt.text.clone() }
+        }
+        (Phase::Choosing, _) => prompt(fight, *using),
+        (_, Some(bt)) if b.opening => format!("{} {}", bt.text, using.go_on()),
         (_, Some(bt)) => bt.text.clone(),
         _ => String::new(),
     };
@@ -643,7 +737,7 @@ fn draw(
     font.spawn(&mut commands, p, &text, Vec2::new(6.0, -4.0), ui::BONE, Some(log_w - 12.0));
     // help button
     let hp_ = ui::panel(&mut commands, holder, Vec2::new(v.right() - 22.0, v.top() - ui::FULLSCREEN_BUTTON - 8.0), Vec2::new(16.0, 15.0), 6.0);
-    font.spawn(&mut commands, hp_, "?", Vec2::new(6.0, -4.0), ui::GOLD, None);
+    font.spawn(&mut commands, hp_, if using.keys() { "H" } else { "?" }, Vec2::new(6.0, -4.0), ui::GOLD, None);
 
     // the actions, along the bottom: one row, or as many rows as a narrow screen needs
     let mut actions = vec![(Action::Attack, "Attack".to_string())];
@@ -706,13 +800,21 @@ fn draw(
             let hit = Hit { at, size: Vec2::new(bw, 24.0) };
             let color = if fight.can(a) { ui::BONE } else { ui::SLATE };
             ui::button(&mut commands, &font, holder, hit, &label, color);
+            if using.keys() && k == b.cursor {
+                ui::cursor(&mut commands, holder, hit, 3.0);
+            }
             b.buttons.push((hit, a));
         }
     }
     if b.help {
         let w = (v.w - 16.0).min(420.0);
         let mut lines = vec![
-            "With Pip along, each of you acts once a turn. Tap a card to pick who goes first.".to_string(),
+            match *using {
+                Using::Finger => "With Pip along, each of you acts once a turn. Tap a card to pick who goes first.",
+                Using::Mouse => "With Pip along, each of you acts once a turn. Click a card to pick who goes first.",
+                Using::Keys => "With Pip along, each of you acts once a turn. Tab picks who goes first.",
+            }
+            .to_string(),
             "Each foe shows its next move above it. Plan for it.".to_string(),
             "Attack and Guard each add a Focus dot. Skills spend dots.".to_string(),
             "Guard halves the hits you take this turn.".to_string(),

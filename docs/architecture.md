@@ -11,7 +11,8 @@ the player's browser.
 | `src/story.rs` | The whole story: what's said, looked at and fought, the flags, the goal line, levels and items |
 | `src/map.rs`, `src/map/` | Loading one map at a time (`data.rs` reads it, `objects.rs` puts it on screen) |
 | `src/player.rs`, `nav.rs`, `follow.rs` | Walking the hero, the walking grid, and Pip behind you |
-| `src/interact.rs` | What a tap is aimed at |
+| `src/interact.rs` | What a tap or the action key is aimed at |
+| `src/keys.rs` | The keys, and whether a finger, mouse or keyboard was used last |
 | `src/talk.rs` | Talks and choices |
 | `src/battle.rs`, `src/battle/rules.rs` | Fights: the screen, and the rules apart from it |
 | `src/screen.rs`, `ui.rs`, `font.rs`, `z.rs` | The virtual screen, the interface, the pixel font, what is in front of what |
@@ -100,17 +101,17 @@ once.
 
 ## Testing
 
-`cargo test` plays the whole story twice, in seconds. A change that breaks any of it says where.
+`cargo test` plays the whole story several times, in seconds. A change that breaks any of it says where.
 
 1. **The story runner** (`src/runner.rs`): the story from New game to the endings, as each class, with no screen. It runs the code the game runs
    (`Story::apply`, `rules::finish`, the maps' doors and walking grid).
-2. **Played by taps** (`src/live.rs`): the same scripts drive the real app, all but the window, graphics card and sound, with time stepped by
+2. **Played by taps, and by keys** (`src/live.rs`): the same scripts drive the real app, all but the window, graphics card and sound, with time stepped by
    hand. It finds what the first can't: pictures over pictures, a foe in the way, a tap that leaks from a talk into a walk.
 3. **The smoke test** (`tools/smoke.cjs`): loads saved moments in a phone-sized browser and takes screenshots. For looks, not logic.
 
 ```
 cargo test                                          # everything
-cargo test by_taps                                  # only the game by taps; FROM=<checkpoint>, TRACE=1 with -- --nocapture
+cargo test by_taps                                  # only the game by taps (by_keys: the keyboard); FROM=<checkpoint>, TRACE=1 with -- --nocapture
 SCRIPT=1 cargo test the_story_plays_through -- --nocapture   # prints every line of the game in order, to read
 
 trunk build --release --dist /tmp/bw-dist           # then, after cargo test has written the saves:

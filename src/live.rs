@@ -1,13 +1,14 @@
 //! The whole game, played by taps in `cargo test`: the real app (every plugin the game runs but the window, the
 //! graphics card and the sound), with time stepped by hand, so half an hour of play takes seconds. The story runner's
 //! scripts (`src/runner/chN.rs`) drive it: where they `talk`, `look`, `go` or `fight`, this finds the person, thing,
-//! door or foe on the screen, taps it as a finger would, walks, taps through the talk and fights the fights.
+//! door or foe on the screen, taps it as a finger would, walks, taps through the talk and fights the fights. Or it does
+//! all that with the keyboard alone: walks with the arrows to where the action key is for the target, and presses it.
 //!
 //! Nothing here waits without a limit. Every action has so many seconds of game time, and one that doesn't get there
 //! says what it was doing, where the hero stood and what the last tap was taken for.
 
 use crate::battle::Battle;
-use crate::interact::{Aim, Goal, Targets};
+use crate::interact::{Aim, Goal, Nearby, REACH, Targets};
 use crate::map::{CurrentMap, ExitSpot, Foe, Npc, ThingSpot};
 use crate::nav::NavGrid;
 use crate::player::{FEET, LastTap, Player, Route};
@@ -20,7 +21,8 @@ use crate::{GamePlugins, Mode};
 use bevy::{
     ecs::{schedule::SingleThreadedExecutor, system::RunSystemOnce},
     input::{
-        InputPlugin,
+        ButtonState, InputPlugin,
+        keyboard::{Key, KeyboardInput, NativeKey},
         touch::{TouchInput, TouchPhase},
     },
     prelude::*,
@@ -39,6 +41,8 @@ const TRIES: u32 = 6;
 /// The two ways a phone is held (logical pixels).
 pub const SIDEWAYS: Vec2 = Vec2::new(844.0, 390.0);
 pub const UPRIGHT: Vec2 = Vec2::new(390.0, 844.0);
+/// A window on a desktop, played with the keyboard.
+pub const DESKTOP: Vec2 = Vec2::new(1280.0, 720.0);
 
 /// What a script asks for.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -65,6 +69,10 @@ pub enum Event {
 
 pub struct Live {
     app: App,
+    /// Played with the keyboard, not by taps.
+    keys: bool,
+    /// The arrows held down.
+    down: Vec<KeyCode>,
     pub frames: u64,
     /// Frames when the action began.
     began: u64,
@@ -80,7 +88,7 @@ pub struct Live {
 
 impl Live {
     /// Opens the game as the page does, with whatever is saved in this thread's slot, held `size`.
-    pub fn open(size: Vec2) -> Self {
+    pub fn open(size: Vec2, keys: bool) -> Self {
         let mut app = App::new();
         app.add_plugins((
             MinimalPlugins,
@@ -111,20 +119,28 @@ impl Live {
             s.set_executor(SingleThreadedExecutor::new());
         }
         let mut live =
-            Live { app, frames: 0, began: 0, tries: 0, acted: false, heard: false, from: String::new(), soaked: false, taps: 0 };
+            Live { app, keys, down: vec![], frames: 0, began: 0, tries: 0, acted: false, heard: false, from: String::new(), soaked: false, taps: 0 };
         live.step(2);
         live
     }
 
-    /// The title: tap New game or Continue (the first button that says so) once everything is in.
+    /// The title: press New game or Continue (the first button that says so) once everything is in.
     pub fn start(&mut self, button: &str) -> Result<(), String> {
         for _ in 0..200 {
             self.step(1);
             if self.mode() != Mode::Title {
                 return Ok(());
             }
-            if let Some(p) = self.app.world().resource::<Title>().button(button) {
-                self.tap_ui(p);
+            let title = self.app.world().resource::<Title>();
+            match (title.button(button), title.steps_to(button)) {
+                (Some(_), Some(steps)) if self.keys => {
+                    for _ in 0..steps {
+                        self.key(KeyCode::ArrowDown);
+                    }
+                    self.key(KeyCode::Space);
+                }
+                (Some(p), _) => self.tap_ui(p),
+                _ => {}
             }
         }
         let camera = self.camera();
@@ -171,6 +187,53 @@ impl Live {
             self.app.world_mut().write_message(TouchInput { phase, position: at, window, force: None, id: 1 });
             self.step(frames);
         }
+    }
+
+    // ---- keys
+
+    fn send_key(&mut self, key_code: KeyCode, state: ButtonState) {
+        let w = self.app.world_mut();
+        let window = w.query_filtered::<Entity, With<PrimaryWindow>>().single(w).unwrap();
+        let logical_key = Key::Unidentified(NativeKey::Unidentified);
+        w.write_message(KeyboardInput { key_code, logical_key, state, text: None, repeat: false, window });
+    }
+
+    /// A key down for two frames, then up.
+    fn key(&mut self, key: KeyCode) {
+        self.taps += 1;
+        self.send_key(key, ButtonState::Pressed);
+        self.step(2);
+        self.send_key(key, ButtonState::Released);
+        self.step(1);
+    }
+
+    /// Hold the arrows for this way, and let go of the others.
+    fn steer(&mut self, way: IVec2) {
+        let want: Vec<KeyCode> = [
+            (way.x < 0, KeyCode::ArrowLeft),
+            (way.x > 0, KeyCode::ArrowRight),
+            (way.y < 0, KeyCode::ArrowDown),
+            (way.y > 0, KeyCode::ArrowUp),
+        ]
+        .into_iter()
+        .filter_map(|(on, k)| on.then_some(k))
+        .collect();
+        for k in self.down.clone() {
+            if !want.contains(&k) {
+                self.send_key(k, ButtonState::Released);
+            }
+        }
+        for &k in &want {
+            if !self.down.contains(&k) {
+                self.send_key(k, ButtonState::Pressed);
+            }
+        }
+        self.down = want;
+    }
+
+    /// Go on from something to read: a tap there, or the action key.
+    fn go_on(&mut self, at: Vec2) {
+        if self.keys { self.key(KeyCode::Space) } else { self.tap_ui(at) }
     }
 
     fn view(&self) -> View {
@@ -251,7 +314,7 @@ impl Live {
                         if self.mode() == Mode::Credits {
                             let p = crate::credits::button(&self.view());
                             self.step(5);
-                            self.tap_ui(p);
+                            self.go_on(p);
                         }
                     }
                     if self.mode() == Mode::Credits {
@@ -267,7 +330,7 @@ impl Live {
                         // reported once it is all there, tapped away when the script has checked it
                         Some(Showing::Line { typed, .. }) if !typed || self.heard => {
                             self.heard = false;
-                            self.tap_ui(Vec2::ZERO);
+                            self.go_on(Vec2::ZERO);
                         }
                         Some(Showing::Line { who, text, .. }) => {
                             self.heard = true;
@@ -286,7 +349,7 @@ impl Live {
                     if self.done(action) {
                         return Ok(Event::Done);
                     }
-                    self.approach(action)?;
+                    if self.keys { self.walk_up(action)? } else { self.approach(action)? }
                 }
             }
         }
@@ -294,6 +357,14 @@ impl Live {
 
     /// Pick an answer.
     pub fn choose(&mut self, i: usize) {
+        if self.keys {
+            for _ in 0..i {
+                self.key(KeyCode::ArrowDown);
+            }
+            // the action key is deaf for a moment, so that hurrying a line along picks nothing
+            self.step((crate::keys::DEAF / FRAME) as u32 + 1);
+            return self.key(KeyCode::Space);
+        }
         let p = self.app.world().resource::<Talk>().choice_at(i);
         self.tap_ui(p);
     }
@@ -422,6 +493,179 @@ impl Live {
         Ok(())
     }
 
+    /// With the arrows: walk to where the action key is for the target (or into it: a door, a foe), and press it.
+    fn walk_up(&mut self, action: Do) -> Result<(), String> {
+        let (aim, at, _) = self.target(action)?;
+        let touch = matches!(action, Do::Go(_) | Do::Bump(_));
+        self.tries += 1;
+        if self.tries > TRIES {
+            return Err(format!("walked up to {at:.0} again and again, and nothing comes of it"));
+        }
+        // a door only opens on stepping onto it: off it first
+        if touch && self.feet().distance(at) <= crate::interact::EXIT_RADIUS + 1.0 {
+            let off = self.cells_round(at, 28.0).into_iter().filter(|(_, p)| p.distance(at) > 16.0).map(|(c, _)| c).collect();
+            self.walk_to(off, at, action)?;
+        }
+        let there: Vec<IVec2> = if touch {
+            // a door at the foot of a building is pressed up against: from the nearest open ground
+            let round = (3..8).map(|k| self.cells_round(at, 4.0 * k as f32)).find(|c| !c.is_empty());
+            round.unwrap_or_default().into_iter().map(|(c, _)| c).collect()
+        } else {
+            let w = self.app.world_mut();
+            // something long is looked at from anywhere along it
+            let long = match aim {
+                Aim::Thing(e) => w.get::<ThingSpot>(e).and_then(|t| t.picture).map_or(0.0, |r| r.width() / 2.0),
+                _ => 0.0,
+            };
+            let cells = self.cells_round(at, REACH + long);
+            let ways = move |p: Vec2| face(at - p).as_vec2().normalize_or_zero();
+            self.app
+                .world_mut()
+                .run_system_once(move |t: Targets| {
+                    cells
+                        .iter()
+                        .filter(|(_, p)| t.near(*p, ways(*p)).is_some_and(|g| g.aim == aim && g.at.distance(*p) <= REACH - 3.0))
+                        .map(|(c, _)| *c)
+                        .collect::<Vec<_>>()
+                })
+                .unwrap()
+        };
+        if there.is_empty() {
+            return Err(format!("nowhere to stand where the action key is for {at:.0} ({aim:?})"));
+        }
+        if self.walk_to(there, at, action)? {
+            // something came of the walk itself: the door, or a foe in the way
+            self.acted = touch && self.mode() != Mode::Battle;
+            return Ok(());
+        }
+        if touch {
+            // the last step, onto the spot itself
+            for _ in 0..8 {
+                if self.mode() == Mode::Explore && self.app.world().resource::<StartTalk>().0.is_empty() && !self.done(action) {
+                    let feet = self.feet();
+                    self.steer(face(at - feet));
+                    self.step(1);
+                }
+            }
+            self.steer(IVec2::ZERO);
+            self.step(2);
+            self.acted = self.mode() != Mode::Explore;
+            return Ok(());
+        }
+        // turn to it, and the key if it is what's marked
+        let feet = self.feet();
+        self.steer(face(at - feet));
+        self.step(1);
+        self.steer(IVec2::ZERO);
+        self.step(2);
+        if self.mode() == Mode::Explore && self.app.world().resource::<Nearby>().0.is_some_and(|g| g.aim == aim) {
+            self.key(KeyCode::Space);
+            self.step(2);
+            self.acted = self.mode() != Mode::Explore;
+        }
+        Ok(())
+    }
+
+    /// The walkable cells with their middles within `far` of a point.
+    fn cells_round(&self, at: Vec2, far: f32) -> Vec<(IVec2, Vec2)> {
+        let nav = self.app.world().resource::<NavGrid>();
+        let (min, max) = (nav.cell_at(at - far), nav.cell_at(at + far));
+        (min.y..=max.y)
+            .flat_map(|y| (min.x..=max.x).map(move |x| IVec2::new(x, y)))
+            .map(|c| (c, nav.centre(c)))
+            .filter(|(c, p)| nav.walkable(*c) && p.distance(at) <= far)
+            .collect()
+    }
+
+    /// Walk to the nearest of these cells, holding the arrows, round doors and foes. True if something happened on the way.
+    fn walk_to(&mut self, there: Vec<IVec2>, at: Vec2, action: Do) -> Result<bool, String> {
+        let start = self.frames;
+        let (mut ways, mut planned) = (vec![], 0);
+        let (mut last, mut still) = (self.feet(), 0);
+        let result = loop {
+            if self.mode() != Mode::Explore || !self.app.world().resource::<StartTalk>().0.is_empty() || matches!(action, Do::Go(_)) && self.done(action) {
+                break Ok(true);
+            }
+            let feet = self.feet();
+            let cell = {
+                let nav = self.app.world().resource::<NavGrid>();
+                nav.nearest_walkable(nav.cell_at(feet)).unwrap_or_default()
+            };
+            if there.contains(&cell) {
+                break Ok(false);
+            }
+            let width = self.app.world().resource::<NavGrid>().width;
+            let cost = |ways: &[i32], c: IVec2| ways.get((c.y * width + c.x) as usize).copied().unwrap_or(i32::MAX);
+            // again when off the plan, and now and then, as foes wander
+            if cost(&ways, cell) == i32::MAX || self.frames - planned > 20 {
+                ways = self.plan(&there, cell, at);
+                planned = self.frames;
+                if cost(&ways, cell) == i32::MAX {
+                    break Err(format!("no way on foot to {at:.0}"));
+                }
+            }
+            let nav = self.app.world().resource::<NavGrid>();
+            let next = STEPS
+                .into_iter()
+                .filter(|&d| open(nav, cell, d))
+                .min_by_key(|&d| cost(&ways, cell + d).saturating_add(if d.x != 0 && d.y != 0 { 14 } else { 10 }))
+                .unwrap_or_default();
+            // brushing something, the feet are just outside their cell: back into it first
+            let way = if nav.cell_at(feet) == cell { next } else { face(nav.centre(cell) - feet) };
+            self.steer(way);
+            self.step(1);
+            let now = self.feet();
+            still = if now.distance(last) < 0.2 { still + 1 } else { 0 };
+            last = now;
+            if still > 20 {
+                break Err(format!("the arrows {way} get nowhere, on the way to {at:.0}"));
+            }
+            if (self.frames - start) as f32 * FRAME > 90.0 {
+                break Err(format!("walked and walked, and never got to {at:.0}"));
+            }
+        };
+        self.steer(IVec2::ZERO);
+        self.step(1);
+        result
+    }
+
+    /// How far every cell is from the nearest of `there`, out to `from`: clear of doors and foes if there is a way.
+    fn plan(&mut self, there: &[IVec2], from: IVec2, at: Vec2) -> Vec<i32> {
+        let w = self.app.world_mut();
+        let doors: Vec<Vec2> = w.query::<&ExitSpot>().iter(w).map(|x| Vec2::new(x.exit.x, x.exit.y)).filter(|d| d.distance(at) > 1.0).collect();
+        let foes: Vec<Vec2> = w.query::<&Foe>().iter(w).map(|f| f.feet).filter(|f| f.distance(at) > 1.0).collect();
+        let nav = w.resource::<NavGrid>();
+        let feet = nav.centre(from);
+        let shy = nav.avoiding(&doors, crate::interact::DOOR_KEEP, feet);
+        let mut cost = vec![];
+        for grid in [shy.avoiding(&foes, 36.0, feet), shy.avoiding(&foes, 22.0, feet), shy, nav.clone()] {
+            cost = vec![i32::MAX; (grid.width * grid.height) as usize];
+            let index = |c: IVec2| (c.y * grid.width + c.x) as usize;
+            let mut open_cells = std::collections::BinaryHeap::new();
+            for &c in there.iter().filter(|c| grid.walkable(**c)) {
+                cost[index(c)] = 0;
+                open_cells.push((std::cmp::Reverse(0), c.x, c.y));
+            }
+            while let Some((std::cmp::Reverse(d), x, y)) = open_cells.pop() {
+                let c = IVec2::new(x, y);
+                if c == from {
+                    return cost;
+                }
+                if d > cost[index(c)] {
+                    continue;
+                }
+                for s in STEPS.into_iter().filter(|&s| open(&grid, c, s)) {
+                    let (n, nd) = (c + s, d + if s.x != 0 && s.y != 0 { 14 } else { 10 });
+                    if nd < cost[index(n)] {
+                        cost[index(n)] = nd;
+                        open_cells.push((std::cmp::Reverse(nd), n.x, n.y));
+                    }
+                }
+            }
+        }
+        cost
+    }
+
     /// Whether the walk from `feet` to `to` touches a foe.
     fn bumps_into_foe(&mut self, feet: Vec2, to: Vec2) -> bool {
         let w = self.app.world_mut();
@@ -484,9 +728,16 @@ impl Live {
             .map(|(_, p)| p)
     }
 
-    /// One tap of a fight: hurry a beat along, aim at a foe, or press a button.
+    /// One tap or key of a fight: hurry a beat along, aim at a foe, or press a button.
     fn fight_on(&mut self, action: Option<Do>) -> Result<(), String> {
         let _ = action;
+        if self.keys {
+            match self.app.world().resource::<Battle>().next_key(&mut self.soaked)? {
+                Some(k) => self.key(k),
+                None => self.step(1),
+            }
+            return Ok(());
+        }
         match self.app.world().resource::<Battle>().next_tap(&mut self.soaked)? {
             Some(p) => self.tap_ui(p),
             None => self.step(1),
@@ -495,11 +746,106 @@ impl Live {
     }
 }
 
+/// The eight ways the arrows walk.
+const STEPS: [IVec2; 8] = [
+    IVec2::new(1, 0), IVec2::new(-1, 0), IVec2::new(0, 1), IVec2::new(0, -1),
+    IVec2::new(1, 1), IVec2::new(1, -1), IVec2::new(-1, 1), IVec2::new(-1, -1),
+];
+
+/// Whether the feet can step this way from a cell, without cutting a corner.
+fn open(nav: &NavGrid, c: IVec2, d: IVec2) -> bool {
+    nav.walkable(c + d) && nav.walkable(c + IVec2::new(d.x, 0)) && nav.walkable(c + IVec2::new(0, d.y))
+}
+
+/// The way of the eight nearest to `d`.
+fn face(d: Vec2) -> IVec2 {
+    let d = d.normalize_or_zero();
+    IVec2::new((d.x * 1.3).round() as i32, (d.y * 1.3).round() as i32)
+}
+
+/// Picking up the keyboard shows its marks, and a tap puts them away. The action key does nothing where nothing is in reach.
+#[test]
+fn the_marks_follow_what_is_in_hand() {
+    use crate::keys::Using;
+    crate::save::storage::clear();
+    let mut live = Live::open(DESKTOP, true);
+    live.start("New game").unwrap();
+    while live.mode() == Mode::Talk {
+        live.key(KeyCode::Space);
+    }
+    let using = |l: &Live| *l.app.world().resource::<Using>();
+    assert_eq!(using(&live), Using::Keys);
+    live.tap(Vec2::new(640.0, 360.0));
+    assert_eq!(using(&live), Using::Finger);
+    live.step(5);
+    assert!(live.app.world().resource::<Nearby>().0.is_none());
+    live.steer(IVec2::X);
+    live.step(1);
+    live.steer(IVec2::ZERO);
+    assert_eq!(using(&live), Using::Keys);
+}
+
+/// A new game over a saved one: the cursor starts on Back, so pressing the key twice loses nothing.
+#[test]
+fn the_key_pressed_twice_keeps_the_saved_game() {
+    crate::save::storage::clear();
+    crate::save::storage::write(0, &crate::runner::Run::save_of(&crate::runner::Run::at("cellar", crate::story::Class::Mage).story)).unwrap();
+    let mut live = Live::open(DESKTOP, true);
+    live.start("New game").unwrap_err();
+    assert_eq!(live.mode(), Mode::Title);
+    assert!(crate::save::read(0).is_some());
+}
+
+/// Every part of a fight on the keyboard: aiming, picking an action (past the ones that can't be used), switching hero,
+/// the help, and a key mashed through the blows that doesn't choose the next move.
+#[test]
+fn a_fight_is_played_with_keys() {
+    use crate::battle::{StartFight, rules::Action};
+    crate::save::storage::clear();
+    let mut at = crate::runner::Run::at("scarecrow", crate::story::Class::Mage);
+    at.story.potions = 0;
+    crate::save::storage::write(0, &crate::runner::Run::save_of(&at.story)).unwrap();
+    let mut live = Live::open(DESKTOP, true);
+    live.start("Continue").unwrap();
+    live.step(5);
+    live.app.world_mut().write_message(StartFight("crows_crops".into()));
+    live.step(20);
+    assert_eq!(live.mode(), Mode::Battle);
+    let picked = |l: &Live| l.app.world().resource::<Battle>().picked();
+    let waiting = |l: &Live| l.app.world().resource::<Battle>().readout().0;
+    while !waiting(&live) {
+        live.key(KeyCode::Space);
+    }
+    // straight after the blows the key is deaf: still our move, nothing played
+    live.key(KeyCode::Space);
+    assert!(waiting(&live), "a key mashed through the blows chose a move");
+    live.step(10);
+    let (foe, action, hero, help) = picked(&live);
+    assert_eq!((action, help), (Some(Action::Attack), false));
+    live.key(KeyCode::ArrowUp);
+    assert_ne!(picked(&live).0, foe, "up aims at another foe");
+    live.key(KeyCode::ArrowDown);
+    assert_eq!(picked(&live).0, foe, "and down back");
+    // no potions: their button at the far end is passed over
+    live.key(KeyCode::KeyA);
+    assert_eq!(picked(&live).1, Some(Action::Guard));
+    live.key(KeyCode::KeyD);
+    assert_eq!(picked(&live).1, Some(Action::Attack));
+    live.key(KeyCode::Tab);
+    assert_ne!(picked(&live).2, hero, "Tab is the other hero's move");
+    live.key(KeyCode::KeyH);
+    assert!(picked(&live).3);
+    live.key(KeyCode::Space);
+    assert!(!picked(&live).3 && waiting(&live), "the key closes the help and plays nothing");
+    live.key(KeyCode::Enter);
+    assert!(!waiting(&live), "the move is played");
+}
+
 /// A finger still down when the last line closes doesn't send the hero walking to where it was.
 #[test]
 fn a_finger_held_past_the_last_line_walks_nowhere() {
     crate::save::storage::clear();
-    let mut live = Live::open(SIDEWAYS);
+    let mut live = Live::open(SIDEWAYS, false);
     live.start("New game").unwrap();
     live.step(5);
     let feet = live.feet();

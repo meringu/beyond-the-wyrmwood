@@ -198,6 +198,25 @@ pub fn button(
     p
 }
 
+/// The keyboard's cursor: a gold frame round what the action key picks.
+pub fn cursor(commands: &mut Commands, parent: Entity, hit: Hit, z: f32) {
+    const THICK: f32 = 2.0;
+    let (at, size) = (hit.at.round() + Vec2::new(-THICK, THICK), hit.size.round() + 2.0 * THICK);
+    for (offset, strip) in [
+        (Vec2::ZERO, Vec2::new(size.x, THICK)),
+        (Vec2::new(0.0, THICK - size.y), Vec2::new(size.x, THICK)),
+        (Vec2::ZERO, Vec2::new(THICK, size.y)),
+        (Vec2::new(size.x - THICK, 0.0), Vec2::new(THICK, size.y)),
+    ] {
+        commands.spawn((
+            Sprite::from_color(GOLD, strip),
+            Anchor::TOP_LEFT,
+            Transform::from_translation((at + offset).extend(z)),
+            ChildOf(parent),
+        ));
+    }
+}
+
 /// What the objective line shows; it's redrawn when this changes.
 type HudKey = (String, i32, i32, i32, View, bool);
 

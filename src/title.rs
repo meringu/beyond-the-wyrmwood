@@ -4,6 +4,7 @@
 
 use crate::Mode;
 use crate::font::{self, Font};
+use crate::keys::{Keys, Using};
 use crate::map::GoTo;
 use crate::player::PointerInput;
 use crate::screen::GameCamera;
@@ -34,6 +35,8 @@ enum Choice {
 pub struct Title {
     has_save: bool,
     confirming: bool,
+    /// The button the action key presses.
+    cursor: usize,
     buttons: Vec<(Hit, Choice)>,
     dirty: bool,
     /// Files preloaded so far, of how many (src/preload.rs); the buttons wait for all of them.
@@ -53,7 +56,14 @@ impl Title {
         Some(hit.at + Vec2::new(hit.size.x, -hit.size.y) / 2.0)
     }
 
-    /// The choices on screen, first is what Enter picks.
+    /// How far down the cursor has to go for the button that says `label`.
+    #[cfg(test)]
+    pub fn steps_to(&self, label: &str) -> Option<i32> {
+        self.button(label)?;
+        Some(self.choices().iter().position(|(_, l)| *l == label)? as i32 - self.cursor as i32)
+    }
+
+    /// The choices on screen.
     fn choices(&self) -> Vec<(Choice, &'static str)> {
         if !self.ready() {
             vec![]
@@ -93,6 +103,7 @@ impl Plugin for TitlePlugin {
 fn back(mut title: ResMut<Title>) {
     title.has_save = crate::save::has_save();
     title.confirming = false;
+    title.cursor = 0;
     title.dirty = true;
 }
 
@@ -105,10 +116,12 @@ fn draw(
     asset_server: Res<AssetServer>,
     root: Single<Entity, With<UiRoot>>,
     old: Query<Entity, With<TitleView>>,
-    mut last_view: Local<Option<View>>,
+    using: Res<Using>,
+    mut last: Local<Option<(View, bool)>>,
 ) {
-    if *last_view != Some(*view) {
-        *last_view = Some(*view);
+    let now = Some((*view, using.keys()));
+    if *last != now {
+        *last = now;
         title.dirty = true;
     }
     if !title.dirty {
@@ -211,9 +224,12 @@ fn draw(
         ui::bar(&mut commands, p, Vec2::new(6.0, -14.0), w - 12.0, done as f32 / total.max(1) as f32, ui::GOLD);
         return;
     }
-    for (choice, label) in title.choices() {
+    for (i, (choice, label)) in title.choices().into_iter().enumerate() {
         let hit = Hit { at: Vec2::new(-BUTTON.x / 2.0, y), size: BUTTON };
         ui::button(&mut commands, &font, holder, hit, label, ui::BONE);
+        if using.keys() && i == title.cursor {
+            ui::cursor(&mut commands, holder, hit, 3.0);
+        }
         title.buttons.push((hit, choice));
         y -= BUTTON.y + 6.0;
     }
@@ -223,7 +239,7 @@ fn draw(
 fn input(
     pointer: PointerInput,
     camera: Single<&Camera, With<GameCamera>>,
-    keys: Res<ButtonInput<KeyCode>>,
+    keys: Keys,
     view: Res<View>,
     mut title: ResMut<Title>,
     mut story: ResMut<Story>,
@@ -234,21 +250,30 @@ fn input(
 ) {
     let tapped = ui::tapped(&pointer, &camera, &view)
         .and_then(|p| title.buttons.iter().find(|(h, _)| h.contains(p)).map(|(_, c)| *c));
-    let key = keys
-        .any_just_pressed([KeyCode::Enter, KeyCode::Space])
-        .then(|| title.choices().first().map(|(c, _)| *c))
-        .flatten();
+    let choices = title.choices();
+    let step = keys.step();
+    if !choices.is_empty() && step != IVec2::ZERO {
+        title.cursor = (title.cursor as i32 + step.x - step.y).rem_euclid(choices.len() as i32) as usize;
+        title.dirty = true;
+    }
+    let key = if keys.act() {
+        choices.get(title.cursor).map(|(c, _)| *c)
+    } else {
+        (keys.just(KeyCode::Escape) && title.confirming).then_some(Choice::Back)
+    };
     let Some(choice) = tapped.or(key) else {
         return;
     };
     match choice {
         Choice::New if title.has_save => {
             title.confirming = true;
+            title.cursor = 1; // on Back: a second press of the key mustn't lose a game
             title.dirty = true;
             return;
         }
         Choice::Back => {
             title.confirming = false;
+            title.cursor = 0;
             title.dirty = true;
             return;
         }

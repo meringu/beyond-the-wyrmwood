@@ -4,6 +4,7 @@ pub mod debug;
 pub mod follow;
 pub mod font;
 pub mod interact;
+pub mod keys;
 pub mod map;
 pub mod music;
 pub mod nav;
@@ -21,7 +22,7 @@ pub mod title;
 pub mod ui;
 pub mod z;
 
-/// What the player's taps are doing: choosing on the title screen, walking about, talking, or fighting.
+/// What the player's taps and keys are doing: choosing on the title screen, walking about, talking, or fighting.
 #[derive(States, Default, Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Mode {
     #[default]
@@ -74,7 +75,7 @@ impl Plugin for GamePlugins {
             z::ZPlugin,
         ))
         .add_plugins((
-            font::FontPlugin,
+            (font::FontPlugin, keys::KeysPlugin),
             ui::UiPlugin,
             talk::TalkPlugin,
             interact::InteractPlugin,

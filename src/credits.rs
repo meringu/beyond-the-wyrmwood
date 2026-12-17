@@ -3,6 +3,7 @@
 
 use crate::Mode;
 use crate::font::{self, Font};
+use crate::keys::{Keys, Using};
 use crate::player::PointerInput;
 use crate::screen::GameCamera;
 use crate::story::{ENDINGS, Story};
@@ -25,7 +26,8 @@ struct Roll {
     up: f32,
     /// How far they go: the last line in the middle of the screen.
     end: f32,
-    seen: Option<View>,
+    /// What it was drawn for.
+    seen: Option<(View, bool)>,
     button: Option<Hit>,
 }
 
@@ -99,14 +101,16 @@ fn draw(
     story: Res<Story>,
     font: Res<Font>,
     view: Res<View>,
+    using: Res<Using>,
     assets: Res<AssetServer>,
     root: Single<Entity, With<UiRoot>>,
     old: Query<Entity, With<CreditsView>>,
 ) {
-    if roll.seen == Some(*view) {
+    let now = Some((*view, using.keys()));
+    if roll.seen == now {
         return;
     }
-    roll.seen = Some(*view);
+    roll.seen = now;
     for e in &old {
         commands.entity(e).despawn();
     }
@@ -139,6 +143,9 @@ fn draw(
     roll.button = Some(hit);
     if roll.up >= roll.end {
         ui::button(&mut commands, &font, holder, hit, "Back to the title", ui::BONE);
+        if using.keys() {
+            ui::cursor(&mut commands, holder, hit, 3.0);
+        }
     }
 }
 
@@ -159,13 +166,13 @@ fn roll(time: Res<Time>, mut roll: ResMut<Roll>, mut words: Query<&mut Transform
 fn input(
     pointer: PointerInput,
     camera: Single<&Camera, With<GameCamera>>,
-    keys: Res<ButtonInput<KeyCode>>,
+    keys: Keys,
     view: Res<View>,
     mut roll: ResMut<Roll>,
     mut mode: ResMut<NextState<Mode>>,
 ) {
     let tap = ui::tapped(&pointer, &camera, &view);
-    let key = keys.any_just_pressed([KeyCode::Enter, KeyCode::Space]);
+    let key = keys.act();
     if tap.is_none() && !key {
         return;
     }

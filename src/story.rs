@@ -1074,7 +1074,7 @@ impl Story {
                 Step::Set("fields_seen"),
                 line("Hearthvale Fields. Crops, cows, crows. Everything a field should have, and slightly more."),
                 say("Pip", "Mind the crows. And the rats. And the cows, a bit. They stare."),
-                line("Pip fights beside you now. Tap a foe to fight it, or walk round it."),
+                line("Pip fights beside you now. Walk into a foe to fight it, or go round it."),
                 Step::Goal,
             ],
             "woods" if !self.has("woods_seen") => vec![
@@ -1087,7 +1087,7 @@ impl Story {
             "cellar" if self.has("rats_quest") && !self.has("cellar_seen") => vec![
                 Step::Set("cellar_seen"),
                 line("It smells of old cheese and ambition. Something squeaks in a very regal way."),
-                line("Walk into a rat, or tap it, to fight. You can rest on Mum's stew upstairs."),
+                line("Walk into a rat to fight it. You can rest on Mum's stew upstairs."),
             ],
             _ => vec![],
         }
@@ -1481,7 +1481,7 @@ impl Story {
             return vec![say("Farmer Dunn", "Bess is mooing again. Mostly in the right order.")];
         }
         if self.has("tonic") {
-            return vec![say("Farmer Dunn", "Is that the vet's tonic? Give it to Bess, she's just there. Tap her.")];
+            return vec![say("Farmer Dunn", "Is that the vet's tonic? Give it to Bess, she's just there.")];
         }
         vec![say("Farmer Dunn", "Did you find the vet? East road, past my barn. Listen to her. Hmmmmm.")]
     }
@@ -2392,7 +2392,7 @@ impl Story {
             s.push(say("Bram", "Out with Pip again? Mind how you go. And never go near the Wyrmwood."));
             s.push(say("Bram", "...I'll tell you why one day. Not today."));
         } else {
-            s.push(say("Bram", "Your bed's made, if you need a rest. Tap it."));
+            s.push(say("Bram", "Your bed's made, if you need a rest."));
         }
         s
     }
@@ -2479,7 +2479,7 @@ impl Story {
             return vec![say("Pip", "Today's your naming day! Go and see Elder Wenna. Her lodge is the round one past the teepees.")];
         }
         if !self.has("dummy") {
-            return vec![say("Pip", "{name}? Nice. Now hit the dummy. Tap it! I'll watch. Rivals watch each other.")];
+            return vec![say("Pip", "{name}? Nice. Now go and hit the dummy! I'll watch. Rivals watch each other.")];
         }
         vec![
             say("Pip", "The quest board's in the square. Proper jobs, now you've got a name."),

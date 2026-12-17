@@ -5,7 +5,8 @@ hold them in balance.
 
 ## Pillars
 
-1. **Plays with one thumb.** Everything works with a tap, on a phone held either way up. Mouse and keyboard are a bonus.
+1. **Plays with one thumb.** Everything works with a tap, on a phone held either way up. The whole game also plays with a mouse,
+   or with the keyboard alone.
 2. **Fights you have to think about.** Foes show what they are about to do. Fights are lost through bad choices, never slow
    thumbs.
 3. **Nothing is wasted on the way.** No random fights, no crafting, no game over. The goal line always says what to do next.
@@ -23,7 +24,7 @@ hold them in balance.
 
 ## Walking and tapping
 
-- Tap or hold to walk there. The hero finds the shortest way round things. Arrow keys and WASD work too.
+- Tap or hold to walk there. The hero finds the shortest way round things. On a keyboard, see [below](#on-a-keyboard).
 - **What you see is what you tap.** A person, thing, door or foe takes taps over its whole picture, with a few pixels to spare for a finger. Where
   pictures overlap, the one tapped nearest its middle wins.
 - A tap on someone walks to the near side of them, across a counter if need be, and talks.
@@ -35,6 +36,24 @@ hold them in balance.
 - Notes ("New goal", gold) are shown one at a time, below the HUD.
 - Anything to read waits for a tap: talk, and the line a fight opens with. Only blows being struck go by on a timer, and a tap
   hurries them.
+
+## On a keyboard
+
+| Key | On the map | In a talk | In a fight | On the title |
+|---|---|---|---|---|
+| Arrows, WASD | Walk | Pick an answer | Left, right: action. Up, down: foe | Pick a button |
+| Space, Enter, E | Talk, look or fight what is marked | Go on, answer | Go on, do it | Press it |
+| 1 to 6 | | That answer | That action | |
+| Tab | | | Swap hero | |
+| H | | | Help | |
+
+- The nearest person, thing or foe in reach has a **Space** mark over it. What the hero faces goes before what is a little nearer.
+- **Talking and looking take the key**, so walking past somebody starts nothing. Doors and foes work by walking into them.
+- A gold frame shows what the key would pick. It passes over actions that can't be used.
+- The marks come with the first key and go with the next tap or click. Fight prompts say tap, click or the key to press. Story lines name none
+  of them.
+- Just after a choice or a hero's move comes up the action key does nothing for a moment, so hurrying along never picks by accident. New game over
+  a saved one starts on Back.
 
 ## Fights
 

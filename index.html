@@ -126,6 +126,8 @@
                 button.removeAttribute("popovertarget");
                 button.addEventListener("click", async () => {
                     await document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+                    // the keys go to the game again, not to this button
+                    document.querySelector("canvas")?.focus();
                 });
             } else if (!/iPhone|iPod/.test(navigator.userAgent)) {
                 // no Fullscreen API and no Add to Home Screen advice to give

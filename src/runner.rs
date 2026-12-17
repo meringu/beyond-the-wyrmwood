@@ -127,6 +127,8 @@ pub struct Run {
     live: Option<Live>,
     /// The way the phone is held, for the live game.
     held: Vec2,
+    /// Played with the keyboard instead of taps.
+    keys: bool,
     /// Begin the live game at this checkpoint (the scripts up to it are skipped, its story worked out).
     from: Option<String>,
 }
@@ -151,6 +153,7 @@ impl Run {
             stopped: false,
             live: None,
             held: SIDEWAYS,
+            keys: false,
             from: None,
         };
         // what the title's New game does: the first map's words on arriving
@@ -198,9 +201,9 @@ impl Run {
         run
     }
 
-    /// The whole story played by taps in the real game, from the title's New game, or from a checkpoint's save with
+    /// The whole story played by taps (or keys) in the real game, from the title's New game, or from a checkpoint's save with
     /// Continue.
-    pub fn by_taps(class: Class, held: Vec2, from: Option<&str>) -> Self {
+    pub fn by_hand(class: Class, held: Vec2, keys: bool, from: Option<&str>) -> Self {
         crate::save::storage::clear();
         let mut run = match from {
             Some(name) => {
@@ -210,7 +213,7 @@ impl Run {
             }
             None => Run::new(class),
         };
-        run.held = held;
+        (run.held, run.keys) = (held, keys);
         run.checkpoints.clear();
         if let Some(name) = from {
             run.stopped = true;
@@ -230,7 +233,7 @@ impl Run {
     /// Open the game at the title, start it with this button, and see through whatever is said.
     fn open_game(&mut self, button: &str) {
         let (frames, taps) = self.live.take().map_or((0, 0), |l| (l.frames, l.taps));
-        let mut live = Live::open(self.held);
+        let mut live = Live::open(self.held, self.keys);
         (live.frames, live.taps) = (live.frames + frames, live.taps + taps);
         live.begin();
         if let Err(e) = live.start(button) {
@@ -1082,12 +1085,21 @@ mod tests {
     /// talking and fighting, with the phone held this way. `FROM=<checkpoint>` starts from there instead, for trying a
     /// fix without playing up to it.
     fn by_taps(class: Class, held: Vec2) {
+        by_hand(class, held, false);
+    }
+
+    /// The same with the keyboard alone, in a desktop's window.
+    fn by_keys(class: Class) {
+        by_hand(class, crate::live::DESKTOP, true);
+    }
+
+    fn by_hand(class: Class, held: Vec2, keys: bool) {
         let t = std::time::Instant::now();
         let from = std::env::var("FROM").ok();
-        let mut run = Run::by_taps(class, held, from.as_deref());
+        let mut run = Run::by_hand(class, held, keys, from.as_deref());
         assert!(run.story.has("seen_open") && run.story.has("seen_free"), "{class:?}: the game wasn't finished");
         let live = run.live.as_mut().unwrap();
-        println!("{class:?} {held}: {:.0} minutes of play, {} taps, in {:.1} s", live.seconds() / 60.0, live.taps, t.elapsed().as_secs_f32());
+        println!("{class:?} {held}: {:.0} minutes of play, {} {}, in {:.1} s", live.seconds() / 60.0, live.taps, if keys { "keys" } else { "taps" }, t.elapsed().as_secs_f32());
     }
 
     #[test]
@@ -1103,6 +1115,16 @@ mod tests {
     #[test]
     fn the_game_is_finished_by_taps_as_a_rogue() {
         by_taps(Class::Rogue, SIDEWAYS);
+    }
+
+    #[test]
+    fn the_game_is_finished_by_keys() {
+        by_keys(Class::Mage);
+    }
+
+    #[test]
+    fn the_game_is_finished_by_keys_as_a_rogue() {
+        by_keys(Class::Rogue);
     }
 
     /// Checkpoints are where runs start from: a run from one goes on the same as the whole story did.

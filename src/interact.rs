@@ -1,13 +1,17 @@
 //! What a tap is aimed at: a person to talk to, something to look at, a door or a foe. The hero walks there
-//! and acts on arrival. Doors and foes also work by walking into them.
+//! and acts on arrival. Doors and foes also work by walking into them. On a keyboard, the person, thing or foe in reach
+//! that the hero faces is marked, and the action key does what a tap on it does.
 
 use crate::Mode;
 use crate::battle::StartFight;
+use crate::font::{self, Font};
+use crate::keys::{Keys, Using};
 use crate::map::{CurrentMap, ExitSpot, Foe, GoTo, Npc, ThingSpot, face_towards};
 use crate::nav::NavGrid;
 use crate::player::{FEET, Player, Route};
 use crate::story::Story;
 use crate::talk::StartTalk;
+use crate::ui;
 use bevy::{ecs::system::SystemParam, prelude::*};
 
 /// How close the hero must be to talk to someone or look at something.
@@ -20,6 +24,8 @@ pub const EXIT_RADIUS: f32 = 9.0;
 const FINGER: f32 = 4.0;
 /// Walks keep this far from doors they aren't going through.
 pub const DOOR_KEEP: f32 = EXIT_RADIUS + 2.0;
+/// Facing something makes up for it being this much further away than something else in reach.
+const FACED: f32 = 12.0;
 /// Touching a foe starts its fight.
 pub const FOE_RADIUS: f32 = 14.0;
 
@@ -106,12 +112,7 @@ impl Targets<'_, '_> {
             .filter_map(|(e, t)| fit(t).map(|f| (e, t, f)))
             .min_by(|a, b| a.2.total_cmp(&b.2));
         let look = thing.map(|(e, t, f)| {
-            // something long (the ring's window) is looked at from the part of it that was tapped
-            let at = match t.picture {
-                Some(r) if r.width() > 160.0 => Vec2::new(p.x.clamp(r.min.x + 24.0, r.max.x - 24.0), t.at.y),
-                _ => t.at,
-            };
-            (Goal { aim: Aim::Thing(e), at }, f)
+            (Goal { aim: Aim::Thing(e), at: spot_of(t, p.x) }, f)
         });
         if let Some((goal, _)) = look.filter(|(_, f)| *f <= 24.0) {
             return Some(goal);
@@ -124,19 +125,123 @@ impl Targets<'_, '_> {
         }
         look.map(|(goal, _)| goal)
     }
+
+    /// What the action key is for, with the hero's feet here and facing this way: the nearest person, thing or foe in
+    /// reach, the one faced before one a little nearer.
+    pub fn near(&self, feet: Vec2, facing: Vec2) -> Option<Goal> {
+        let people = self
+            .people
+            .iter()
+            .filter(|(_, n)| !Story::overlay(&n.name))
+            .map(|(e, n)| Goal { aim: Aim::Person(e), at: n.feet });
+        let things = self
+            .things
+            .iter()
+            .filter(|(_, t)| self.story.tappable(&t.name))
+            .map(|(e, t)| Goal { aim: Aim::Thing(e), at: spot_of(t, feet.x) });
+        let foes = self.foes.iter().map(|(e, f)| Goal { aim: Aim::Foe(e), at: f.feet });
+        let far = |g: &Goal| g.at.distance(feet) - FACED * facing.dot((g.at - feet).normalize_or_zero());
+        people.chain(things).chain(foes).filter(|g| g.at.distance(feet) <= REACH).min_by(|a, b| far(a).total_cmp(&far(b)))
+    }
+
+    /// Where the mark over something goes: above a head, or the top of a picture that isn't too tall.
+    fn over(&self, goal: Goal) -> Vec2 {
+        let head = |feet: Vec2, width: f32| feet + Vec2::new(0.0, 32.0 + (width - 32.0).max(0.0) / 2.0);
+        match goal.aim {
+            Aim::Person(e) => self.people.get(e).map(|(_, n)| head(n.feet, n.width)),
+            Aim::Foe(e) => self.foes.get(e).map(|(_, f)| head(f.feet, f.width)),
+            Aim::Thing(e) => self.things.get(e).map(|(_, t)| {
+                let top = t.picture.map_or(goal.at.y, |r| r.max.y);
+                Vec2::new(goal.at.x, top.clamp(goal.at.y + 10.0, goal.at.y + 44.0))
+            }),
+            Aim::Exit(_) => Ok(goal.at),
+        }
+        .unwrap_or(goal.at)
+    }
 }
+
+/// Where something is looked at from: something long (the ring's window) from the part of it at `x`.
+fn spot_of(t: &ThingSpot, x: f32) -> Vec2 {
+    match t.picture {
+        Some(r) if r.width() > 160.0 => Vec2::new(x.clamp(r.min.x + 24.0, r.max.x - 24.0), t.at.y),
+        _ => t.at,
+    }
+}
+
+/// What the action key is for now, on a keyboard.
+#[derive(Resource, Default)]
+pub struct Nearby(pub Option<Goal>);
+
+/// The mark over it, and what it was drawn for.
+#[derive(Component)]
+struct Mark(Aim);
 
 pub struct InteractPlugin;
 
 impl Plugin for InteractPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
+        app.init_resource::<Nearby>().add_systems(
             Update,
-            (arrive, step_on)
+            (act, arrive, step_on)
                 .chain()
                 .after(crate::player::Walked)
                 .run_if(in_state(Mode::Explore)),
         );
+        app.add_systems(Update, mark.after(step_on));
+    }
+}
+
+/// The action key: as if what is marked had been tapped and walked up to.
+fn act(
+    keys: Keys,
+    using: Res<Using>,
+    targets: Targets,
+    player: Single<(&Transform, &mut Route), With<Player>>,
+    mut nearby: ResMut<Nearby>,
+) {
+    let (transform, mut route) = player.into_inner();
+    let feet = transform.translation.truncate() + FEET;
+    nearby.0 = using.keys().then(|| targets.near(feet, route.facing)).flatten();
+    if keys.act() && nearby.0.is_some() {
+        route.points.clear();
+        route.goal = nearby.0;
+    }
+}
+
+/// Keep the mark over what the action key is for: the key's name, bobbing.
+#[allow(clippy::too_many_arguments)]
+fn mark(
+    mut commands: Commands,
+    time: Res<Time>,
+    font: Res<Font>,
+    mode: Res<State<Mode>>,
+    using: Res<Using>,
+    nearby: Res<Nearby>,
+    targets: Targets,
+    mut marks: Query<(Entity, &Mark, &mut Transform)>,
+) {
+    let goal = nearby.0.filter(|_| *mode.get() == Mode::Explore && using.keys());
+    let label = "Space";
+    let size = Vec2::new(font::width(label) + 8.0, 13.0);
+    let at = goal.map(|g| {
+        let bob = ((time.elapsed_secs() * 2.0) as i32 % 2) as f32;
+        // over the map, under the interface
+        (targets.over(g) + Vec2::new(-size.x / 2.0, size.y + bob)).round().extend(400.0)
+    });
+    let mut there = false;
+    for (e, m, mut t) in &mut marks {
+        match at {
+            Some(at) if goal.is_some_and(|g| g.aim == m.0) => {
+                t.translation = at;
+                there = true;
+            }
+            _ => commands.entity(e).despawn(),
+        }
+    }
+    if let (Some(goal), Some(at), false) = (goal, at, there) {
+        let holder = commands.spawn((Mark(goal.aim), Transform::from_translation(at), Visibility::default())).id();
+        let p = ui::panel_edged(&mut commands, holder, Vec2::ZERO, size, 0.0, ui::GOLD);
+        font.spawn(&mut commands, p, label, Vec2::new(4.0, -3.0), ui::GOLD, None);
     }
 }
 
@@ -376,6 +481,54 @@ mod tests {
             }
         }
         assert!(wrong.is_empty(), "{}", wrong.into_iter().collect::<Vec<_>>().join("\n"));
+    }
+
+    /// Everything to talk to, look at or fight, at every checkpoint, can be had with the action key: somewhere the hero can
+    /// walk to, facing it, it is what is marked, however close together things stand.
+    #[test]
+    fn the_action_key_gets_everything() {
+        use crate::{runner::Run, story::Class};
+        use bevy::ecs::system::SystemState;
+        let mut wrong = std::collections::BTreeSet::new();
+        for c in &Run::whole_story(Class::Mage).checkpoints {
+            let (story, name) = (c.story.clone(), c.story.map.clone());
+            let map = crate::map::get(&name);
+            let mut app = App::new();
+            app.add_plugins((MinimalPlugins, AssetPlugin::default())).init_asset::<Image>().insert_resource(story.clone());
+            let world = app.world_mut();
+            let mut spawn = SystemState::<(Commands, Res<AssetServer>)>::new(world);
+            {
+                let (mut commands, assets) = spawn.get_mut(world).unwrap();
+                let mut nav = NavGrid::for_size(Vec2::new(map.width, map.height));
+                crate::map::objects::spawn(&mut commands, &assets, &mut nav, &name, map, &story);
+            }
+            spawn.apply(world);
+            let mut nav = NavGrid::for_size(Vec2::new(map.width, map.height));
+            crate::map::objects::block(map, &mut nav, &|who| story.present(&name, who));
+            let mut state = SystemState::<(Targets, Query<&Npc>, Query<&Foe>, Query<&ThingSpot>)>::new(world);
+            let (targets, npcs, foes, things) = state.get(world).unwrap();
+            let mut left: Vec<(Aim, Vec2, String)> = vec![];
+            left.extend(targets.people.iter().filter(|(_, n)| !Story::overlay(&n.name)).map(|(e, n)| (Aim::Person(e), n.feet, n.name.clone())));
+            left.extend(targets.things.iter().filter(|(_, t)| story.tappable(&t.name)).map(|(e, t)| (Aim::Thing(e), t.at, t.name.clone())));
+            left.extend(targets.foes.iter().map(|(e, f)| (Aim::Foe(e), f.feet, f.id.clone())));
+            assert_eq!(left.len(), npcs.iter().filter(|n| !Story::overlay(&n.name)).count() + foes.iter().count() + things.iter().filter(|t| story.tappable(&t.name)).count());
+            // where the hero can walk to
+            let mut seen = std::collections::HashSet::new();
+            let mut open: Vec<IVec2> = nav.nearest_walkable(nav.cell_at(Vec2::from_array(map.spawn))).into_iter().collect();
+            while let Some(cell) = open.pop() {
+                if nav.walkable(cell) && seen.insert(cell) {
+                    open.extend([IVec2::X, IVec2::NEG_X, IVec2::Y, IVec2::NEG_Y].map(|d| cell + d));
+                }
+            }
+            for &cell in &seen {
+                let feet = nav.centre(cell);
+                left.retain(|(aim, at, _)| {
+                    at.distance(feet) > REACH || targets.near(feet, (*at - feet).normalize_or_zero()).is_none_or(|g| g.aim != *aim)
+                });
+            }
+            wrong.extend(left.into_iter().map(|(_, at, what)| format!("{name} at {}: {what} at {at}", c.name)));
+        }
+        assert!(wrong.is_empty(), "the action key never gets:\n{}", wrong.into_iter().collect::<Vec<_>>().join("\n"));
     }
 
     /// Every open door, at every checkpoint, goes through when its picture is tapped, also by a hero already standing on
