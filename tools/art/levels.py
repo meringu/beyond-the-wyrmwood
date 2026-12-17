@@ -46,9 +46,10 @@ def foot(n, s, x, b):
     return x + x0, b - depth, x + x1 + 1, b
 
 
-FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole", "floor_plate", "wall_face", "dome_view", "hatch", "vats_hatch", "glow_pipe", "glow_pipe_up", "glow_pipe_end", "road_fire", "row_mark", "drain", "dais", "straw_bed", "mushroom_ring", "mushroom_ring_east"}
-scenes.WALKABLE |= FLAT | {"spire_base"}  # flat things lie on the floor: walked over, drawn into the ground
-FOOT_DEPTH = {"dome_out": 84, "spire_base": 100, "dome_wall": 4, "ladder": 4, "bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
+FLAT = {"bedroll", "shaft", "gate", "jetty", "wharf", "bridge", "lily_pads", "flowers", "rug", "furs", "trapdoor", "stairs", "mat", "window", "banner", "rat_hole", "floor_plate", "wall_face", "dome_view", "hatch", "vats_hatch", "glow_pipe", "glow_pipe_up", "glow_pipe_end", "row_mark", "drain", "dais", "straw_bed", "mushroom_ring", "mushroom_ring_east"}
+ROAD_FIRES = {"fire_west", "fire_east", "fire_north"}  # they shut a road: nobody walks through them
+scenes.WALKABLE |= FLAT | ROAD_FIRES | {"spire_base"}  # flat things lie on the floor: walked over, drawn into the ground
+FOOT_DEPTH = {"fire_west": 56, "fire_east": 56, "fire_north": 56, "dome_out": 84, "spire_base": 100, "dome_wall": 4, "ladder": 4, "bed": 24, "bar": 14, "desk": 14, "fireplace": 12, "forge": 16, "dresser": 10, "bookshelf": 10,
               "weapon_rack": 6, "kegs": 12, "table": 14, "inn_table": 14}
 
 
@@ -129,8 +130,11 @@ def layout_problems(level):
         if near & lane_cells:
             problems.append(f"{n} stands on or next to a road at ({x}, {y})")
     # a road is walkable all along: at every vertex but its ends, at least two of the four cells round it are free
+    fires = [foot(n, spr, x, b) for n, spr, x, b in s.objects if n in ROAD_FIRES]
     for verts, ends in lanes:
         for x, y in sorted(verts):
+            if any(f[0] - CELL <= x * CELL <= f[2] + CELL and f[1] - CELL <= y * CELL <= f[3] + CELL for f in fires):
+                continue   # shut on purpose
             if min(abs(x - ex) + abs(y - ey) for ex, ey in ends) <= 1 or not (0 < x < cols and 0 < y < rows):
                 continue
             if sum(free((x + i, y + j)) for i in (-1, 0) for j in (-1, 0)) < 2:
@@ -270,8 +274,9 @@ def _burning(s, hv, pond, st):
         s.put(n, hv(n), x, b)
     for x, b in ((108, 172), (268, 182), (654, 178), (772, 186), (728, 448)):
         s.put("smoke", hv("smoke"), x, b)
-    for x, b in ((TOWN_COLS * CELL - 68, STREET * CELL + 36), (-4, STREET * CELL + 36), (33 * CELL - 28, 66)):   # the three roads out, shut
-        s.put("road_fire", hv("road_fire"), x, b)
+    for n, x, b in (("fire_east", TOWN_COLS * CELL - 68, STREET * CELL + 36), ("fire_west", -4, STREET * CELL + 36),
+                    ("fire_north", 33 * CELL - 28, 66)):   # the three roads out, shut
+        s.put(n, hv("road_fire"), x, b)
     s.put("purge_drone", hv("purge_drone"), 540, 150)
     people = [("bram_last", "burning/bram_lying.png", 70, 240), ("bram_still", "burning/bram_still.png", 70, 240)]
     things = [("ruin_home", 128, 252), ("ruin_pips_house", 670, 252), ("inn", 288, 252), ("smithy", 784, 252),
@@ -279,7 +284,9 @@ def _burning(s, hv, pond, st):
               ("training_dummy", 352, 424), ("signpost", 576, 348), ("market_stall", 384, 284),
               ("warning_sign", 316, 544)]
     exits = [(x + ex, b - ey, DOORS[n], n) for n, spr, x, b in s.objects if n == "mayors_hall" for ex, ey in ENTRANCES[n]]
-    exits += ROADS
+    # the roads end at the fires (Henry 2026-12-17: you could walk over them): the spot before each says why
+    ends = {"west": (84, STREET * CELL + 8), "east_road": (TOWN_COLS * CELL - 84, STREET * CELL + 8), "north": (33 * CELL + 8, 86)}
+    exits += [(*ends.get(door, (x, y)), to, door) for x, y, to, door in ROADS]
     _woods(s, people, pond, burnt=True)
     level = Level(s, people, spawn=(18 * CELL, TOWN_ROWS * CELL - 24), exits=exits, things=things)
     level.together = {"bram_last", "bram_still"}

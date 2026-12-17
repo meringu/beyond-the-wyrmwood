@@ -260,13 +260,41 @@ mod tests {
         }
     }
 
+    /// Henry 2026-12-17: the fires across the burnt town's roads could be walked over. Nobody walks on the road under one,
+    /// and the spot that says why the road is shut is before the fire, close enough to see it.
+    #[test]
+    fn nobody_walks_through_the_fires_on_the_roads() {
+        let map = get("burning");
+        let nav = grid(map);
+        for (fire, door) in [("fire_west", "west"), ("fire_east", "east_road"), ("fire_north", "north")] {
+            let o = map.objects.iter().find(|o| o.name == fire).expect(fire);
+            let road = get("hearthvale").exits.iter().find(|e| e.door == door).unwrap();
+            let here = map.exits.iter().find(|e| e.door == door).unwrap();
+            let (from, to) = (Vec2::new(here.x, here.y), Vec2::new(road.x, road.y));
+            assert!(nav.walkable(nav.cell_at(from)), "{door}: its spot is in the fire");
+            let nearest = from.clamp(Vec2::new(o.x, o.y), Vec2::new(o.x + o.w, o.y + o.h));
+            assert!(nearest.distance(from) < 24.0, "{door}: its spot is {} px from the fire", nearest.distance(from));
+            for side in [-12.0, 0.0, 12.0] {
+                let side = if door == "north" { Vec2::new(side, 0.0) } else { Vec2::new(0.0, side) };
+                let shut = (0..=40).any(|i| !nav.walkable(nav.cell_at(from.lerp(to, i as f32 / 40.0) + side)));
+                assert!(shut, "{door}: a way through the fire");
+            }
+        }
+    }
+
     /// After the purge every road into Hearthvale leads to the burnt town (`Story::destination`), arriving where it
     /// arrived in the old one: that must be open ground there too, off the door back.
     #[test]
     fn every_road_into_the_town_arrives_on_open_ground_in_the_burnt_town_too() {
         let burnt = get("burning");
         let nav = grid(burnt);
+        let mut story = Story::default();
+        story.flags.insert("ch7_done".into());
+        assert!(story.purged());
         for name in MAP_NAMES {
+            if story.lost(name) {
+                continue; // nobody is there to come back from it, and its road ends in fire
+            }
             for e in get(name).exits.iter().filter(|e| e.to == "hearthvale") {
                 let arrive = Vec2::from_array(e.arrive.expect("arrive"));
                 assert!(nav.walkable(nav.cell_at(arrive)), "{name} -> burning by {}: arrives on a blocked cell", e.door);

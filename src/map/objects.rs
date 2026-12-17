@@ -255,6 +255,10 @@ fn door_picture(door: &str) -> &'static [&'static str] {
         "archive_lift" => &["lift", "lift_down"],
         "surface_lift" => &["lift_up", "hull_hatch"],
         "spire_gate" => &["spire_door"],
+        // the burnt town's roads: tapping the fire across one says why it is shut
+        "west" => &["fire_west"],
+        "east_road" => &["fire_east"],
+        "north" => &["fire_north"],
         _ => &[],
     }
 }
@@ -285,8 +289,9 @@ fn is_picture_of(object: &str, thing: &str) -> bool {
     }
 }
 
-/// Objects that hang in the air: drawn above everything standing, whatever their base.
-const FLYING: [&str; 1] = ["purge_drone"];
+/// Objects that hang in the air: drawn above everything standing, whatever their base. (The smoke over the burnt roofs
+/// too: its base is up at the roof, so someone walking behind the house was drawn in front of it, Henry 2026-12-17.)
+const FLYING: [&str; 2] = ["purge_drone", "smoke"];
 
 fn standing(commands: &mut Commands, asset_server: &AssetServer, sprite: &str, at: Vec2) -> Entity {
     lifted(commands, asset_server, sprite, at, 0.0)
