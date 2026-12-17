@@ -137,6 +137,15 @@ fn follow(
         f.trail = VecDeque::from([beside, me]);
         f.feet = beside;
     }
+    // hiding behind the bush: Pip is at once in the spot the bush hides, whichever way you came, looking at the door
+    if story.hiding(&current.name, me) {
+        f.feet = Vec2::from(crate::story::PIP_HIDES_AT);
+        f.trail = VecDeque::from([f.feet, me]);
+        (f.walked, f.still, f.heading, f.last_me, f.dir) = (0.0, 0.0, Vec2::ZERO, me, "north-west");
+        tf.translation = f.feet.extend(crate::z::depth(f.feet.y));
+        show(SPRITES, "north-west", 0.0, &mut f.shown, &mut sprite, &asset_server, &mut layouts, &mut walk_layout);
+        return;
+    }
     // the trail's newest point slides along with you, so the spot behind you moves smoothly every frame rather
     // than in jumps each time a point is added
     let n = f.trail.len();

@@ -21,22 +21,23 @@ pub const AREA: Area = Area {
         ("Guard", Is::Word),],
 };
 
-/// The hero's and Pip's feet while hiding are on open ground behind the bush: above its base, so the bush is
-/// drawn in front, and clear of its blocking foot, under the leaves from the east and west edges in.
+/// The hero and Pip, hiding, are on open ground, no taller than the bush, and the bush stands between each of them
+/// and every Curator.
 fn hidden_behind_the_bush(story: &crate::story::Story) -> bool {
     let map = crate::map::get("irondoor");
     let bush = map.objects.iter().find(|o| o.name == "hiding_bush").unwrap();
     let me = Vec2::from_array(story.position) + crate::player::FEET;
-    let pip = me + Vec2::new(18.0, 1.0);
     let mut nav = crate::nav::NavGrid::for_size(Vec2::new(map.width, map.height));
     crate::map::block(map, &mut nav, &|_| true);
-    [me, pip].iter().all(|p| {
-        nav.walkable(nav.cell_at(*p))
-            && p.y > bush.y
-            && p.y < bush.y + bush.h * 0.6
-            && p.x > bush.x
-            && p.x < bush.x + bush.w
-    })
+    let in_bush = |p: Vec2| p.x > bush.x && p.x < bush.x + bush.w && p.y > bush.y && p.y < bush.y + bush.h;
+    story.hiding("irondoor", me)
+        && [me, Vec2::from(crate::story::PIP_HIDES_AT)].iter().all(|p| {
+            nav.walkable(nav.cell_at(*p))
+                && p.y + 26.0 < bush.y + bush.h
+                && map.people.iter().filter(|c| ["curator", "guard_1", "guard_2"].contains(&c.name.as_str())).all(|c| {
+                    (0..=100).any(|i| in_bush(p.lerp(Vec2::new(c.x, c.y), i as f32 / 100.0)))
+                })
+        })
 }
 
 fn play(r: &mut Run) {

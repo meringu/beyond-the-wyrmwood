@@ -104,8 +104,10 @@ impl Default for Story {
     }
 }
 
-/// Where the hero's feet are while hiding in the Iron Door clearing's bush (Pip stands beside, to the east).
-pub const HIDE_AT: (f32, f32) = (410.0, 213.0);
+/// Where the hero's and Pip's feet are while hiding in the Iron Door clearing: south-east of the bush, so that it
+/// stands between them and the Curators at the door (Henry 2026-12-17: Pip hid "right in front of the curators").
+pub const HIDE_AT: (f32, f32) = (411.0, 188.0);
+pub const PIP_HIDES_AT: (f32, f32) = (429.0, 188.0);
 
 /// One beat of a conversation.
 pub enum Step {
@@ -751,6 +753,11 @@ impl Story {
     /// pop into the room when the talk ends).
     pub fn pip_along(&self, map: &str) -> bool {
         self.has("pip_joined") && !(map == "home" && self.has("pip_duel"))
+    }
+
+    /// Whether the hero, feet here, is hiding behind the bush at the Iron Door (Pip has a place of their own there).
+    pub fn hiding(&self, map: &str, feet: Vec2) -> bool {
+        map == "irondoor" && self.has("door_watched") && feet.distance(Vec2::from(HIDE_AT)) < 3.0
     }
 
     /// Whether something that can move (a map's `animations`) is moving now: the mill wheel and the millstones
@@ -2866,9 +2873,9 @@ impl Story {
                 line("A round bush as big as a cart. Two people could crouch behind it. You don't need to yet."),
             ],
             ("irondoor", "hiding_bush") if !self.has("curators_out") => vec![
-                // behind the bush from the camera (feet above its base, so it is drawn in front), clear of its foot
+                // the bush between you and the door, clear of its foot
                 Step::Place(HIDE_AT.0, HIDE_AT.1),
-                line("You and Pip crouch behind the bush, heads just over the leaves. The door grinds open."),
+                line("You and Pip crouch behind the bush, heads below the top of the leaves. The door grinds open."),
                 Step::Set("curators_out"),
                 Step::Recast,
                 line("Three figures walk out of it. Blue skin, red eyes, a white robe on one, grey armour on the other two. The guards carry rods that glow teal at the tip."),

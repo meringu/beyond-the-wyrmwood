@@ -309,15 +309,19 @@ fn walk(
     velocity.linear = wanted;
 }
 
+#[allow(clippy::too_many_arguments)]
 fn animate(
     time: Res<Time>,
     asset_server: Res<AssetServer>,
     mut layouts: ResMut<Assets<TextureAtlasLayout>>,
     mut walk_layout: Local<Option<Handle<TextureAtlasLayout>>>,
-    player: Single<(&Velocity, &Children), With<Player>>,
+    story: Res<crate::story::Story>,
+    current: Res<crate::map::CurrentMap>,
+    player: Single<(&Velocity, &Children, &Transform), With<Player>>,
     mut sprites: Query<(&mut Pose, &mut Sprite)>,
 ) {
-    let (velocity, children) = player.into_inner();
+    let (velocity, children, at) = player.into_inner();
+    let hiding = story.hiding(&current.name, at.translation.truncate() + FEET);
     let velocity = velocity.linear;
     for &child in children {
         let Ok((mut pose, mut sprite)) = sprites.get_mut(child) else {
@@ -328,6 +332,9 @@ fn animate(
             pose.walked += time.delta_secs();
         } else {
             pose.walked = 0.0;
+            if hiding {
+                pose.dir = "north-west"; // peeping at the door
+            }
         }
         let (dir, walked) = (pose.dir, pose.walked);
         crate::follow::show(SPRITES, dir, walked, &mut pose.shown, &mut sprite, &asset_server, &mut layouts, &mut walk_layout);

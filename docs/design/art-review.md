@@ -199,3 +199,4 @@ Run `python3 tools/art/review.py /tmp/rv` and look at every sheet; then look at 
 - A line that looks back ("that was you!", "my rematch") checks that it happened: optional looks and lost fights have two
   versions.
 - Everything you can look at is drawn, however small.
+- People who hide have the thing they hide behind between them and whoever they hide from, whichever way they walked up.
