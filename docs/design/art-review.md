@@ -202,3 +202,4 @@ Run `python3 tools/art/review.py /tmp/rv` and look at every sheet; then look at 
 - People who hide have the thing they hide behind between them and whoever they hide from, whichever way they walked up.
 - Whatever shuts a road (fire, rubble, thorns) stops you, and tapping it says why. Smoke and flying things are drawn over
   everyone.
+- Anything to read waits for a tap: a line that goes by on a timer is only for a blow being struck.

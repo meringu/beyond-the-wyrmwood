@@ -23,6 +23,8 @@ use rules::{Action, Fight, Fx, Kind, Outcome, Skill};
 pub struct StartFight(pub String);
 
 const BEAT_SECONDS: f32 = 1.1;
+/// A tap this soon after a fight opens was meant for the map (a double tap on the foe): it doesn't skip the opening line.
+const OPENING_DEAF: f32 = 0.4;
 
 #[derive(Default, PartialEq, Clone, Copy, Debug)]
 enum Phase {
@@ -45,6 +47,8 @@ pub struct Battle {
     foe_hits: Vec<(Hit, usize)>,
     hero_hits: Vec<(Hit, usize)>,
     dirty: bool,
+    /// The fight's opening line is up, and stays until a tap (Henry 2026-12-17: "it zips by!").
+    opening: bool,
     help: bool,
     /// The map the fight started on: its backdrop.
     area: String,
@@ -198,6 +202,7 @@ fn start(
         phase: Phase::Playing(0),
         fight: Some(fight),
         dirty: true,
+        opening: true,
         area: story.map.clone(),
         xp: story.xp,
         ..default()
@@ -222,11 +227,11 @@ fn input(
         return;
     };
     match b.phase {
-        Phase::Playing(n) => {
-            if tap.is_some() || key {
+        Phase::Playing(_) => {
+            if (tap.is_some() || key) && !(b.opening && b.t < OPENING_DEAF) {
                 // hurry: straight to the next beat
+                b.opening = false;
                 b.t = BEAT_SECONDS;
-                let _ = n;
             }
         }
         Phase::Choosing => {
@@ -334,7 +339,7 @@ fn play(time: Res<Time>, mut battle: ResMut<Battle>) {
         return;
     };
     b.t += time.delta_secs();
-    if b.t < BEAT_SECONDS {
+    if b.opening || b.t < BEAT_SECONDS {
         return;
     }
     b.t = 0.0;
@@ -650,6 +655,7 @@ fn draw(
         (Phase::Choosing, _) if fight.party > 1 => format!("{}'s move.", fight.actor().name),
         (Phase::Choosing, _) if fight.foes().count() > 1 => "Your move. Tap a foe to aim at it, then an action.".to_string(),
         (Phase::Choosing, _) => "Your move.".to_string(),
+        (_, Some(bt)) if b.opening => format!("{} Tap to go on.", bt.text),
         (_, Some(bt)) => bt.text.clone(),
         _ => String::new(),
     };
@@ -1316,6 +1322,26 @@ mod tests {
             assert_eq!((mode(&app), on(&app).as_deref()), (Mode::Battle, Some("rats_2")), "the next rat (asker before start: {before})");
             assert_eq!(app.world().resource::<Exits>().0, 2, "the next rat's screen was re-entered (asker before start: {before})");
         }
+    }
+
+    /// Henry 2026-12-17: the line a fight opens with zipped by. It stays up however long you read, until a tap.
+    #[test]
+    fn the_opening_line_waits_for_a_tap() {
+        let mut app = fight_app();
+        app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(200)));
+        app.add_systems(Update, play.run_if(in_state(Mode::Battle)));
+        app.update();
+        set(&mut app, Mode::Explore);
+        app.world_mut().write_message(StartFight("rats_1".into()));
+        for _ in 0..200 {
+            app.update();
+        }
+        assert_eq!(app.world().resource::<Battle>().phase, Phase::Playing(0), "the opening line went by itself");
+        app.world_mut().resource_mut::<Battle>().opening = false; // what a tap does
+        for _ in 0..10 {
+            app.update();
+        }
+        assert_eq!(app.world().resource::<Battle>().phase, Phase::Choosing);
     }
 
     /// Every other way one fight follows another: a fight straight after a fight's win lines (the talk after it
